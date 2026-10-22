@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { PlugZap, RefreshCw, ServerCog, Wrench } from "lucide-react";
-import { MCPTool, nexoraApi } from "../../../api/client";
+import { MCPTool, AERISApi } from "../../../api/client";
 
 export function MCPPage() {
   const [status, setStatus] = useState<Record<string, unknown>>({});
@@ -13,8 +13,8 @@ export function MCPPage() {
     setError("");
     try {
       const [mcpStatus, mcpTools] = await Promise.all([
-        nexoraApi.mcpStatus(),
-        nexoraApi.mcpTools(),
+        AERISApi.mcpStatus(),
+        AERISApi.mcpTools(),
       ]);
       setStatus(mcpStatus);
       setTools(mcpTools.tools ?? []);

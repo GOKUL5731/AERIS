@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Activity, Bot, CheckCircle2, Clock3, Cpu, Play, ShieldAlert } from "lucide-react";
-import { nexoraApi } from "../../../api/client";
-import { useNexora } from "../../../context/NexoraContext";
+import { AERISApi } from "../../../api/client";
+import { useAERIS } from "../../../context/AERISContext";
 
 type RuntimeAgent = {
   name: string;
@@ -19,7 +19,7 @@ function statusClass(status: string) {
 }
 
 export function AgentsPage() {
-  const { agents, connected } = useNexora();
+  const { agents, connected } = useAERIS();
   const [result, setResult] = useState("");
   const runtimeAgents = (agents.runtime as RuntimeAgent[]) ?? [];
   const totals = runtimeAgents.reduce(
@@ -32,80 +32,88 @@ export function AgentsPage() {
   );
 
   const run = async (name: string) => {
-    const response = await nexoraApi.agentTask(name, { input: `Health check requested for ${name}` });
+    const response = await AERISApi.agentTask(name, { input: `Health check requested for ${name}` });
     setResult(JSON.stringify(response, null, 2));
   };
 
   return (
-    <div className="g-page">
-      <section className="g-page-hero">
+    <div className="aeris-chat-page">
+      <header className="aeris-page-header">
         <div>
-          <p className="g-eyebrow">Agent Runtime</p>
-          <h1>Workers, queues, and delegated intelligence.</h1>
-          <p>
-            Every agent card is tied to the live runtime state. Queue a health task only when the backend is connected.
-          </p>
+          <span className="aeris-kicker">Agent Runtime</span>
+          <h1>Workers, queues, and delegated intelligence</h1>
         </div>
-        <div className="g-hero-actions">
-          <span className={`g-live-pill ${connected ? "g-status-good" : "g-status-warn"}`}>
-            <Activity className="h-3.5 w-3.5" />
-            {connected ? "Runtime linked" : "Runtime offline"}
-          </span>
-        </div>
-      </section>
+        <span className={`aeris-home-status ${connected ? "text-[var(--aeris-green)]" : "text-[var(--aeris-red)]"}`}>
+          {connected ? "Connected" : "Offline"}
+        </span>
+      </header>
 
-      <section className="g-metric-strip">
-        <article>
-          <Clock3 className="h-4 w-4" />
-          <span>Queued</span>
-          <strong>{totals.queued}</strong>
-        </article>
-        <article>
-          <CheckCircle2 className="h-4 w-4" />
-          <span>Completed</span>
-          <strong>{totals.completed}</strong>
-        </article>
-        <article>
-          <ShieldAlert className="h-4 w-4" />
-          <span>Failed</span>
-          <strong>{totals.failed}</strong>
-        </article>
-      </section>
-
-      {runtimeAgents.length === 0 ? (
-        <div className="g-empty-state">
-          <Bot className="h-8 w-8" />
-          <h2>No runtime agents reported yet.</h2>
-          <p>Start the backend runtime and this page will populate with registered workers.</p>
-        </div>
-      ) : (
-        <section className="g-card-grid">
-          {runtimeAgents.map((agent) => (
-            <article key={agent.name} className="g-system-card">
-              <div className="g-card-topline">
-                <span className="g-card-icon"><Cpu className="h-4 w-4" /></span>
-                <span className={`g-status-dot ${statusClass(agent.status)}`}>{agent.status}</span>
-              </div>
-              <h2>{agent.name}</h2>
-              <p>Queue depth {agent.queued ?? 0}; completed {agent.completed ?? 0}; failed {agent.failed ?? 0}.</p>
-              <button disabled={!connected} onClick={() => run(agent.name)} className="g-primary-action">
-                <Play className="h-4 w-4" />
-                Queue health task
-              </button>
-            </article>
-          ))}
-        </section>
-      )}
-
-      {result && (
-        <section className="g-code-panel" aria-label="Latest agent task result">
-          <div className="g-section-heading">
-            <span>Latest task response</span>
-            <small>JSON payload</small>
+      <section className="aeris-chat-stream">
+        <div className="aeris-page-header">
+          <div>
+            <span className="aeris-kicker">Runtime Summary</span>
+            <h2>Task Statistics</h2>
           </div>
-          <pre>{result}</pre>
-        </section>
-      )}
+        </div>
+        <div className="grid grid-cols-3 gap-4 my-4">
+          <div className="border border-[var(--aeris-line)] rounded-2xl bg-[#09090b] p-4">
+            <div className="text-2xl font-bold text-[var(--aeris-green)]">{totals.completed}</div>
+            <div className="text-sm text-[#a1a1aa]">Completed</div>
+          </div>
+          <div className="border border-[var(--aeris-line)] rounded-2xl bg-[#09090b] p-4">
+            <div className="text-2xl font-bold text-[var(--aeris-gold)]">{totals.queued}</div>
+            <div className="text-sm text-[#a1a1aa]">Queued</div>
+          </div>
+          <div className="border border-[var(--aeris-line)] rounded-2xl bg-[#09090b] p-4">
+            <div className="text-2xl font-bold text-[var(--aeris-red)]">{totals.failed}</div>
+            <div className="text-sm text-[#a1a1aa]">Failed</div>
+          </div>
+        </div>
+
+        <div className="aeris-page-header">
+          <div>
+            <span className="aeris-kicker">Active Agents</span>
+            <h2>Runtime Workers</h2>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          {runtimeAgents.map((agent) => (
+            <div key={agent.name} className="border border-[var(--aeris-line)] rounded-2xl bg-[#09090b] p-4">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <Bot className="h-5 w-5 text-[var(--aeris-gold)]" />
+                  <span className="font-semibold">{agent.name}</span>
+                </div>
+                <span className={`text-sm ${statusClass(agent.status) === "g-status-good" ? "text-[var(--aeris-green)]" : statusClass(agent.status) === "g-status-bad" ? "text-[var(--aeris-red)]" : "text-[var(--aeris-gold)]"}`}>
+                  {agent.status}
+                </span>
+              </div>
+              <div className="flex gap-4 text-sm text-[#a1a1aa]">
+                <span>Queued: {agent.queued ?? 0}</span>
+                <span>Completed: {agent.completed ?? 0}</span>
+                <span>Failed: {agent.failed ?? 0}</span>
+              </div>
+              <button
+                onClick={() => run(agent.name)}
+                className="mt-3 aeris-page-header button w-full"
+              >
+                <Play className="h-4 w-4" />
+                Run Health Check
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {result && (
+          <div className="mt-4 border border-[var(--aeris-line)] rounded-2xl bg-[#09090b] p-4">
+            <div className="aeris-page-header">
+              <span className="aeris-kicker">Result</span>
+              <h2>Task Output</h2>
+            </div>
+            <pre className="text-sm text-[#a1a1aa] overflow-x-auto">{result}</pre>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

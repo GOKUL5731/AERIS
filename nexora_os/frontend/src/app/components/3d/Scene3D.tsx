@@ -2,14 +2,14 @@ import React, { Suspense } from "react";
 import { Canvas } from "@react-three/fiber";
 import { CognitiveCore3D } from "./CognitiveCore3D";
 import { NeuralNetwork } from "./NeuralNetwork";
-import { useNexora } from "../../../context/NexoraContext";
+import { useAERIS } from "../../../context/AERISContext";
 
 interface Scene3DProps {
   children?: React.ReactNode;
 }
 
 export function Scene3D({ children }: Scene3DProps) {
-  const { lowPowerMode, reducedMotion, gCoreState } = useNexora();
+  const { lowPowerMode, reducedMotion, gCoreState } = useAERIS();
   const effectsDisabled = lowPowerMode || reducedMotion;
 
   if (lowPowerMode) {

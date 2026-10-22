@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useEffect, useState } from "react";
 import { RightPanel } from "./components/RightPanel";
-import { NexoraProvider, useNexora } from "../context/NexoraContext";
+import { AERISProvider, useAERIS } from "../context/AERISContext";
 
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -13,7 +13,6 @@ import {
   Database,
   Fingerprint,
   FolderGit2,
-  Gauge,
   Home,
   Menu,
   MessageSquare,
@@ -32,15 +31,15 @@ import {
   Zap,
 } from "lucide-react";
 import "../styles/custom.css";
+import "../styles/aeris.css";
 
-const Scene3D = lazy(() => import("./components/3d/Scene3D").then((module) => ({ default: module.Scene3D })));
 const BrainView = lazy(() => import("./components/BrainView").then((module) => ({ default: module.BrainView })));
 const DashboardPage = lazy(() => import("./components/pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
 const ChatPage = lazy(() => import("./components/pages/ChatPage").then((module) => ({ default: module.ChatPage })));
 const ProjectsPage = lazy(() => import("./components/pages/ProjectsPage").then((module) => ({ default: module.ProjectsPage })));
 const KnowledgePage = lazy(() => import("./components/pages/KnowledgePage").then((module) => ({ default: module.KnowledgePage })));
 const MemoryPage = lazy(() => import("./components/pages/MemoryPage").then((module) => ({ default: module.MemoryPage })));
-const AgentsPage = lazy(() => import("./components/pages/AgentsPage").then((module) => ({ default: module.AgentsPage })));
+const AgentsOrchestration = lazy(() => import("./components/pages/AgentsOrchestration").then((module) => ({ default: module.AgentsOrchestration })));
 const WorkflowStudio = lazy(() => import("./components/workflow/WorkflowStudio").then((module) => ({ default: module.WorkflowStudio })));
 const AutomationPage = lazy(() => import("./components/pages/AutomationPage").then((module) => ({ default: module.AutomationPage })));
 const VisionPage = lazy(() => import("./components/pages/VisionPage").then((module) => ({ default: module.VisionPage })));
@@ -60,7 +59,7 @@ const ComputerControlPage = lazy(() => import("./components/pages/ComputerContro
 const EXPERIENCE_NAV = [
   { id: "dashboard", label: "Home", icon: Home, group: "Start" },
   { id: "chat", label: "Talk", icon: MessageSquare, group: "Create" },
-  { id: "pet-g", label: "Pet G", icon: Bot, group: "Create" },
+  { id: "pet-g", label: "AERIS Pet", icon: Bot, group: "Create" },
   { id: "brain", label: "Brain", icon: Brain, group: "Core" },
   { id: "memory", label: "Memory", icon: Database, group: "Core" },
   { id: "knowledge", label: "Knowledge", icon: Telescope, group: "Core" },
@@ -92,7 +91,7 @@ function LensFallback({ label }: { label: string }) {
 }
 
 function AppShell() {
-  const { connected, status, brainState, busy, gCoreState, lowPowerMode, reducedMotion, setLowPowerMode } = useNexora();
+  const { connected, status, brainState, busy, gCoreState } = useAERIS();
   const initialTab = typeof window !== "undefined" ? window.location.hash.replace("#", "") || "dashboard" : "dashboard";
   const [activeTab, setActiveTab] = useState(initialTab);
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
@@ -114,6 +113,31 @@ function AppShell() {
     setNavOpen(false);
   };
 
+  const lensAliases: Record<string, string[]> = {
+    dashboard: ["home", "dashboard", "start"],
+    chat: ["chat", "talk", "message", "ask"],
+    "pet-g": ["pet", "aeris pet", "companion"],
+    brain: ["brain", "cognitive", "reasoning"],
+    memory: ["memory", "memories", "remember"],
+    knowledge: ["knowledge", "learned", "facts"],
+    projects: ["project", "projects", "files", "build"],
+    agents: ["agent", "agents", "workers"],
+    workflows: ["workflow", "workflows", "flow", "flows"],
+    automation: ["automation", "action", "actions"],
+    computer: ["computer", "control", "mouse"],
+    vision: ["vision", "camera"],
+    voice: ["voice", "mic", "audio"],
+    settings: ["settings", "preferences"],
+  };
+
+  const runLensCommand = (rawValue: string) => {
+    const value = rawValue.toLowerCase().trim();
+    const match = Object.entries(lensAliases).find(([, aliases]) =>
+      aliases.some((alias) => value.includes(alias)),
+    );
+    if (match) navigate(match[0]);
+  };
+
   const renderTab = () => {
     switch (activeTab) {
       case "dashboard":
@@ -132,7 +156,7 @@ function AppShell() {
       case "memory":
         return <MemoryPage />;
       case "agents":
-        return <AgentsPage />;
+        return <AgentsOrchestration />;
       case "workflows":
         return <WorkflowStudio />;
       case "automation":
@@ -170,30 +194,20 @@ function AppShell() {
 
   return (
     <div className="g2-os-shell">
-      {lowPowerMode ? (
-        <div className="g2-spatial-fallback" aria-hidden="true">
-          <div className={`g2-static-core state-${gCoreState.toLowerCase()}`} />
-        </div>
-      ) : (
-        <Suspense fallback={<div className="g2-spatial-fallback" aria-hidden="true" />}>
-          <Scene3D />
-        </Suspense>
-      )}
-
       <header className="g2-command-strip">
         <button className="g2-round-button" onClick={() => setNavOpen((value) => !value)} aria-label="Open navigation">
           {navOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
         </button>
         <div className="g2-identity">
-          <span>G</span>
+          <span>AI</span>
           <div>
-            <strong>NEXORA</strong>
-            <small>{brainState?.current_goal || "Personal cognitive operating layer"}</small>
+            <strong>AERIS</strong>
+            <small>{brainState?.current_goal || "Autonomous Evolving Reasoning Intelligence System"}</small>
           </div>
         </div>
         <button className="g2-search-trigger" onClick={() => setCommandSearchOpen(true)}>
           <Search className="h-4 w-4" />
-          Ask, jump, or open a lens
+          Ask AERIS, jump, or open a lens
           <kbd>⌘K</kbd>
         </button>
         <div className="g2-system-pills">
@@ -202,14 +216,6 @@ function AppShell() {
             {connected ? "Live" : "Offline"}
           </span>
           <span>{connected ? gCoreState : busy ? "THINKING" : "READY"}</span>
-          <button
-            onClick={() => setLowPowerMode(!lowPowerMode)}
-            aria-pressed={lowPowerMode}
-            aria-label={lowPowerMode ? "Disable low power visuals" : "Enable low power visuals"}
-            title={reducedMotion ? "OS reduced motion is active" : lowPowerMode ? "Low power visuals on" : "Full spatial visuals on"}
-          >
-            <Gauge className="h-4 w-4" />
-          </button>
           <button onClick={() => setRightPanelOpen((value) => !value)} aria-label="Toggle system context">
             <PanelRight className="h-4 w-4" />
           </button>
@@ -305,6 +311,15 @@ function AppShell() {
                 <X className="h-4 w-4" />
               </button>
             </div>
+            <input
+              className="g2-command-input"
+              autoFocus
+              placeholder="Type: open memory, show brain, go to talk..."
+              onKeyDown={(event) => {
+                if (event.key === "Enter") runLensCommand(event.currentTarget.value);
+                if (event.key === "Escape") setCommandSearchOpen(false);
+              }}
+            />
             <div className="g2-command-grid">
               {EXPERIENCE_NAV.map((item) => {
                 const Icon = item.icon;
@@ -326,8 +341,8 @@ function AppShell() {
 
 export default function App() {
   return (
-    <NexoraProvider>
+    <AERISProvider>
       <AppShell />
-    </NexoraProvider>
+    </AERISProvider>
   );
 }

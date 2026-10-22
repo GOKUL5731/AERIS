@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from "react";
 import { Activity, AlertTriangle, Brain, Bug, Database, RefreshCw, TerminalSquare } from "lucide-react";
-import { nexoraApi } from "../../../api/client";
-import { useNexora } from "../../../context/NexoraContext";
+import { AERISApi } from "../../../api/client";
+import { useAERIS } from "../../../context/AERISContext";
 
 export function DeveloperPage() {
-  const { connected, events, status, brainState, cognitionState, modules, gCoreState } = useNexora();
+  const { connected, events, status, brainState, cognitionState, modules, gCoreState } = useAERIS();
   const [apiSnapshot, setApiSnapshot] = useState<Record<string, unknown>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -23,10 +23,10 @@ export function DeveloperPage() {
     setError("");
     try {
       const [health, state, capabilities, security] = await Promise.all([
-        nexoraApi.health(),
-        nexoraApi.state(),
-        nexoraApi.capabilities(),
-        nexoraApi.securityStatus(),
+        AERISApi.health(),
+        AERISApi.state(),
+        AERISApi.capabilities(),
+        AERISApi.securityStatus(),
       ]);
       setApiSnapshot({ health, state, capabilities, security });
     } catch (e) {
@@ -41,7 +41,7 @@ export function DeveloperPage() {
       <section className="g-page-hero">
         <div>
           <p className="g-eyebrow">Developer Mode</p>
-          <h1>Live runtime evidence for debugging G.</h1>
+          <h1>Live runtime evidence for debugging AERIS.</h1>
           <p>Events, state snapshots, modules, capabilities, and errors are shown from the backend contract. Nothing here is a fake console.</p>
         </div>
         <button onClick={refresh} disabled={loading} className="g-secondary-action">
@@ -66,7 +66,7 @@ export function DeveloperPage() {
         </article>
         <article className="g-system-card">
           <div className="g-card-topline"><span className="g-card-icon"><Brain className="h-4 w-4" /></span></div>
-          <h2>G Core</h2>
+          <h2>AERIS Core</h2>
           <p>{gCoreState}</p>
           <small>{brainState?.current_goal || "No active goal."}</small>
         </article>

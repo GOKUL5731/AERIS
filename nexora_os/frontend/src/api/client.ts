@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_NEXORA_API ?? (import.meta.env.DEV ? "http://127.0.0.1:7474" : window.location.origin);
+const API_BASE = import.meta.env.VITE_AERIS_API ?? (import.meta.env.DEV ? "http://127.0.0.1:7474" : window.location.origin);
 
 export type ProcessResult = {
   type: string;
@@ -42,6 +42,14 @@ export type StatusPayload = {
   active_agents?: number;
   active_workflows?: number;
   process_memory_mb?: number;
+  llm?: {
+    provider?: string;
+    server?: string;
+    registry?: string;
+    model?: string;
+    compute?: string;
+    vram?: string;
+  };
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -56,7 +64,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export const nexoraApi = {
+export const AERISApi = {
   baseUrl: API_BASE,
 
   async ping(): Promise<boolean> {
@@ -70,6 +78,7 @@ export const nexoraApi = {
 
   status: () => request<StatusPayload>("/status"),
   health: () => request<HealthSnapshot>("/health"),
+  hardware: () => request<Record<string, unknown>>("/hardware"),
   state: () => request<Record<string, unknown>>("/state"),
   brainStatus: () => request<Record<string, unknown>>("/brain/status"),
   cognitionStatus: () => request<CognitionStatus>("/cognition/status"),
@@ -184,6 +193,34 @@ export const nexoraApi = {
       method: "POST",
       body: JSON.stringify({ input, context: {} }),
     }),
+  computerStatus: () => request<ComputerStatus>("/computer/status"),
+  computerObserve: (screen = false) => request<ComputerWorld>(`/computer/observe?screen=${screen}`),
+  computerPlan: (goal: string) =>
+    request<ComputerPlan>("/computer/plan", {
+      method: "POST",
+      body: JSON.stringify({ goal }),
+    }),
+  computerRun: (goal: string, confirmed = false, max_steps = 5) =>
+    request<ComputerRunResult>("/computer/run", {
+      method: "POST",
+      body: JSON.stringify({ goal, confirmed, max_steps }),
+    }),
+  computerApplications: (name = "") =>
+    request<Record<string, unknown>>(`/computer/applications${name ? `?name=${encodeURIComponent(name)}` : ""}`),
+  edgeScreenLatest: () =>
+    request<{ ok?: boolean; capture?: { image?: string; width?: number; height?: number; updated_at?: string; summary?: string }; message?: string }>("/api/edge/screen/latest"),
+  edgeScreenCapture: () =>
+    request<Record<string, unknown>>("/api/edge/screen/capture", { method: "POST", body: JSON.stringify({ session_id: "default" }) }),
+  edgeRemoteClick: (x: number, y: number) =>
+    request<Record<string, unknown>>("/api/edge/remote/click", { method: "POST", body: JSON.stringify({ x, y, session_id: "default" }) }),
+  edgeRemoteMove: (x: number, y: number) =>
+    request<Record<string, unknown>>("/api/edge/remote/move", { method: "POST", body: JSON.stringify({ x, y, session_id: "default" }) }),
+  edgeRemoteType: (text: string) =>
+    request<Record<string, unknown>>("/api/edge/remote/type", { method: "POST", body: JSON.stringify({ text, session_id: "default" }) }),
+  edgeDevices: () =>
+    request<{ devices?: Array<Record<string, unknown>>; status?: string; message?: string }>("/api/edge/devices"),
+  cloudChat: (text: string) =>
+    request<Record<string, unknown>>("/api/chat", { method: "POST", body: JSON.stringify({ text, session_id: "default" }) }),
   securityStatus: () => request<SecurityStatus>("/security/status"),
   securityAudit: (limit = 50) => request<{ items: SecurityAuditItem[] }>(`/security/audit?limit=${limit}`),
   securityEmergencyStop: (reason = "user_requested") =>
@@ -192,13 +229,31 @@ export const nexoraApi = {
       body: JSON.stringify({ reason }),
     }),
   securityEmergencyClear: () => request<Record<string, unknown>>("/security/emergency-stop/clear", { method: "POST" }),
-  mcpStatus: () => request<Record<string, unknown>>("/mcp/status"),
-  mcpTools: () => request<{ tools: MCPTool[] }>("/mcp/tools"),
+  mcpStatus: () => request<Record<string, unknown>>("/api/mcp/status"),
+  mcpTools: () => request<{ tools: MCPTool[] }>("/api/mcp/tools"),
   plugins: () => request<PluginRegistryStatus>("/plugins"),
   settings: () => request<Record<string, unknown>>("/settings"),
+  ollamaModels: (refresh = false) => request<OllamaStatus>(`/models/ollama?refresh=${refresh}`),
+  ollamaRefresh: () => request<OllamaStatus>("/models/ollama/refresh", { method: "POST" }),
+  ollamaPull: (model: string) =>
+    request<Record<string, unknown>>("/models/ollama/pull", {
+      method: "POST",
+      body: JSON.stringify({ model }),
+    }),
+  modelRegistry: () => request<ModelRegistry>("/models/registry"),
+  modelRoute: (task_type: string, requirements: Record<string, unknown> = {}) =>
+    request<Record<string, unknown>>("/models/route", {
+      method: "POST",
+      body: JSON.stringify({ task_type, requirements }),
+    }),
+  modelBenchmark: (role = "FAST", model = "") =>
+    request<Record<string, unknown>>("/models/benchmark", {
+      method: "POST",
+      body: JSON.stringify({ role, model }),
+    }),
   voiceStatus: () => request<Record<string, unknown>>("/voice/status"),
   livekitStatus: () => request<Record<string, unknown>>("/realtime/livekit/status"),
-  livekitToken: (room = "jarvis-ai", identity = "jarvis-user", name = "Jarvis User") =>
+  livekitToken: (room = "AERIS-ai", identity = "AERIS-user", name = "AERIS User") =>
     request<Record<string, unknown>>("/realtime/livekit/token", {
       method: "POST",
       body: JSON.stringify({ room, identity, name }),
@@ -289,6 +344,16 @@ export type PluginRegistryStatus = {
   registry_available: boolean;
   plugins: Array<Record<string, unknown>>;
   message: string;
+  skills?: Array<{
+    id: string;
+    name: string;
+    version: string;
+    description: string;
+    status: "READY" | "PARTIAL" | "UNAVAILABLE";
+    capabilities: string[];
+    limitations: string[];
+  }>;
+  skill_health?: { loaded: number; ready: number; partial: number; unavailable: number; errors: Array<{ file: string; error: string }> };
   connectors: Array<{ name: string; health: string; capabilities: string[] }>;
   capabilities: Array<Record<string, unknown>>;
 };
@@ -328,6 +393,86 @@ export type OrchestrationProject = {
 };
 export type NetworkNode = { id: string; label: string; type?: string };
 export type NetworkEdge = { source: string; target: string };
+export type OllamaModelStatus = {
+  name: string;
+  status: "READY" | "CORRUPT" | "MISSING" | "UNAVAILABLE" | "LOADING" | string;
+  reason?: string;
+  size?: number;
+  modified_at?: string;
+  digest?: string;
+};
+export type OllamaStatus = {
+  provider: "ollama" | string;
+  host: string;
+  server: string;
+  registry: string;
+  ready: boolean;
+  compute: string;
+  vram: string;
+  context: number;
+  model: string;
+  selected_model: string;
+  fallback_model?: string;
+  models: OllamaModelStatus[];
+  diagnostics: Array<Record<string, unknown>>;
+  repair_actions: Array<{ type: string; model: string; label?: string }>;
+  metrics: Record<string, unknown>;
+};
+export type ComputerWindow = {
+  title?: string;
+  process_name?: string;
+  pid?: number;
+  focused?: boolean;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+};
+export type ComputerWorld = {
+  active_window?: ComputerWindow | null;
+  windows?: ComputerWindow[];
+  monitors?: Array<Record<string, unknown>>;
+  current_task?: Record<string, unknown> | null;
+  last_observation?: Record<string, unknown>;
+  updated_at?: number;
+};
+export type ComputerPlan = {
+  goal: string;
+  protected: boolean;
+  app?: string;
+  type_text?: string;
+  selected?: Record<string, unknown> | null;
+  candidates: Array<Record<string, unknown>>;
+};
+export type ComputerRunResult = {
+  ok: boolean;
+  status: string;
+  message?: string;
+  plan?: ComputerPlan;
+  task?: Record<string, unknown>;
+  steps?: Array<Record<string, unknown>>;
+  verification?: Record<string, unknown>;
+  world?: ComputerWorld;
+};
+export type ComputerStatus = {
+  ok: boolean;
+  world: ComputerWorld;
+  history: Array<Record<string, unknown>>;
+  capabilities: string[];
+};
+export type ModelRegistry = {
+  provider?: string;
+  server?: string;
+  registry?: string;
+  ready?: boolean;
+  compute?: string;
+  vram?: string;
+  context?: number;
+  models?: OllamaModelStatus[];
+  roles?: Record<string, Record<string, unknown>>;
+  benchmarks?: Record<string, Record<string, unknown>>;
+  updated_at?: number;
+};
 
 export function wsEventsUrl(): string {
   const base = API_BASE.replace(/^http/, "ws");

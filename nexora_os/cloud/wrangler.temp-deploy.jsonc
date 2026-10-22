@@ -1,0 +1,71 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "aeris-cloud",
+  "main": "./src/index.ts",
+  "compatibility_date": "2026-09-27",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "../frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*",
+      "/ws/*",
+      "/edge/*",
+      "/health"
+    ]
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "aeris-prod",
+      "migrations_dir": "./migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "CACHE"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "AERIS_SESSION",
+        "class_name": "AerisSession"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["AerisSession"]
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "queue": "aeris-jobs",
+        "binding": "AERIS_JOBS"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "aeris-jobs",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 3
+      }
+    ]
+  },
+  "vars": {
+    "AERIS_ENV": "production",
+    "ZERO_COST_ONLY": "true"
+  }
+}
+

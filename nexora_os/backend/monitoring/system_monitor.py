@@ -19,7 +19,7 @@ class SystemMonitor:
         self.agents = agents
         self.workflows = workflows
         self.memory = memory
-        self._snapshot_ttl = float(os.environ.get("NEXORA_MONITOR_SNAPSHOT_TTL", "1.0"))
+        self._snapshot_ttl = float(os.environ.get("AERIS_MONITOR_SNAPSHOT_TTL", "1.0"))
         self._snapshot_cache: dict[str, Any] | None = None
         self._snapshot_cache_at = 0.0
 

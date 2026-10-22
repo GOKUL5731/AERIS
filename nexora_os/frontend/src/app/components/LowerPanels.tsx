@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Mic, Cpu, Network, Database, Brain, Languages, Send } from "lucide-react";
 import { cn } from "../utils";
-import { useNexora } from "../../context/NexoraContext";
+import { useAERIS } from "../../context/AERISContext";
 import { motion, AnimatePresence } from "motion/react";
 
 const TOOL_ICONS: Record<string, string> = {
@@ -39,7 +39,7 @@ function GlassPanel({ title, icon: Icon, children, className }: {
 }
 
 export function LowerPanels() {
-  const { voiceState, lastMessage, agents, workflows, memoryItems, memoryCount, status, agentSteps, pendingQuestion, busy, sendCommand } = useNexora();
+  const { voiceState, lastMessage, agents, workflows, memoryItems, memoryCount, status, agentSteps, pendingQuestion, busy, sendCommand } = useAERIS();
   const [questionReply, setQuestionReply] = useState("");
 
   const handleAnswerQuestion = async () => {

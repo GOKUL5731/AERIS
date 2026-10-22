@@ -1,7 +1,7 @@
 import React, { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Mesh } from 'three';
-import { useNexora } from '../../../context/NexoraContext';
+import { useAERIS } from '../../../context/AERISContext';
 import * as THREE from 'three';
 
 const CORE_COLORS: Record<string, { hue: number; emissive: number; scale: number; ring: number }> = {
@@ -27,7 +27,7 @@ export function CognitiveCore3D() {
   const innerCoreRef = useRef<Mesh>(null);
   const ringRef = useRef<Mesh>(null);
 
-  const { gCoreState } = useNexora();
+  const { gCoreState } = useAERIS();
   const visual = CORE_COLORS[gCoreState] ?? CORE_COLORS.IDLE;
   const isActive = !["IDLE", "OFFLINE"].includes(gCoreState);
   const speaking = gCoreState === "SPEAKING";

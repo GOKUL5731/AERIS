@@ -15,6 +15,7 @@ from nexora_os.backend.voice.engine import VoiceEngine
 
 
 class TestVoiceIntegration:
+    __test__ = False  # Explicitly adapted by test_legacy_contracts.py.
     def __init__(self):
         self.results = []
         self.root = Path(__file__).parent.parent.parent
@@ -76,13 +77,13 @@ class TestVoiceIntegration:
             engine = VoiceEngine(bus)
             
             # Test English
-            lang_en = engine.detect_language("Hello world")
+            lang_en = engine.language("Hello world")
             # Test Tamil
-            lang_ta = engine.detect_language("வணக்கம்")
+            lang_ta = engine.language("வணக்கம்")
             # Test Tanglish
-            lang_mix = engine.detect_language("Enna pandra")
+            lang_mix = engine.language("Enna pandra")
             
-            if lang_en == "english" and lang_ta == "tamil" and lang_mix == "tanglish":
+            if lang_en == "en" and lang_ta == "ta" and lang_mix == "ta-en":
                 self.log_result("Language Detection", True, f"English: {lang_en}, Tamil: {lang_ta}, Tanglish: {lang_mix}")
                 return True
             else:

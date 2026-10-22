@@ -1,7 +1,7 @@
 import React, { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Points, Line } from '@react-three/drei';
-import { useNexora } from '../../../context/NexoraContext';
+import { useAERIS } from '../../../context/AERISContext';
 import * as THREE from 'three';
 
 interface NodeData {
@@ -15,7 +15,7 @@ export function NeuralNetwork() {
   const nodesRef = useRef<THREE.Points>(null);
   const linesRef = useRef<THREE.LineSegments>(null);
 
-  const { agents, workflows, brainState, events } = useNexora();
+  const { agents, workflows, brainState, events } = useAERIS();
 
   // Generate neural nodes
   const nodes = useMemo(() => {

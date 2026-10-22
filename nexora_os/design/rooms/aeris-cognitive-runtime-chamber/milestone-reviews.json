@@ -1,0 +1,25 @@
+{
+  "schema": "game-room.milestone-reviews.v1",
+  "roomId": "aeris-cognitive-runtime-chamber",
+  "function": {
+    "status": "pending",
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": [
+      "room-brief.json",
+      "props.json",
+      "room-layout.json",
+      "openings.json",
+      "plans/floor-plan.svg",
+      "plans/reflected-ceiling-plan.svg",
+      "plans/front-elevation.svg",
+      "plans/side-elevation.svg",
+      "plans/visual-target.svg",
+      "masks/opening-contact-sheet.svg"
+    ],
+    "strangestElement": "The central AERIS core orb is intentionally restrained: the gyroscope silhouette makes it readable as the system brain without adding oversized UI text or sci-fi clutter.",
+    "notes": "Function draft is complete enough for human review. Reference images and opening masks are deliberately unapproved, and no paid Meshy generation has been submitted."
+  },
+  "form": {"status": "pending", "approvedBy": "", "approvedAt": "", "evidence": [], "strangestElement": "", "notes": ""},
+  "runtime": {"status": "pending", "approvedBy": "", "approvedAt": "", "evidence": [], "strangestElement": "", "notes": ""}
+}

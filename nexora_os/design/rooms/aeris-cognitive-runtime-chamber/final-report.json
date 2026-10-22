@@ -1,0 +1,22 @@
+{
+  "schema": "game-room.room-final-report.v1",
+  "roomId": "aeris-cognitive-runtime-chamber",
+  "gates": {"function": false, "form": false, "runtime": false},
+  "formChecks": {"floorPlanParity": false, "primaryArrival": false, "symmetry": false, "shell": false, "manifold": false, "booleans": false, "collisions": false, "support": false, "attachmentOrientation": false, "ceilingAttachmentOrientation": false, "seatingOrientation": false, "focalDistribution": false, "heroClearance": false, "colonnades": false, "screenClearance": false, "scale": false, "camera": false, "ceilingCoverage": false, "environmentCoverage": false, "provenance": false},
+  "reviewRenders": {"corners": [], "ceiling": [], "environment": {}},
+  "runtimeChecks": {"vlow": false, "textureTiers": false, "lightmap": false, "lightingManifest": false, "performance": false, "browserCapture": "", "errors": []},
+  "postmortem": {
+    "observations": [
+      "AERIS benefits from a minimal black command-room composition rather than a dense dashboard-like 3D scene.",
+      "A central hero orb plus repeated provider pillars maps cleanly to the existing model-routing and capability-state UI."
+    ],
+    "corrections": [
+      "Kept all reference assets as local deterministic draft SVGs until the user explicitly approves the visual direction and any paid generation."
+    ],
+    "remainingRisks": [
+      "No human approval has been recorded for prop references, opening masks, Function gate, Form gate, or Runtime gate.",
+      "No Meshy tasks, Blender composition, GLB exports, or runtime integration have been executed in this package yet."
+    ]
+  },
+  "proposedLessons": []
+}

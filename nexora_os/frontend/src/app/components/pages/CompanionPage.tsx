@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { nexoraApi } from "../../../api/client";
+import { AERISApi } from "../../../api/client";
 import {
   Smartphone,
   Wifi,
@@ -86,7 +86,7 @@ export function CompanionPage() {
 
   const fetchStatus = useCallback(async () => {
     try {
-      const data = await nexoraApi.companionStatus();
+      const data = await AERISApi.companionStatus();
       setStatus(data as CompanionStatusData);
     } catch {
       setStatus(null);
@@ -115,7 +115,7 @@ export function CompanionPage() {
     setPairing(true);
     setPairError("");
     try {
-      const res = await nexoraApi.companionPair(deviceId.trim(), deviceName.trim() || "My iPhone");
+      const res = await AERISApi.companionPair(deviceId.trim(), deviceName.trim() || "My iPhone");
       setPairedDevice(res as PairedDevice);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Pairing failed.";
@@ -135,8 +135,8 @@ export function CompanionPage() {
     setSyncing(true);
     setSyncResult(null);
     try {
-      await nexoraApi.companionSync(pairedDevice.device_id, pairedDevice.auth_token, clipboardText);
-      setSyncResult("Sync successful! Data pushed to NEXORA Brain.");
+      await AERISApi.companionSync(pairedDevice.device_id, pairedDevice.auth_token, clipboardText);
+      setSyncResult("Sync successful! Data pushed to AERIS Brain.");
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Sync failed.";
       setSyncResult(`Error: ${msg}`);
@@ -155,7 +155,7 @@ export function CompanionPage() {
           </div>
           <div>
             <h1 className="text-sm font-semibold text-slate-100 tracking-wide">iPhone Companion</h1>
-            <p className="text-[11px] text-slate-500 font-mono">Pair your iPhone to extend NEXORA AI</p>
+            <p className="text-[11px] text-slate-500 font-mono">Pair your iPhone to extend AERIS AI</p>
           </div>
         </div>
         <button
@@ -182,7 +182,7 @@ export function CompanionPage() {
           {loading ? (
             <div className="flex items-center gap-2 text-slate-500 text-xs font-mono">
               <Loader2 className="w-4 h-4 animate-spin" />
-              Connecting to NEXORA backend…
+              Connecting to AERIS backend…
             </div>
           ) : status ? (
             <div className="space-y-4">
@@ -194,7 +194,7 @@ export function CompanionPage() {
                 <div className="bg-slate-800/50 rounded-lg p-3 border border-slate-700/40">
                   <div className="text-[10px] font-mono text-slate-500 uppercase mb-1">Brain</div>
                   <div className="text-sm font-mono text-emerald-400 truncate">
-                    {pairedDevice ? pairedDevice.desktop_brain : "NEXORA OS"}
+                    {pairedDevice ? pairedDevice.desktop_brain : "AERIS OS"}
                   </div>
                 </div>
               </div>
@@ -215,7 +215,7 @@ export function CompanionPage() {
           ) : (
             <div className="flex items-center gap-2 text-red-400 text-xs font-mono">
               <WifiOff className="w-4 h-4" />
-              Cannot reach NEXORA backend. Is the server running?
+              Cannot reach AERIS backend. Is the server running?
             </div>
           )}
         </div>
@@ -418,7 +418,7 @@ export function CompanionPage() {
             </div>
             <div className="flex flex-col items-center gap-1">
               <Activity className="w-6 h-6 text-cyan-400" />
-              <span className="text-[10px]">NEXORA Brain</span>
+              <span className="text-[10px]">AERIS Brain</span>
             </div>
           </div>
           <p className="text-[10px] font-mono text-slate-600 mt-3 text-center leading-relaxed">

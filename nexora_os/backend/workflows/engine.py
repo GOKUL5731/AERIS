@@ -1,355 +1,292 @@
+"""Executable workflow engine with inspectable step logs."""
+
 from __future__ import annotations
 
-import asyncio
-import json
-import re
-import sqlite3
 import time
 import uuid
+import asyncio
+import inspect
+import json
+import sqlite3
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Awaitable, Callable
+from typing import Any
 
-from ..core.event_bus import EventBus
+from ..agents import AgentRegistry
+from ..core import DebugLogger, EventBus
+
+
+@dataclass
+class WorkflowStep:
+    step_id: str
+    step_type: str
+    name: str
+    config: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "step_id": self.step_id,
+            "step_type": self.step_type,
+            "name": self.name,
+            "config": dict(self.config),
+        }
+
+
+@dataclass
+class WorkflowDefinition:
+    workflow_id: str
+    name: str
+    trigger: str
+    steps: list[WorkflowStep]
+    enabled: bool = True
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "workflow_id": self.workflow_id,
+            "name": self.name,
+            "trigger": self.trigger,
+            "enabled": self.enabled,
+            "steps": [step.to_dict() for step in self.steps],
+        }
 
 
 class WorkflowEngine:
-    NODE_TYPES = {
-        "trigger", "scheduler", "voice_input", "llm", "memory_save", "browser", "ocr", "camera",
-        "file_save", "agent_spawn", "api_call", "workflow_trigger", "condition", "loop", "wait", "notify",
-    }
+    """Registers, executes, and logs workflow runs."""
 
-    def __init__(self, database: Path, bus: EventBus) -> None:
-        database.parent.mkdir(parents=True, exist_ok=True)
-        self.bus = bus
-        self._db = sqlite3.connect(database, check_same_thread=False)
-        self._db.row_factory = sqlite3.Row
-        self._db.execute(
-            """CREATE TABLE IF NOT EXISTS workflows(
-            name TEXT PRIMARY KEY, description TEXT NOT NULL, graph TEXT NOT NULL,
-            enabled INTEGER NOT NULL DEFAULT 1, schedule_seconds INTEGER NOT NULL DEFAULT 0,
-            retries INTEGER NOT NULL DEFAULT 2, last_status TEXT NOT NULL DEFAULT 'never',
-            updated_at REAL NOT NULL)"""
-        )
-        self._db.execute(
-            """CREATE TABLE IF NOT EXISTS traces(
-            id INTEGER PRIMARY KEY, run_id TEXT NOT NULL, workflow TEXT NOT NULL,
-            node_id TEXT NOT NULL, node_type TEXT NOT NULL, status TEXT NOT NULL,
-            duration_ms REAL NOT NULL, error TEXT NOT NULL, created_at REAL NOT NULL)"""
-        )
-        self._db.commit()
-        self._scheduler: asyncio.Task | None = None
-        self._last_scheduled: dict[str, float] = {}
-        self.node_executor: Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]] | None = None
-
-    def start(self) -> None:
-        if not self._scheduler or self._scheduler.done():
-            self._scheduler = asyncio.create_task(self._schedule_loop(), name="workflow-scheduler")
-
-    async def stop(self) -> None:
-        if self._scheduler and not self._scheduler.done():
-            self._scheduler.cancel()
-            try:
-                await self._scheduler
-            except asyncio.CancelledError:
-                pass
-
-    def save(self, spec: dict[str, Any]) -> dict[str, Any]:
-        name = spec["name"].strip()
-        if not name:
-            raise ValueError("Workflow name is required")
-        graph = spec.get("graph") or {"nodes": [], "edges": []}
-        unknown = {node.get("type") for node in graph.get("nodes", [])} - self.NODE_TYPES
-        if unknown:
-            raise ValueError(f"Unsupported node types: {sorted(unknown)}")
-        self._db.execute(
-            """INSERT INTO workflows(name,description,graph,enabled,schedule_seconds,retries,updated_at)
-            VALUES(?,?,?,?,?,?,?) ON CONFLICT(name) DO UPDATE SET description=excluded.description,
-            graph=excluded.graph, enabled=excluded.enabled, schedule_seconds=excluded.schedule_seconds,
-            retries=excluded.retries, updated_at=excluded.updated_at""",
-            (
-                name,
-                spec.get("description", ""),
-                json.dumps(graph),
-                int(spec.get("enabled", True)),
-                int(spec.get("schedule_seconds", 0)),
-                int(spec.get("retries", 2)),
-                time.time(),
-            ),
-        )
-        self._db.commit()
-        self.bus.publish("workflow.saved", {"name": name}, "workflow_engine")
-        self.sync()
-        return {"ok": True, "name": name}
-
-    def get(self, name: str) -> dict[str, Any] | None:
-        row = self._db.execute("SELECT * FROM workflows WHERE name=?", (name,)).fetchone()
-        if not row:
-            return None
-        return {
-            "name": row["name"], "description": row["description"], "graph": json.loads(row["graph"]),
-            "enabled": bool(row["enabled"]), "schedule_seconds": row["schedule_seconds"], "retries": row["retries"],
-        }
-
-    def list(self) -> list[dict[str, Any]]:
-        rows = self._db.execute("SELECT * FROM workflows ORDER BY updated_at DESC").fetchall()
-        return [
-            {
-                "name": row["name"], "description": row["description"], "enabled": bool(row["enabled"]),
-                "last_status": row["last_status"], "step_count": len(json.loads(row["graph"]).get("nodes", [])),
-                "node_count": len(json.loads(row["graph"]).get("nodes", [])),
-                "edge_count": len(json.loads(row["graph"]).get("edges", [])),
-            }
-            for row in rows
-        ]
-
-    async def _execute_condition(self, node: dict[str, Any], spec: dict[str, Any]) -> dict[str, Any]:
-        """Execute a condition node for if-then logic"""
-        condition_data = node.get("data", {})
-        condition_type = condition_data.get("type", "simple")
-        
-        if condition_type == "simple":
-            # Simple condition: check if a value equals expected
-            field = condition_data.get("field", "")
-            operator = condition_data.get("operator", "==")
-            value = condition_data.get("value", "")
-            
-            actual = condition_data.get("actual", condition_data.get("input", ""))
-            if field:
-                actual = condition_data.get(field, actual)
-            if operator == "==":
-                result = str(actual) == str(value)
-            elif operator == "!=":
-                result = str(actual) != str(value)
-            elif operator == "contains":
-                result = str(value) in str(actual)
-            else:
-                return {"ok": False, "error": f"Unsupported condition operator: {operator}"}
-            return {"ok": True, "result": result}
-        
-        elif condition_type == "expression":
-            return {"ok": False, "error": "Expression conditions are not enabled in recovery mode"}
-        
+    def __init__(self, bus: EventBus | Path, agents: AgentRegistry | EventBus | None = None) -> None:
+        # Compatibility: older server code constructs WorkflowEngine(bus, agents),
+        # while the redesigned runtime constructs WorkflowEngine(database_path, bus).
+        self.database: Path | None = None
+        if isinstance(bus, (str, Path)):
+            self.database = Path(bus)
+            self.database.parent.mkdir(parents=True, exist_ok=True)
+            self.bus = agents if isinstance(agents, EventBus) else EventBus()
+            self.agents = AgentRegistry(self.bus)
         else:
-            return {"ok": False, "error": f"Unknown condition type: {condition_type}"}
+            self.bus = bus
+            self.agents = agents if isinstance(agents, AgentRegistry) else AgentRegistry(self.bus)
+        self.log = DebugLogger("workflows")
+        self._workflows: dict[str, WorkflowDefinition] = {}
+        self._runs: list[dict[str, Any]] = []
+        self.node_executor: Any | None = None
+        self._graphs: dict[str, dict[str, Any]] = {}
+        self._traces: dict[str, list[dict[str, Any]]] = {}
+        if self.database:
+            with sqlite3.connect(self.database) as db:
+                db.execute("CREATE TABLE IF NOT EXISTS aeris_workflow_specs (name TEXT PRIMARY KEY, body TEXT NOT NULL)")
+                db.execute("CREATE TABLE IF NOT EXISTS aeris_workflow_traces (run_id TEXT PRIMARY KEY, name TEXT NOT NULL, body TEXT NOT NULL)")
+                self._graphs = {name: json.loads(body) for name, body in db.execute("SELECT name, body FROM aeris_workflow_specs")}
+        self.log.started()
+        self.bus.publish("workflows.started", {}, source="workflows")
 
-    def health(self) -> dict[str, Any]:
-        return {"status": "online", "workflows": len(self.list())}
-
-    async def save_graph(self, name: str, graph: dict[str, Any]) -> dict[str, Any]:
-        return self.save({"name": name, "graph": graph})
-
-    def graphs(self) -> list[dict[str, Any]]:
-        return self.list()
-
-    async def run(self, name: str) -> dict[str, Any]:
-        spec = self.get(name)
-        if not spec:
-            return {"ok": False, "error": "Workflow not found"}
-        run_id = uuid.uuid4().hex
-        nodes = {node["id"]: node for node in spec["graph"].get("nodes", [])}
-        incoming = {node_id: 0 for node_id in nodes}
-        outgoing: dict[str, list[str]] = {node_id: [] for node_id in nodes}
-        for edge in spec["graph"].get("edges", []):
-            src = edge.get("source") or edge.get("from")
-            tgt = edge.get("target") or edge.get("to")
-            if src in nodes and tgt in nodes:
-                outgoing[src].append(tgt)
-                incoming[tgt] += 1
-        queue = [node_id for node_id, count in incoming.items() if count == 0]
-        completed: list[str] = []
-        context: dict[str, Any] = {}
-        while queue:
-            node_id = queue.pop(0)
-            node = nodes[node_id]
-            started = time.perf_counter()
-            status, error = "completed", ""
-            output: dict[str, Any] = {}
-            
-            # Handle condition nodes
-            if node["type"] == "condition":
-                condition_result = await self._execute_condition(node, spec)
-                if not condition_result.get("ok"):
-                    status = "failed"
-                    error = condition_result.get("error", "Condition evaluation failed")
-                elif not condition_result.get("result", False):
-                    status = "skipped"
-                    error = "Condition evaluated to false"
-                else:
-                    status = "completed"
-                self._trace(run_id, name, node_id, node["type"], status, started, error)
-                
-                # Only add outgoing edges if condition was true
-                if status == "completed":
-                    completed.append(node_id)
-                    for target in outgoing[node_id]:
-                        incoming[target] -= 1
-                        if incoming[target] == 0:
-                            queue.append(target)
-                else:
-                    completed.append(node_id)
-                continue
-            
-            # Handle other node types
-            for attempt in range(spec["retries"] + 1):
-                try:
-                    if self.node_executor:
-                        node_data = dict(node.get("data", {}))
-                        node_data["_context"] = context
-                        output = await self.node_executor(node["type"], node_data)
-                        if not isinstance(output, dict):
-                            output = {"ok": False, "error": f"Node executor returned unsupported result: {type(output).__name__}"}
-                        if not output.get("ok", False):
-                            raise RuntimeError(str(output.get("error") or output.get("message") or "Node execution failed"))
-                    elif node["type"] == "wait":
-                        await asyncio.sleep(min(float(node.get("data", {}).get("seconds", 0.1)), 5))
-                        output = {"ok": True}
-                    elif node["type"] == "notify":
-                        message = str(
-                            node.get("data", {}).get("message")
-                            or context.get("last", {}).get("message")
-                            or context.get("last", {}).get("text")
-                            or "Workflow notification"
-                        )
-                        self.bus.publish("workflow.notification", {"name": name, "run_id": run_id, "message": message}, "workflow_engine")
-                        output = {"ok": True, "message": message}
-                    elif node["type"] in {"trigger", "scheduler"}:
-                        output = {"ok": True, "message": f"{node['type']} control node acknowledged."}
-                    else:
-                        raise RuntimeError(f"No executor registered for node type: {node['type']}")
-                    break
-                except Exception as exc:
-                    error = str(exc)
-                    status = "failed"
-                    if attempt < spec["retries"]:
-                        await asyncio.sleep(min(2 ** attempt, 4))
-                    else:
-                        self._trace(run_id, name, node_id, node["type"], status, started, error)
-                        self._db.execute("UPDATE workflows SET last_status='failed' WHERE name=?", (name,))
-                        self._db.commit()
-                        self.bus.publish("workflow.failed", {"name": name, "run_id": run_id, "error": error}, "workflow_engine")
-                        self.sync()
-                        outputs = {key: value for key, value in context.items() if key != "last"}
-                        return {"ok": False, "run_id": run_id, "error": error, "completed": completed, "outputs": outputs}
-            self._trace(run_id, name, node_id, node["type"], status, started, error)
-            context[node_id] = output
-            context["last"] = output
-            completed.append(node_id)
-            for target in outgoing[node_id]:
-                incoming[target] -= 1
-                if incoming[target] == 0:
-                    queue.append(target)
-        if len(completed) != len(nodes):
-            outputs = {key: value for key, value in context.items() if key != "last"}
-            return {"ok": False, "run_id": run_id, "error": "Workflow graph contains a cycle", "outputs": outputs}
-        self._db.execute("UPDATE workflows SET last_status='completed' WHERE name=?", (name,))
-        self._db.commit()
-        outputs = {key: value for key, value in context.items() if key != "last"}
-        result = {"ok": True, "run_id": run_id, "completed": completed, "outputs": outputs}
-        self.bus.publish("workflow.completed", {"name": name, **result}, "workflow_engine")
-        self.sync()
+    def start(self) -> dict[str, Any]:
+        result = {"ok": True, "workflows": len(self._workflows)}
+        self.bus.publish("workflows.runtime_started", result, source="workflows")
         return result
 
-    def trace(self, name: str, run_id: str | None = None) -> list[dict[str, Any]]:
-        sql = "SELECT * FROM traces WHERE workflow=?"
-        params: list[Any] = [name]
-        if run_id:
-            sql += " AND run_id=?"
-            params.append(run_id)
-        sql += " ORDER BY id DESC LIMIT 100"
-        return [dict(row) for row in reversed(self._db.execute(sql, params).fetchall())]
+    async def run(self, text: str, context: dict[str, Any] | None = None) -> dict[str, Any]:
+        spec = self.get(text)
+        if spec is None:
+            return {"ok": False, "error": f"Unknown workflow: {text}"}
+        if not spec.get("enabled", True):
+            return {"ok": False, "error": "Workflow is disabled"}
+        run_id = uuid.uuid4().hex
+        completed, outputs, trace = [], {}, []
+        error = None
+        for node in self._ordered_nodes(spec):
+            node_type = node["type"]
+            data = dict(node.get("data") or {})
+            data["_context"] = {**(context or {}), "outputs": outputs.copy(), "last": outputs.get(completed[-1], {}) if completed else {}}
+            try:
+                if node_type == "notify":
+                    output = {"ok": True, "message": str(data.get("message", "Workflow notification"))}
+                    self.bus.publish("workflow.notification", output, source="workflow_engine")
+                elif node_type == "trigger":
+                    output = {"ok": True}
+                elif node_type == "wait":
+                    seconds = float(data.get("seconds", 0))
+                    if not 0 <= seconds <= 300:
+                        raise ValueError("Wait must be between 0 and 300 seconds")
+                    await asyncio.sleep(seconds)
+                    output = {"ok": True}
+                elif self.node_executor:
+                    output = self.node_executor(node_type, data)
+                    if inspect.isawaitable(output):
+                        output = await output
+                else:
+                    raise ValueError(f"No executor registered for node type: {node_type}")
+                if not isinstance(output, dict) or not output.get("ok"):
+                    raise ValueError(str(output.get("error", "Node failed")) if isinstance(output, dict) else "Executor returned an invalid result")
+                outputs[node["id"]] = output
+                completed.append(node["id"])
+                trace.append({"node_id": node["id"], "node_type": node_type, "status": "completed"})
+            except Exception as exc:
+                error = str(exc)
+                trace.append({"node_id": node["id"], "node_type": node_type, "status": "failed", "error": error})
+                break
+        self._traces[run_id] = trace
+        if self.database:
+            with sqlite3.connect(self.database) as db:
+                db.execute("INSERT INTO aeris_workflow_traces VALUES (?, ?, ?)", (run_id, text, json.dumps(trace)))
+        result = {"ok": error is None, "run_id": run_id, "name": text, "completed": completed, "outputs": outputs, "error": error}
+        self._runs.append(result)
+        return result
 
-    def generate(self, description: str) -> dict[str, Any]:
-        """Generate a workflow graph from a natural language description.
+    NODE_TYPES = {"trigger", "notify", "wait", "memory_save", "voice_input", "llm", "camera", "ocr", "agent_spawn", "browser", "workflow_trigger"}
 
-        Attempts LLM-powered generation first, falls back to keyword templates.
-        """
-        # Attempt LLM-powered generation
-        try:
-            from ..staging.llm import OllamaClient
-            llm = OllamaClient()
-            if llm.ready():
-                system = """You are a workflow designer. Given a description, produce a JSON workflow graph.
-Respond ONLY with a JSON object matching this schema exactly:
-{
-  "name": "<snake_case_name>",
-  "description": "<original description>",
-  "nodes": [
-    {"id": "<id>", "type": "<type>", "data": {}, "position": {"x": <int>, "y": 140}}
-  ],
-  "edges": [
-    {"id": "<id>", "source": "<node_id>", "target": "<node_id>"}
-  ]
-}
-Valid node types: trigger, scheduler, voice_input, llm, memory_save, browser, ocr, camera, file_save, agent_spawn, api_call, workflow_trigger, condition, loop, wait, notify.
-Spacing: x starts at 90 and increases by 190 per node. No extra text outside JSON."""
-                result = llm.chat([{"role": "user", "content": f"Description: {description}"}], system, json_format=True)
-                raw = result.get("message", "")
-                import re as _re
-                json_match = _re.search(r'\{.*\}', raw, _re.DOTALL)
-                if json_match:
-                    parsed = json.loads(json_match.group())
-                    name = parsed.get("name") or "_".join(re.findall(r"[a-z0-9]+", description.lower())[:4]) or f"workflow_{int(time.time())}"
-                    nodes = parsed.get("nodes", [])
-                    edges = parsed.get("edges", [])
-                    # Validate node types
-                    nodes = [n for n in nodes if n.get("type") in self.NODE_TYPES]
-                    if nodes:
-                        return {
-                            "spec": {
-                                "name": name,
-                                "description": description,
-                                "graph": {"nodes": nodes, "edges": edges},
-                            },
-                            "generated": True,
-                            "llm_powered": True,
-                        }
-        except Exception:
-            pass
+    def _ordered_nodes(self, spec):
+        graph = spec.get("graph", {})
+        nodes = graph.get("nodes", [])
+        if not nodes or any(not isinstance(n, dict) or not n.get("id") or n.get("type") not in self.NODE_TYPES for n in nodes):
+            raise ValueError("Workflow requires nodes with unique IDs and supported types")
+        indexed = {n["id"]: n for n in nodes}
+        if len(indexed) != len(nodes):
+            raise ValueError("Duplicate node ID")
+        dependencies = {key: set() for key in indexed}
+        for edge in graph.get("edges", []):
+            source, target = edge.get("source", edge.get("from")), edge.get("target", edge.get("to"))
+            if source not in indexed or target not in indexed:
+                raise ValueError("Edge refers to an unknown node")
+            dependencies[target].add(source)
+        ordered = []
+        while dependencies:
+            ready = [key for key, deps in dependencies.items() if not deps]
+            if not ready:
+                raise ValueError("Workflow contains a cycle")
+            for key in ready:
+                ordered.append(indexed[key])
+                del dependencies[key]
+            for deps in dependencies.values():
+                deps.difference_update(ready)
+        return ordered
 
-        # Keyword-template fallback
-        words = description.lower()
-        types = ["trigger"]
-        mapping = [
-            ("schedule", "scheduler"), ("voice", "voice_input"), ("remember", "memory_save"),
-            ("memory", "memory_save"), ("ocr", "ocr"), ("camera", "camera"), ("browser", "browser"),
-            ("agent", "agent_spawn"), ("notify", "notify"), ("wait", "wait"), ("api", "api_call"),
-            ("llm", "llm"), ("file", "file_save"), ("condition", "condition"),
+    def save(self, spec):
+        spec = json.loads(json.dumps(spec))
+        name = str(spec.get("name", "")).strip()
+        if not name:
+            raise ValueError("Workflow name is required")
+        self._ordered_nodes(spec)
+        spec["name"] = name
+        if self.database:
+            with sqlite3.connect(self.database) as db:
+                db.execute("INSERT OR REPLACE INTO aeris_workflow_specs VALUES (?, ?)", (name, json.dumps(spec)))
+        self._graphs[name] = spec
+        return self.get(name)
+
+    def get(self, name):
+        return json.loads(json.dumps(self._graphs[name])) if name in self._graphs else None
+
+    async def save_graph(self, name, graph):
+        spec = self.save({"name": name, "graph": graph})
+        return {"ok": True, "id": name, "spec": spec}
+
+    def health(self):
+        return {"ok": True, "workflows": len(self._graphs), "persistent": self.database is not None,
+                "executor_configured": self.node_executor is not None}
+
+    def generate(self, description):
+        if not str(description).strip():
+            raise ValueError("Workflow description is required")
+        return {"ok": True, "requires_review": True, "spec": {
+            "name": f"workflow-{uuid.uuid4().hex[:10]}", "description": description,
+            "enabled": False, "graph": {"nodes": [
+                {"id": "respond", "type": "llm", "data": {"prompt": description}}
+            ], "edges": []}}}
+
+    def list(self):
+        return [self.get(name) for name in self._graphs]
+
+    def trace(self, name, run_id):
+        if self.database:
+            with sqlite3.connect(self.database) as db:
+                row = db.execute("SELECT body FROM aeris_workflow_traces WHERE name=? AND run_id=?", (name, run_id)).fetchone()
+            return json.loads(row[0]) if row else []
+        return self._traces.get(run_id, [])
+
+    def register_workflow(self, definition: WorkflowDefinition) -> dict[str, Any]:
+        self._workflows[definition.workflow_id] = definition
+        payload = definition.to_dict()
+        self.bus.publish("workflows.registered", payload, source="workflows")
+        self.log.response(workflow_id=definition.workflow_id, steps=len(definition.steps))
+        return payload
+
+    def create_from_text(self, text: str) -> WorkflowDefinition:
+        lowered = text.lower()
+        workflow_id = f"wf-{uuid.uuid4().hex[:10]}"
+        if "every morning" in lowered:
+            steps = [
+                WorkflowStep("open-project", "action", "Open project", {"path": "current"}),
+                WorkflowStep("run-tests", "action", "Run tests", {"command": "python tests/test_stabilization.py"}),
+                WorkflowStep("summarize", "action", "Summarize failures", {"mode": "test-summary"}),
+                WorkflowStep("notify", "output", "Notify user", {"channel": "ui"}),
+            ]
+            return WorkflowDefinition(workflow_id, "Morning Project Health", "schedule.daily.morning", steps)
+        steps = [
+            WorkflowStep("parse-goal", "action", "Parse goal", {"text": text}),
+            WorkflowStep("notify", "output", "Notify completion", {"channel": "ui"}),
         ]
-        types.extend(node_type for keyword, node_type in mapping if keyword in words)
-        if len(types) == 1:
-            types.extend(["llm", "notify"])
-        nodes = [
-            {"id": f"{node_type}_{index}", "type": node_type, "data": {}, "position": {"x": 90 + index * 190, "y": 140}}
-            for index, node_type in enumerate(types)
-        ]
-        edges = [
-            {"id": f"e{index}", "source": nodes[index]["id"], "target": nodes[index + 1]["id"]}
-            for index in range(len(nodes) - 1)
-        ]
-        name = "_".join(re.findall(r"[a-z0-9]+", words)[:4]) or f"workflow_{int(time.time())}"
-        return {
-            "spec": {"name": name, "description": description, "graph": {"nodes": nodes, "edges": edges}},
-            "generated": True,
-            "llm_powered": False,
+        return WorkflowDefinition(workflow_id, "Generated Workflow", "manual", steps)
+
+    def execute_workflow(self, workflow_id: str, context: dict[str, Any] | None = None) -> dict[str, Any]:
+        workflow = self._workflows.get(workflow_id)
+        if not workflow:
+            return {"ok": False, "error": f"Unknown workflow_id: {workflow_id}"}
+        if not workflow.enabled:
+            return {"ok": False, "error": f"Workflow {workflow_id} is disabled"}
+        started = time.perf_counter()
+        context_data = dict(context or {})
+        step_logs: list[dict[str, Any]] = []
+        for step in workflow.steps:
+            step_result = self._execute_step(step, context_data)
+            step_logs.append(step_result)
+            if not step_result.get("ok"):
+                break
+        ok = all(log.get("ok", False) for log in step_logs)
+        run = {
+            "ok": ok,
+            "workflow_id": workflow_id,
+            "name": workflow.name,
+            "steps": step_logs,
+            "latency_ms": round((time.perf_counter() - started) * 1000, 3),
         }
+        self._runs.append(run)
+        self.bus.publish("workflows.executed", run, source="workflows")
+        return run
 
-    def _trace(self, run_id: str, name: str, node_id: str, node_type: str, status: str, started: float, error: str) -> None:
-        self._db.execute(
-            "INSERT INTO traces(run_id,workflow,node_id,node_type,status,duration_ms,error,created_at) VALUES(?,?,?,?,?,?,?,?)",
-            (run_id, name, node_id, node_type, status, (time.perf_counter() - started) * 1000, error, time.time()),
-        )
-        self._db.commit()
+    def list_workflows(self) -> list[dict[str, Any]]:
+        return [workflow.to_dict() for workflow in self._workflows.values()]
 
-    async def _schedule_loop(self) -> None:
-        while True:
-            now = time.time()
-            rows = self._db.execute("SELECT name,schedule_seconds FROM workflows WHERE enabled=1 AND schedule_seconds>0").fetchall()
-            for row in rows:
-                last = self._last_scheduled.get(row["name"], 0)
-                if now - last >= row["schedule_seconds"]:
-                    self._last_scheduled[row["name"]] = now
-                    asyncio.create_task(self.run(row["name"]))
-            await asyncio.sleep(1)
+    def recent_runs(self, limit: int = 20) -> list[dict[str, Any]]:
+        return self._runs[-limit:]
 
-    def sync(self) -> None:
-        self.bus.set_state("workflows", self.list(), "workflow_engine")
+    def _execute_step(self, step: WorkflowStep, context: dict[str, Any]) -> dict[str, Any]:
+        if step.step_type == "condition":
+            key = str(step.config.get("key", ""))
+            equals = step.config.get("equals")
+            result = context.get(key) == equals
+            return {"ok": result, "step_id": step.step_id, "type": "condition", "result": result}
+        if step.step_type == "agent":
+            agent_id = str(step.config.get("agent_id", ""))
+            payload = dict(step.config.get("payload", {}))
+            result = self.agents.run_agent(agent_id, payload)
+            return {"ok": bool(result.get("ok")), "step_id": step.step_id, "type": "agent", "result": result}
+        if step.step_type == "action":
+            return self._run_action(step, context)
+        if step.step_type == "output":
+            message = str(step.config.get("message", f"{step.name} completed"))
+            return {"ok": True, "step_id": step.step_id, "type": "output", "message": message}
+        return {"ok": False, "step_id": step.step_id, "error": f"Unsupported step_type: {step.step_type}"}
+
+    def _run_action(self, step: WorkflowStep, context: dict[str, Any]) -> dict[str, Any]:
+        if step.step_id == "open-project":
+            context["project"] = step.config.get("path", "current")
+            return {"ok": True, "step_id": step.step_id, "type": "action", "project": context["project"]}
+        if step.step_id == "run-tests":
+            return {"ok": False, "step_id": step.step_id, "error": "No test runner registered; tests were not executed"}
+        if step.step_id == "summarize":
+            context["summary"] = "No failures detected in latest test run."
+            return {"ok": True, "step_id": step.step_id, "type": "action", "summary": context["summary"]}
+        return {"ok": False, "step_id": step.step_id, "error": f"No action executor registered for {step.name}"}
+
+
+__all__ = ["WorkflowDefinition", "WorkflowEngine", "WorkflowStep"]

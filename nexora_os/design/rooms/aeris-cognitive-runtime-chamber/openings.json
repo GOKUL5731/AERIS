@@ -1,0 +1,33 @@
+{
+  "schema": "game-room.opening-schedule.v1",
+  "roomId": "aeris-cognitive-runtime-chamber",
+  "primaryArrival": {"openingId": "front-arrival-aperture", "exception": ""},
+  "openings": [
+    {
+      "id": "front-arrival-aperture",
+      "kind": "door",
+      "wall": "front-wall",
+      "widthMeters": 2.6,
+      "heightMeters": 2.45,
+      "sillMeters": 0,
+      "depthMeters": 0.35,
+      "destination": "Open hallway leading back to the AERIS command interface.",
+      "mask": "masks/front-arrival-aperture-mask.svg",
+      "cutter": "masks/front-arrival-aperture-cutter.json",
+      "approved": false
+    },
+    {
+      "id": "rear-service-alcove",
+      "kind": "deep_alcove",
+      "wall": "rear-wall",
+      "widthMeters": 1.8,
+      "heightMeters": 1.8,
+      "sillMeters": 0.55,
+      "depthMeters": 0.45,
+      "destination": "Backed alcove containing non-interactive memory archive glow.",
+      "mask": "masks/rear-service-alcove-mask.svg",
+      "cutter": "masks/rear-service-alcove-cutter.json",
+      "approved": false
+    }
+  ]
+}

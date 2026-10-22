@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { History, Play, Settings2, Wand2 } from "lucide-react";
-import { nexoraApi } from "../../../api/client";
+import { AERISApi } from "../../../api/client";
 
 export function AutomationPage() {
   const [actions, setActions] = useState<string[]>([]);
@@ -11,7 +11,7 @@ export function AutomationPage() {
   const refresh = async () => {
     setLoading(true);
     try {
-      const data = await nexoraApi.automation();
+      const data = await AERISApi.automation();
       setActions(data.registered_actions ?? []);
       setHistory(data.history ?? []);
       setError("");
@@ -25,7 +25,7 @@ export function AutomationPage() {
   useEffect(() => { refresh().catch(() => undefined); }, []);
 
   const run = async (action: string) => {
-    await nexoraApi.automationRun(action);
+    await AERISApi.automationRun(action);
     await refresh();
   };
 

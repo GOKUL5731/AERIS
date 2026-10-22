@@ -1,0 +1,14 @@
+{
+  "id": "provenance-memory",
+  "name": "Sourced Procedure Memory",
+  "version": "1.0.0",
+  "description": "Store successful procedures and failures with source, application context, and verification evidence so later planning can retrieve them without pretending the system was retrained.",
+  "status": "PARTIAL",
+  "triggers": ["remember", "learn", "memory", "what worked", "previous task", "procedure"],
+  "capabilities": ["memory.store", "memory.retrieve", "procedure.provenance", "failure.recall"],
+  "permissions": [],
+  "risk_level": "low",
+  "procedure": ["Store only pre-action context, selected method, and verified result summary.", "Associate the record with application identity and a correction path.", "Retrieve relevant successes and failures before proposing a familiar procedure.", "Keep unverified observations separate from verified procedures."],
+  "limitations": ["Saved experience is not model training or proof that a procedure generalizes.", "Sensitive screen text and credentials must not be retained."],
+  "source": "local_builtin"
+}

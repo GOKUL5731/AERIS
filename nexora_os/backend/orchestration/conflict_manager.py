@@ -4,7 +4,7 @@ import logging
 from typing import Any
 from pathlib import Path
 
-logger = logging.getLogger("nexora.orchestration.conflict")
+logger = logging.getLogger("AERIS.orchestration.conflict")
 
 class ConflictManager:
     """

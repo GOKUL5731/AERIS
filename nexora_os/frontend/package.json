@@ -1,32 +1,39 @@
 {
-  "name": "nexora-command-center",
+  "name": "nexora-frontend",
+  "version": "0.1.0",
   "private": true,
-  "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "check": "tsc --noEmit",
+    "dev": "vite --host 127.0.0.1",
     "build": "vite build",
-    "dev": "vite",
-    "preview": "vite preview"
+    "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
-    "@react-three/drei": "^9.114.3",
+    "@react-three/drei": "^9.122.0",
     "@react-three/fiber": "^8.17.10",
-    "@react-three/postprocessing": "^2.16.0",
-    "@xyflow/react": "12.6.0",
-    "clsx": "2.1.1",
-    "framer-motion": "^13.0.0",
-    "gsap": "^3.15.0",
-    "lucide-react": "0.487.0",
-    "motion": "12.23.24",
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
-    "tailwind-merge": "3.2.0",
-    "three": "^0.185.1"
+    "@react-three/postprocessing": "^2.19.1",
+    "@tanstack/react-query": "^5.103.2",
+    "framer-motion": "^11.18.2",
+    "gsap": "^3.12.7",
+    "lucide-react": "^0.468.0",
+    "postprocessing": "^6.36.6",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-markdown": "^10.1.0",
+    "react-router-dom": "^7.18.4",
+    "remark-gfm": "^4.0.1",
+    "three": "^0.171.0"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "4.1.12",
-    "@vitejs/plugin-react": "4.7.0",
-    "tailwindcss": "4.1.12",
-    "vite": "6.3.5"
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@types/three": "^0.171.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.6.1",
+    "postcss": "^8.5.28",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
   }
 }

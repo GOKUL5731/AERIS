@@ -1,1 +1,2 @@
-"""NEXORA OS backend package."""
+"""Nexora backend stabilization package."""
+

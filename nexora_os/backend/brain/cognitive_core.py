@@ -88,6 +88,43 @@ class CognitiveCore:
             auth = self.autonomy.check_permission(input_text, tool_info["risk_level"])
             if not auth.get("permitted"):
                 raise PermissionError(auth.get("reason"))
+            confirmation = context.get("confirmation") if isinstance(context.get("confirmation"), dict) else {}
+            # If user has confirmed, bypass the approval requirement
+            user_confirmed = confirmation.get("confirmed") or permissions.get("confirmed")
+            if tool_info.get("requires_approval") and not user_confirmed:
+                pending_execution = {
+                    "input_text": input_text,
+                    "source": source,
+                    "context": context,
+                    "permissions": permissions,
+                    "session_id": session_id,
+                    "tool_info": tool_info,
+                    "plan": plan,
+                    "created_at": time.time(),
+                }
+                self.goals.update_goal(
+                    goal["id"],
+                    status="WAITING",
+                    current_blocker="User confirmation required",
+                    result={"tool_info": tool_info, "plan": plan},
+                    verification_status="PENDING",
+                )
+                response = {
+                    "type": "confirmation_required",
+                    "ok": False,
+                    "message": self._confirmation_message(input_text, tool_info),
+                    "task_id": goal["id"],
+                    "goal_id": goal["id"],
+                    "risk_level": tool_info.get("risk_level", "unknown"),
+                    "tool": tool_info.get("tool"),
+                    "capability_id": tool_info.get("capability_id"),
+                    "missing_permissions": tool_info.get("missing_permissions", []),
+                    "pending_execution": pending_execution,
+                    "brain": self.snapshot(),
+                }
+                self.bus.publish("runtime.confirmation_required", response, "central_brain")
+                self._stage("WAITING_CONFIRMATION", goal, verification_status="PENDING")
+                return response
             model_info = self.model_router.route("reasoning", {})
             selected_capability = plan[0].get("capability") if plan else tool_info["tool"]
             self.state.active_model = str(model_info.get("selected_model") or "")
@@ -188,3 +225,11 @@ class CognitiveCore:
         snapshot = self.snapshot()
         self.bus.set_state("brain", snapshot, "central_brain")
         self.bus.publish("brain.state.changed", snapshot, "central_brain")
+
+    @staticmethod
+    def _confirmation_message(input_text: str, tool_info: dict[str, Any]) -> str:
+        risk = str(tool_info.get("risk_level") or "unknown")
+        tool = str(tool_info.get("tool") or "selected capability")
+        permissions = tool_info.get("missing_permissions") or []
+        permission_text = f" Missing permission(s): {', '.join(map(str, permissions))}." if permissions else ""
+        return f"Confirmation required before running high-risk action via {tool} ({risk} risk): {input_text}.{permission_text}"

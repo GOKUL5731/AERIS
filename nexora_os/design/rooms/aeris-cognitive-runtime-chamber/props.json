@@ -1,0 +1,87 @@
+{
+  "schema": "game-room.prop-manifest.v1",
+  "roomId": "aeris-cognitive-runtime-chamber",
+  "generation": {
+    "provider": "meshy",
+    "apiModel": "meshy-5",
+    "pricingSource": "https://docs.meshy.ai/en/api/pricing",
+    "pricingVerifiedAt": "NOT_VERIFIED_NO_PAID_SUBMISSION",
+    "creditsPerTexturedTask": 15,
+    "hardCreditCeiling": 30,
+    "maxChargedAttemptsPerAsset": 2
+  },
+  "assets": [
+    {
+      "id": "aeris-core-orb",
+      "class": "hero",
+      "function": "Central state object for AERIS readiness, model routing, and cognitive activity.",
+      "description": "A restrained dark glass orb held inside a thin split-ring gyroscope with a small cyan status seam and no text.",
+      "dimensionsMeters": [1.4, 1.4, 1.65],
+      "attachmentFace": "freestanding",
+      "semanticFront": "negative-y",
+      "intendedInstances": 1,
+      "targetPolycount": 45000,
+      "image": {
+        "source": "images/aeris-core-orb-reference.svg",
+        "generator": "draft-vector-reference",
+        "prompt": "Isolated full-object 3D prop reference: dark glass spherical AI core inside a sparse split-ring gyroscope, cyan status seam, matte graphite base, full silhouette, three-quarter view, plain background, no text, no room, no people, no crop.",
+        "approved": false,
+        "approvedBy": ""
+      },
+      "rejectionCriteria": [
+        "Orb silhouette is cropped or hidden by rings.",
+        "Object includes text, logos, people, or a room scene.",
+        "Base cannot plausibly support the orb."
+      ],
+      "attempts": []
+    },
+    {
+      "id": "provider-status-pillar",
+      "class": "reusable",
+      "function": "Repeated model/provider status pillar backing the role-assignment wall.",
+      "description": "Slim graphite standing pillar with inset vertical light strip and shallow card slots, designed for repeated left/right wall rhythm.",
+      "dimensionsMeters": [0.42, 0.28, 2.2],
+      "attachmentFace": "floor",
+      "semanticFront": "negative-y",
+      "intendedInstances": 6,
+      "targetPolycount": 18000,
+      "image": {
+        "source": "images/provider-status-pillar-reference.svg",
+        "generator": "draft-vector-reference",
+        "prompt": "Isolated mesh-ready 3D prop reference: slim freestanding graphite provider status pillar, cyan inset vertical light strip, shallow card slots, clean rectangular construction, full silhouette, three-quarter view, plain background, no text, no room.",
+        "approved": false,
+        "approvedBy": ""
+      },
+      "rejectionCriteria": [
+        "Pillar lacks a flat floor contact face.",
+        "Light strip or slots fuse into ambiguous surface noise.",
+        "Object is too ornate for a minimal application room."
+      ],
+      "attempts": []
+    },
+    {
+      "id": "approval-console",
+      "class": "reusable",
+      "function": "Right-wall approval checkpoint for missing capability decisions.",
+      "description": "Low wall-mounted console with a recessed confirmation tray and two physical guard rails.",
+      "dimensionsMeters": [1.25, 0.18, 0.72],
+      "attachmentFace": "wall",
+      "semanticFront": "negative-y",
+      "intendedInstances": 1,
+      "targetPolycount": 22000,
+      "image": {
+        "source": "images/approval-console-reference.svg",
+        "generator": "draft-vector-reference",
+        "prompt": "Isolated wall-mounted approval console, low graphite slab with recessed confirmation tray, two protective rails, cyan edge glow, readable depth and rear mounting plane, full object, plain background, no text, no room.",
+        "approved": false,
+        "approvedBy": ""
+      },
+      "rejectionCriteria": [
+        "No clear wall attachment back face.",
+        "Console appears like a floating tablet without support.",
+        "Contains written UI text or icons."
+      ],
+      "attempts": []
+    }
+  ]
+}

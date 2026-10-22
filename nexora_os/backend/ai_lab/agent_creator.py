@@ -15,10 +15,11 @@ FORBIDDEN_CALLS = {"eval", "exec", "compile", "__import__", "open"}
 
 
 class AgentCreator:
-    def __init__(self, sandbox: Path, registry: Path, bus: EventBus) -> None:
+    def __init__(self, sandbox: Path, registry: Path, bus: EventBus, llm: Any | None = None) -> None:
         self.sandbox = sandbox
         self.registry = registry
         self.bus = bus
+        self.llm = llm
         sandbox.mkdir(parents=True, exist_ok=True)
         registry.parent.mkdir(parents=True, exist_ok=True)
         if not registry.exists():
@@ -37,9 +38,10 @@ class AgentCreator:
         source = session / "agent.py"
         manifest = session / "manifest.json"
         source.write_text(code, encoding="utf-8")
-        manifest.write_text(json.dumps({"name": safe_name, "goal": goal, "validated": True, "executed": False}, indent=2), encoding="utf-8")
+        source_method = "llm" if self.llm and getattr(self.llm, "ready", lambda: False)() else "template"
+        manifest.write_text(json.dumps({"name": safe_name, "goal": goal, "validated": True, "executed": False, "source_method": source_method}, indent=2), encoding="utf-8")
         registry = json.loads(self.registry.read_text(encoding="utf-8"))
-        entry = {"name": safe_name, "goal": goal, "sandbox": str(session), "status": "registered", "deployed": False, "executed": False}
+        entry = {"name": safe_name, "goal": goal, "sandbox": str(session), "status": "registered", "deployed": False, "executed": False, "source_method": source_method}
         registry = [item for item in registry if item["name"] != safe_name] + [entry]
         self.registry.write_text(json.dumps(registry, indent=2), encoding="utf-8")
         result = {"ok": True, "flow": ["goal", "template", "generate", "validate", "sandbox", "register"], **entry}

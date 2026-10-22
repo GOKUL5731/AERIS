@@ -1,4 +1,4 @@
-"""Central Brain integration layer for NEXORA/Jarvis runtime."""
+"""Central Brain integration layer for AERIS/AERIS runtime."""
 
 from .cognitive_core import CognitiveCore
 from .goal_manager import GoalManager
@@ -14,6 +14,8 @@ from .reflection_engine import ReflectionEngine
 from .autonomy_controller import AutonomyController
 from .decision_engine import DecisionEngine
 from .state_manager import StateManager, BrainState
+from .capability_graph import CapabilityGraph, CapabilityProvider
+from .capability_gap_detector import CapabilityGapDetector
 from ..knowledge import KnowledgeManager
 
 __all__ = [
@@ -22,4 +24,5 @@ __all__ = [
     "ExecutionEngine", "ObservationEngine", "Verifier",
     "ReflectionEngine", "AutonomyController", "KnowledgeManager",
     "DecisionEngine", "StateManager", "BrainState",
+    "CapabilityGraph", "CapabilityProvider", "CapabilityGapDetector",
 ]

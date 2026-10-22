@@ -1,30 +1,28 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Eye, Keyboard, MonitorUp, MousePointer2, Play, RefreshCw, ShieldAlert } from "lucide-react";
-import { nexoraApi } from "../../../api/client";
-import { useNexora } from "../../../context/NexoraContext";
+import { CheckCircle2, Eye, Keyboard, Monitor, Play, RefreshCw, ShieldAlert, Sparkles } from "lucide-react";
+import { AERISApi, type ComputerPlan, type ComputerRunResult, type ComputerWorld } from "../../../api/client";
+import { useAERIS } from "../../../context/AERISContext";
 
-type ConnectorInfo = { name: string; health: string; capabilities: string[] };
+function text(value: unknown, fallback = "—") {
+  if (value === undefined || value === null || value === "") return fallback;
+  return String(value);
+}
 
 export function ComputerControlPage() {
-  const { events, connected } = useNexora();
-  const [connectors, setConnectors] = useState<ConnectorInfo[]>([]);
-  const [automation, setAutomation] = useState<{ registered_actions: string[]; history: Array<Record<string, unknown>> }>({ registered_actions: [], history: [] });
-  const [mouseState, setMouseState] = useState<Record<string, unknown>>({});
+  const { connected } = useAERIS();
+  const [goal, setGoal] = useState("open notepad and type Hello from AERIS");
+  const [world, setWorld] = useState<ComputerWorld>({});
+  const [plan, setPlan] = useState<ComputerPlan | null>(null);
+  const [result, setResult] = useState<ComputerRunResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const refresh = useCallback(async () => {
+  const observe = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const [connectorData, automationData, mouse] = await Promise.all([
-        nexoraApi.connectors(),
-        nexoraApi.automation(),
-        nexoraApi.visionMouseState().catch((e) => ({ ok: false, error: e instanceof Error ? e.message : String(e) })),
-      ]);
-      setConnectors(connectorData.connectors ?? []);
-      setAutomation(automationData);
-      setMouseState(mouse);
+      const next = await AERISApi.computerObserve(false);
+      setWorld(next);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -33,43 +31,55 @@ export function ComputerControlPage() {
   }, []);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    observe();
+  }, [observe]);
 
-  const computerEvents = useMemo(
-    () => events.filter((event) =>
-      event.topic.startsWith("automation.") ||
-      event.topic.startsWith("security.") ||
-      event.topic.startsWith("vision.") ||
-      event.topic.startsWith("agent.") ||
-      event.topic.startsWith("orchestrator."),
-    ).slice(-24).reverse(),
-    [events],
-  );
-
-  const availableConnectors = connectors.filter((connector) => connector.health === "AVAILABLE" || connector.health === "DEGRADED");
-
-  const runAutomation = async (action: string) => {
+  const makePlan = async () => {
+    setLoading(true);
     setError("");
+    setResult(null);
     try {
-      await nexoraApi.automationRun(action);
-      await refresh();
+      const next = await AERISApi.computerPlan(goal);
+      setPlan(next);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
     }
   };
 
+  const run = async (confirmed = false) => {
+    setLoading(true);
+    setError("");
+    try {
+      const next = await AERISApi.computerRun(goal, confirmed, 5);
+      setResult(next);
+      setPlan(next.plan ?? plan);
+      if (next.world) setWorld(next.world);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const activeWindow = world.active_window;
+  const windows = useMemo(() => (world.windows ?? []).slice(0, 8), [world.windows]);
+  const needsConfirmation = result?.status === "READY_TO_EXECUTE" || plan?.protected;
+
   return (
-    <div className="g-page">
-      <section className="g-page-hero">
+    <div className="g-page aeris-computer-page">
+      <section className="g-page-hero aeris-simple-hero">
         <div>
-          <p className="g-eyebrow">Computer Control</p>
-          <h1>Windows actions, connectors, mouse state, and automation evidence.</h1>
-          <p>G can only show and run capabilities that the backend reports. If a connector is unavailable, this page says so.</p>
+          <p className="g-eyebrow">AERIS Computer Agent</p>
+          <h1>Operate the computer with observe, plan, act, and verify.</h1>
+          <p>
+            AERIS uses app/window connectors first, keyboard fallback second, and blocks protected actions until you confirm.
+          </p>
         </div>
-        <button onClick={refresh} disabled={loading} className="g-secondary-action">
+        <button onClick={observe} disabled={loading} className="g-secondary-action">
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          Refresh
+          Observe
         </button>
       </section>
 
@@ -80,45 +90,85 @@ export function ComputerControlPage() {
         </div>
       )}
 
+      <section className="g-panel aeris-goal-panel">
+        <div className="g-section-heading">
+          <span>Goal</span>
+          <small>{connected ? "runtime connected" : "runtime offline"}</small>
+        </div>
+        <div className="aeris-command-line">
+          <Sparkles className="h-5 w-5" />
+          <input
+            value={goal}
+            onChange={(event) => setGoal(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") makePlan();
+            }}
+            placeholder="Tell AERIS what to do on this computer"
+          />
+        </div>
+        <div className="aeris-button-row">
+          <button onClick={makePlan} disabled={loading || !goal.trim()} className="g-secondary-action">
+            <Eye className="h-4 w-4" />
+            Plan only
+          </button>
+          <button onClick={() => run(false)} disabled={loading || !goal.trim()} className="g-primary-action">
+            <Play className="h-4 w-4" />
+            Run verified
+          </button>
+          {needsConfirmation && (
+            <button onClick={() => run(true)} disabled={loading || !goal.trim()} className="g-danger-action">
+              <ShieldAlert className="h-4 w-4" />
+              Confirm protected run
+            </button>
+          )}
+        </div>
+      </section>
+
       <section className="g-card-grid g-card-grid-three">
         <article className="g-system-card">
-          <div className="g-card-topline"><span className="g-card-icon"><MonitorUp className="h-4 w-4" /></span></div>
-          <h2>Connectors</h2>
-          <p>{availableConnectors.length}/{connectors.length} available</p>
-          <small>{connected ? "Runtime connected" : "Runtime offline"}</small>
+          <div className="g-card-topline"><span className="g-card-icon"><Monitor className="h-4 w-4" /></span></div>
+          <h2>Active window</h2>
+          <p>{text(activeWindow?.title, "No focused window")}</p>
+          <small>{text(activeWindow?.process_name)}</small>
         </article>
         <article className="g-system-card">
           <div className="g-card-topline"><span className="g-card-icon"><Keyboard className="h-4 w-4" /></span></div>
-          <h2>Automation</h2>
-          <p>{automation.registered_actions.length} registered actions</p>
-          <small>{automation.history.length} history records</small>
+          <h2>Selected action</h2>
+          <p>{text(plan?.selected?.action)}</p>
+          <small>{text(plan?.selected?.reason, "Create a plan to see the action")}</small>
         </article>
         <article className="g-system-card">
-          <div className="g-card-topline"><span className="g-card-icon"><MousePointer2 className="h-4 w-4" /></span></div>
-          <h2>Mouse / vision control</h2>
-          <p>{String(mouseState.status ?? mouseState.state ?? mouseState.ok ?? "not available")}</p>
-          <small>{String(mouseState.error ?? "Backend state returned")}</small>
+          <div className="g-card-topline"><span className="g-card-icon"><CheckCircle2 className="h-4 w-4" /></span></div>
+          <h2>Verification</h2>
+          <p>{text(result?.status, "Waiting")}</p>
+          <small>{text(result?.message, "No run yet")}</small>
         </article>
       </section>
 
       <section className="g-split-layout">
         <div className="g-panel">
           <div className="g-section-heading">
-            <span>Action registry</span>
-            <small>{automation.registered_actions.length} real actions</small>
+            <span>Plan</span>
+            <small>{plan?.protected ? "protected" : "safe preview"}</small>
           </div>
-          {automation.registered_actions.length === 0 ? (
+          {!plan ? (
             <div className="g-empty-inline">
-              <Keyboard className="h-6 w-6" />
-              <p>No automation actions are registered.</p>
+              <Eye className="h-6 w-6" />
+              <p>Plan a goal to see scored candidate actions.</p>
             </div>
           ) : (
-            <div className="g-action-list">
-              {automation.registered_actions.slice(0, 18).map((action) => (
-                <button key={action} onClick={() => runAutomation(action)} className="g-action-row">
-                  <span><Play className="h-4 w-4" /> {action}</span>
-                  <small>Run</small>
-                </button>
+            <div className="aeris-stack">
+              {plan.protected && (
+                <div className="g-empty-inline">
+                  <ShieldAlert className="h-5 w-5" />
+                  <p>This goal contains a protected action. AERIS will not execute it without confirmation.</p>
+                </div>
+              )}
+              {plan.candidates.map((candidate, index) => (
+                <div className="g-action-row" key={`${candidate.action}-${index}`}>
+                  <span>{text(candidate.action)} · {text(candidate.connector)}</span>
+                  <small>score {text(candidate.score)}</small>
+                </div>
               ))}
             </div>
           )}
@@ -126,23 +176,28 @@ export function ComputerControlPage() {
 
         <div className="g-panel">
           <div className="g-section-heading">
-            <span>Control timeline</span>
-            <small>{computerEvents.length} events</small>
+            <span>Execution evidence</span>
+            <small>{result?.steps?.length ?? 0} steps</small>
           </div>
-          {computerEvents.length === 0 ? (
+          {!result ? (
             <div className="g-empty-inline">
-              <Eye className="h-6 w-6" />
-              <p>No computer-control events have appeared in the event stream yet.</p>
+              <Play className="h-6 w-6" />
+              <p>Run a goal to see action and verification evidence.</p>
             </div>
           ) : (
-            <div className="g-event-list">
-              {computerEvents.map((event) => (
-                <div key={event.sequence}>
-                  <span>#{event.sequence}</span>
-                  <strong>{event.topic}</strong>
-                  <small>{JSON.stringify(event.payload).slice(0, 140)}</small>
+            <div className="aeris-stack">
+              {(result.steps ?? []).map((step, index) => (
+                <div className="g-event-list-item" key={index}>
+                  <strong>{text((step.action as Record<string, unknown> | undefined)?.action)}</strong>
+                  <small>{JSON.stringify(step.verification ?? {}).slice(0, 220)}</small>
                 </div>
               ))}
+              {result.status === "READY_TO_EXECUTE" && (
+                <div className="g-empty-inline">
+                  <ShieldAlert className="h-5 w-5" />
+                  <p>{result.message}</p>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -150,15 +205,15 @@ export function ComputerControlPage() {
 
       <section className="g-panel">
         <div className="g-section-heading">
-          <span>Connector capabilities</span>
-          <small>{connectors.length} connectors</small>
+          <span>Observed windows</span>
+          <small>{world.windows?.length ?? 0} total</small>
         </div>
         <div className="g-card-grid g-card-grid-three">
-          {connectors.map((connector) => (
-            <article key={connector.name} className="g-system-card">
-              <h2>{connector.name}</h2>
-              <p>{connector.health}</p>
-              <small>{connector.capabilities.join(", ") || "No capabilities returned"}</small>
+          {windows.map((window, index) => (
+            <article key={`${window.pid}-${index}`} className="g-system-card">
+              <h2>{text(window.title, "Untitled")}</h2>
+              <p>{text(window.process_name)}</p>
+              <small>{window.focused ? "focused" : `${text(window.width)}×${text(window.height)}`}</small>
             </article>
           ))}
         </div>

@@ -5,7 +5,7 @@ import { PetGModel } from "./PetGModel";
 
 export function PetGStage({ mood = "idle" }: { mood?: "idle" | "focus" | "happy" }) {
   return (
-    <div className="pet-stage" aria-label="Interactive 3D Pet G companion">
+    <div className="pet-stage" aria-label="Interactive 3D AERIS Pet companion">
       <Canvas shadows dpr={[1, 2]} gl={{ antialias: true, alpha: true }}>
         <PerspectiveCamera makeDefault position={[0, 0.8, 5.2]} fov={42} />
         <ambientLight intensity={0.62} />

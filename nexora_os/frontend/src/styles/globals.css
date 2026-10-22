@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body { 
+    margin: 0; 
+    padding: 0; 
+    background-color: #0f141c; /* surface color */
+    color: #dee2ee; /* on-surface color */
+  }
+  body { 
+    overscroll-behavior: none; 
+  }
+  main > :first-child { margin-top: 0 !important; }
+  main > :last-child { margin-bottom: 0 !important; }
+}
+
+::-webkit-scrollbar { 
+  width: 4px; 
+  height: 4px; 
+}
+::-webkit-scrollbar-thumb { 
+  background: rgba(133, 148, 146, 0.2); /* outline color with opacity */
+  border-radius: 4px; 
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}

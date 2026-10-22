@@ -1,0 +1,55 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const ts = require('typescript');
+function load(path) {
+  const sandbox = {exports: {}};
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(path, 'utf8'), {
+    compilerOptions: {module: ts.ModuleKind.CommonJS},
+  }).outputText, sandbox);
+  return sandbox.exports;
+}
+const {compileOpenWorldPlan: plan} = load('src/runtime/open_world_planner.ts');
+const {classifyCommand: classify} = load('src/runtime/capability_router.ts');
+assert.equal(plan('Open Notepad').target, 'notepad');
+const context = {lastTarget: 'notepad'};
+const writing = plan('write Python code for Fibonacci', context);
+assert.equal(writing.target, 'notepad');
+assert.equal(writing.actions.at(-1).target, 'notepad');
+assert.equal(writing.actions.some(a => a.type === 'capability.resolve'), false);
+assert.equal(plan('minimize it', context).actions[0].type, 'window.minimize');
+assert.equal(plan('minimize', context).actions[0].target, 'notepad');
+assert.equal(plan('close Chrome', context).target, 'chrome');
+assert.equal(plan('open Notepad and write Python code').actions.some(a => a.type === 'capability.resolve'), false);
+assert.equal(plan('type Hello').needsClarification, true);
+assert.equal(plan('type Hello').actions.some(a => a.type === 'keyboard.type'), false);
+assert.equal(classify('Write about Python', context).requires_edge, true);
+assert.equal(classify('Explain Python', context).requires_edge, false);
+assert.equal(classify('Write about Python').requires_edge, false);
+console.log('13 continuity checks passed');
+assert.equal(plan('inspect controls in Canva').actions[0].type, 'ui.inspect');
+assert.equal(plan('fill "Font size" with "42" in Canva').actions[0].text, '42');
+assert.equal(plan('fill "Title" with "Hello World"', {lastTarget: 'Canva'}).actions[0].target, 'Canva');
+assert.equal(plan('click "Save" in Canva and expect "Saved"').actions[0].expect_visible, 'Saved');
+assert.equal(plan('fill "Title" with "Hello"').needsClarification, true);
+const profilePlan = plan('See the chrome there is 3 acounts choose first one by move the mouse and clike', {lastTarget: 'chrome'});
+assert.equal(profilePlan.actions[0].type, 'visual.select_first_profile');
+assert.equal(profilePlan.actions.some(a => a.type === 'mouse.click_window_center'), false);
+const genericVisualPlan = plan('click save in Chrome', {lastTarget: 'chrome'});
+assert.equal(genericVisualPlan.actions.some(a => a.type === 'visual.autonomous'), true);
+assert.equal(genericVisualPlan.actions.find(a => a.type === 'visual.autonomous').verify, 'observe_act_verify');
+assert.equal(genericVisualPlan.actions.find(a => a.type === 'visual.autonomous').target, 'chrome');
+assert.equal(genericVisualPlan.required_capabilities.includes('SCREEN_CAPTURE'), true);
+assert.equal(classify('inspect controls in Canva').requires_edge, true);
+assert.equal(classify('fill "Title" with "Hello" in Canva').requires_edge, true);
+console.log('11 visible-control routing checks passed');
+assert.equal(plan('make it bigger', context).actions[0].type, 'window.maximize');
+assert.equal(classify('make it bigger', context).requires_edge, true);
+assert.equal(classify('make it bigger').requires_edge, false);
+const liveWriting = plan('open notepad and write AERIS LIVE TEST');
+assert.equal(liveWriting.actions.at(-1).text, 'AERIS LIVE TEST');
+assert.equal(liveWriting.actions.map(a => a.type).join(','), 'application.open,document.new,window.focus,keyboard.type');
+assert.equal(plan('write more', context).actions.some(a => a.type === 'document.new'), false);
+assert.equal(liveWriting.actions.some(a => a.type === 'mouse.click_window_center'), false);
+assert.equal(plan('move the mouse to File and click it', context).target, 'notepad');
+console.log('5 acceptance routing checks passed');

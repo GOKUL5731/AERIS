@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Languages, Mic, Play, Radio, Volume2, Waves } from "lucide-react";
-import { nexoraApi } from "../../../api/client";
-import { useNexora } from "../../../context/NexoraContext";
+import { AERISApi } from "../../../api/client";
+import { useAERIS } from "../../../context/AERISContext";
 
 export function VoicePage() {
-  const { voiceState, startVoice, speak, lastMessage, connected } = useNexora();
-  const [ttsInput, setTtsInput] = useState("Hello! G voice system is online.");
+  const { voiceState, startVoice, speak, lastMessage, connected } = useAERIS();
+  const [ttsInput, setTtsInput] = useState("Hello! AERIS voice system is online.");
   const [selectedLang, setSelectedLang] = useState("ta-en");
   const [livekit, setLivekit] = useState<Record<string, unknown> | null>(null);
 
@@ -13,7 +13,7 @@ export function VoicePage() {
   const isSpeaking = voiceState === "speaking";
 
   useEffect(() => {
-    nexoraApi.livekitStatus().then(setLivekit).catch(() => setLivekit(null));
+    AERISApi.livekitStatus().then(setLivekit).catch(() => setLivekit(null));
   }, []);
 
   const handleSpeak = async () => {

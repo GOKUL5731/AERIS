@@ -10,6 +10,7 @@ import signal
 from pathlib import Path
 
 class TestBackendIntegration:
+    __test__ = False  # Interactive runner; pytest coverage is in test_legacy_contracts.py.
     def __init__(self):
         self.results = []
         self.backend_process = None

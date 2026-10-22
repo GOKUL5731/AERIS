@@ -1,0 +1,12 @@
+{
+  "last_completed_step": "temporary_cloudflare_deploy_live_tested",
+  "next_steps": [
+    "claim the temporary Cloudflare preview account or redeploy from a logged-in Cloudflare account",
+    "set production Cloudflare Access policy",
+    "configure GROQ_API_KEY as a Worker secret if Groq is desired",
+    "implement signed Windows Edge protocol"
+  ],
+  "deployment_url": "https://aeris-cloud.sprout-capricorn-3da.workers.dev",
+  "claim_url": "https://dash.cloudflare.com/claim-preview?claimToken=3ze2YOFszWWxWzgt8rQ6BRQRcAYSs6ya4N9U7sVcF5Q",
+  "truthfulness_note": "Temporary Cloudflare deploy is live-tested for health, identity, command routing, D1 migrations, and events. Cloudflare Access, Groq live calls, voice acceptance, and verified Windows action remain untested."
+}

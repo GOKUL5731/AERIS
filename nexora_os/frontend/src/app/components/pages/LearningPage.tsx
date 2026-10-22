@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { BookOpenCheck, GraduationCap, Play, RefreshCw } from "lucide-react";
-import { LearningJob, nexoraApi } from "../../../api/client";
+import { LearningJob, AERISApi } from "../../../api/client";
 
 export function LearningPage() {
   const [status, setStatus] = useState<Record<string, unknown>>({});
@@ -14,7 +14,7 @@ export function LearningPage() {
     setLoading(true);
     setError("");
     try {
-      const data = await nexoraApi.learningJobs(30);
+      const data = await AERISApi.learningJobs(30);
       setStatus(data.status ?? {});
       setJobs(data.jobs ?? []);
     } catch (e) {
@@ -34,7 +34,7 @@ export function LearningPage() {
     setLoading(true);
     setError("");
     try {
-      await nexoraApi.learningStart(domain, goal);
+      await AERISApi.learningStart(domain, goal);
       setDomain("");
       setGoal("");
       await refresh();

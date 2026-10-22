@@ -334,7 +334,7 @@ class KnowledgeManager:
             import html
             req = urllib.request.Request(
                 url,
-                headers={"User-Agent": "Jarvis-Knowledge-Fetcher/1.0"},
+                headers={"User-Agent": "AERIS-Knowledge-Fetcher/1.0"},
             )
             with urllib.request.urlopen(req, timeout=10) as resp:
                 raw = resp.read().decode("utf-8", errors="replace")

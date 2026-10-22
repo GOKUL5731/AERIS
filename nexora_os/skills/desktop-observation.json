@@ -1,0 +1,14 @@
+{
+  "id": "desktop-observation",
+  "name": "Desktop Observation",
+  "version": "1.0.0",
+  "description": "Build a fresh, target-window-bound observation from screen capture, window identity, UI Automation controls, and OCR before proposing an input action.",
+  "status": "READY",
+  "triggers": ["see screen", "find button", "find field", "click", "current window", "observe display"],
+  "capabilities": ["screen.capture", "window.identity", "uia.inspect", "ocr.inspect"],
+  "permissions": ["screen_observation"],
+  "risk_level": "low",
+  "procedure": ["Capture the active display and identify the foreground window.", "Read accessible controls and OCR text with bounds.", "Bind a proposed target to the observed window and timestamp.", "Require a fresh focus check before any separate action skill sends input."],
+  "limitations": ["Observation alone never grants permission to click or type.", "A screenshot change is not proof that a requested task completed."],
+  "source": "local_builtin"
+}

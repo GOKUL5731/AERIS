@@ -1,0 +1,262 @@
+[
+  {
+    "capability": "conversation",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "intent_classification",
+    "status": "MISSING",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "reasoning",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "deep_reasoning",
+    "status": "MISSING",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "planning",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "decision_making",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "tool_calling",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "structured_output",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "coding",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "code_review",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "debugging",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "computer_use",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "local"
+  },
+  {
+    "capability": "GUI_grounding",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "local"
+  },
+  {
+    "capability": "vision",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "OCR",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "document_understanding",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "web_research",
+    "status": "MISSING",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "embeddings",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "reranking",
+    "status": "INSTALLABLE",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "semantic_search",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "speech_to_text",
+    "status": "INSTALLABLE",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "text_to_speech",
+    "status": "INSTALLABLE",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "voice_activity_detection",
+    "status": "AVAILABLE",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "wake_word",
+    "status": "AVAILABLE",
+    "providers": [],
+    "privacy": "local"
+  },
+  {
+    "capability": "translation",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "Tamil",
+    "status": "MISSING",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "English",
+    "status": "MISSING",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "Tanglish",
+    "status": "MISSING",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "image_generation",
+    "status": "INSTALLABLE",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "image_editing",
+    "status": "INSTALLABLE",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "classification",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "summarization",
+    "status": "AVAILABLE",
+    "providers": [
+      "LOCAL_OLLAMA"
+    ],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "knowledge_extraction",
+    "status": "MISSING",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "agent_supervision",
+    "status": "MISSING",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "workflow_generation",
+    "status": "AVAILABLE",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "verification",
+    "status": "MISSING",
+    "providers": [],
+    "privacy": "policy_checked"
+  },
+  {
+    "capability": "safety_analysis",
+    "status": "MISSING",
+    "providers": [],
+    "privacy": "policy_checked"
+  }
+]

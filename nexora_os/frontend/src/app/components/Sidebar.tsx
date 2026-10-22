@@ -35,7 +35,7 @@ export const NAV_ITEMS = [
   { id: "voice", label: "Voice AI", icon: Mic },
   { id: "connectors", label: "Connectors", icon: Globe },
   { id: "companion", label: "Companion", icon: Smartphone },
-  { id: "pet-g", label: "Pet G", icon: Bot },
+  { id: "pet-g", label: "AERIS Pet", icon: Bot },
   { id: "lab", label: "AI LAB", icon: FlaskConical },
   { id: "settings", label: "Settings", icon: Settings },
 ];

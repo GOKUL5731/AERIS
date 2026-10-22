@@ -11,6 +11,7 @@ from pathlib import Path
 PORT = 7474
 URL = f"http://127.0.0.1:{PORT}"
 ROOT = Path(__file__).resolve().parents[1]
+VENV_PY = ROOT / ".venv" / "Scripts" / "python.exe"
 
 
 def _port_is_open(port: int) -> bool:
@@ -38,10 +39,11 @@ def _start_backend() -> subprocess.Popen | None:
     logs.mkdir(parents=True, exist_ok=True)
     stdout = open(logs / "desktop_backend.out.log", "a", encoding="utf-8")
     stderr = open(logs / "desktop_backend.err.log", "a", encoding="utf-8")
+    python_exe = VENV_PY if VENV_PY.exists() else sys.executable
     try:
         return subprocess.Popen(
         [
-            sys.executable,
+            str(python_exe),
             "-m",
             "nexora_os.backend.api.app",
             "--serve-ui",
@@ -63,16 +65,17 @@ def _start_pet() -> subprocess.Popen | None:
     logs.mkdir(parents=True, exist_ok=True)
     stdout = open(logs / "pet.out.log", "a", encoding="utf-8")
     stderr = open(logs / "pet.err.log", "a", encoding="utf-8")
+    python_exe = VENV_PY if VENV_PY.exists() else sys.executable
     try:
         return subprocess.Popen(
             [
-                sys.executable,
+                str(python_exe),
                 "-m",
                 "nexora_os.pet_app",
                 "--backend",
                 URL,
                 "--dashboard-title",
-                "Jarvis Command Center",
+                "AERIS Command Center",
                 "--dashboard-url",
                 URL,
             ],
@@ -120,7 +123,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke-test", action="store_true", help="Open the real desktop UI, verify rendered content, then exit")
     parser.add_argument("--screenshot", type=Path, help="Save the rendered desktop window during a smoke test")
-    parser.add_argument("--no-pet", action="store_true", help="Do not launch the floating Jarvis pet")
+    parser.add_argument("--no-pet", action="store_true", help="Do not launch the floating AERIS pet")
     args = parser.parse_args()
     try:
         from PySide6.QtCore import QUrl, QTimer
@@ -134,20 +137,21 @@ def main() -> int:
 
     backend = _start_backend()
     if not _wait_for_backend():
-        print("NEXORA backend did not start. Check nexora_os\\logs\\desktop_backend.err.log")
+        print("AERIS backend did not start. Check nexora_os\\logs\\desktop_backend.err.log")
         _stop_backend(backend)
         return 1
 
     pet = None if args.no_pet or args.smoke_test else _start_pet()
 
     app = QApplication(sys.argv)
-    app.setApplicationName("Jarvis")
+    app.setApplicationName("AERIS")
 
     window = QMainWindow()
-    window.setWindowTitle("Jarvis Command Center")
+    window.setWindowTitle("AERIS Command Center")
     window.resize(1440, 900)
 
     view = QWebEngineView()
+    view.setZoomFactor(1.0)
     if args.smoke_test:
         def check_content(ok: bool) -> None:
             if not ok:

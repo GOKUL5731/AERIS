@@ -12,7 +12,7 @@ import {
   User,
   X,
 } from "lucide-react";
-import { useNexora } from "../../context/NexoraContext";
+import { useAERIS } from "../../context/AERISContext";
 
 export function TopBar({
   activeTab,
@@ -25,7 +25,7 @@ export function TopBar({
   setRightPanelOpen: (open: boolean) => void;
   onOpenCommandSearch: () => void;
 }) {
-  const { connected, status, error, events, brainState } = useNexora();
+  const { connected, status, error, events, brainState } = useAERIS();
   const [showNotifications, setShowNotifications] = useState(false);
 
   const modelName = connected ? brainState?.active_model || "Not selected" : "Unavailable";
@@ -41,7 +41,7 @@ export function TopBar({
           </div>
           <div className="flex flex-col">
             <span className="text-xs font-semibold tracking-[0.18em] text-slate-100 font-mono flex items-center gap-1.5">
-              G <span className="g-mini-badge">NEXORA</span>
+              G <span className="g-mini-badge">AERIS</span>
             </span>
             <span className="text-[9px] text-slate-500 font-mono">LOCAL COGNITIVE OS</span>
           </div>
@@ -52,7 +52,7 @@ export function TopBar({
         {/* Project Selector Badge */}
         <div className="g-project-pill hidden sm:flex items-center gap-2 px-2.5 py-1 text-xs text-slate-300 font-mono">
           <FolderGit2 className="w-3.5 h-3.5 text-sky-400" />
-          <span>jarvis_v3_complete</span>
+          <span>AERIS_v3_complete</span>
         </div>
       </div>
 

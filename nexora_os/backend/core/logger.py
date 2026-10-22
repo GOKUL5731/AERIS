@@ -31,12 +31,12 @@ class EventBusLogHandler(logging.Handler):
 def configure_core_logging(root: Path, bus: EventBus | None = None) -> logging.Logger:
     log_dir = root / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
-    logger = logging.getLogger("nexora")
+    logger = logging.getLogger("AERIS")
     logger.setLevel(logging.INFO)
     logger.propagate = False
 
     formatter = logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s")
-    file_path = log_dir / "nexora.log"
+    file_path = log_dir / "AERIS.log"
 
     if not any(isinstance(handler, RotatingFileHandler) for handler in logger.handlers):
         file_handler = RotatingFileHandler(file_path, maxBytes=1_000_000, backupCount=3, encoding="utf-8")

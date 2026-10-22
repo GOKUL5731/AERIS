@@ -1,0 +1,52 @@
+[
+  {
+    "capability": "Application Launch",
+    "status": "PASS",
+    "evidence": "POST /api/chat with 'Open Notepad' returned verified launch_app; Notepad.exe PID 30380 detected with visible focused 'Untitled - Notepad' window."
+  },
+  {
+    "capability": "Window Focus",
+    "status": "PASS",
+    "evidence": "Computer-use result reported Notepad window focused=true with handle 1444594."
+  },
+  {
+    "capability": "Keyboard Type",
+    "status": "PASS",
+    "evidence": "Frontend command 'Open Notepad and write AERIS frontend verified after timeout fix' completed as launch_app -> type_text; API verification used clipboard_paste_with_uia_content_check with content_verified=true."
+  },
+  {
+    "capability": "Mouse Click",
+    "status": "LIVE_TESTED",
+    "evidence": "Dedicated temporary Notepad acceptance moved the physical cursor to File, clicked it, and verified ExpandCollapseState changed to expanded."
+  },
+  {
+    "capability": "Durable Task Replay",
+    "status": "UNIT_TESTED",
+    "evidence": "SQLite/WAL action checkpoints prevent duplicate typing and block replay of interrupted actions with uncertain real-world effects."
+  },
+  {
+    "capability": "Experience-Based Method Ranking",
+    "status": "UNIT_TESTED",
+    "evidence": "Verified success/failure statistics persist across journal restart and change the preferred UI method for the same target/control."
+  },
+  {
+    "capability": "Clipboard",
+    "status": "PASS",
+    "evidence": "Desktop connector uses clipboard paste with previous clipboard restoration for text entry; Notepad content verification passed."
+  },
+  {
+    "capability": "Fresh Screen OCR",
+    "status": "LIVE_TESTED",
+    "evidence": "Production task task_a38b5ae8-1816-4d56-95bc-fa735ad282ea executed screen.observe using fresh_window_capture_tesseract_bounds_and_uia and completed SUCCESS."
+  },
+  {
+    "capability": "DPI-Aware Grounded Click",
+    "status": "LIVE_TESTED",
+    "evidence": "Production task task_fbf0eafa-636d-4eab-8ac2-fdb99bd6850a selected the first observed Chrome profile at 593,693 with direct cursor readback and verified picker dismissal."
+  },
+  {
+    "capability": "Single Edge Poller",
+    "status": "PASS",
+    "evidence": "Process-lifetime connector.lock prevents duplicate cloud pollers; one launcher and one Python shim/worker chain remain active."
+  }
+]

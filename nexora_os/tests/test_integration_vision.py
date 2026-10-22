@@ -15,6 +15,7 @@ from nexora_os.backend.vision.engine import VisionEngine
 
 
 class TestVisionIntegration:
+    __test__ = False  # Hardware scenarios require separate acceptance.
     def __init__(self):
         self.results = []
         self.root = Path(__file__).parent.parent.parent

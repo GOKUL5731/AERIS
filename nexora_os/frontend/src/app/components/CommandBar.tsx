@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { Mic, Send, Loader2 } from "lucide-react";
-import { useNexora } from "../../context/NexoraContext";
+import { useAERIS } from "../../context/AERISContext";
 import { cn } from "../utils";
 
 export function CommandBar({ className }: { className?: string }) {
-  const { sendCommand, startVoice, confirmPending, pendingTaskId, busy, connected } = useNexora();
+  const { sendCommand, startVoice, confirmPending, pendingTaskId, busy, connected } = useAERIS();
   const [input, setInput] = useState("");
 
   const submit = async () => {
@@ -45,7 +45,7 @@ export function CommandBar({ className }: { className?: string }) {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && submit()}
-          placeholder={connected ? "Command NEXORA… (English / Tamil / Tanglish)" : "Start API: python -m nexora_os.backend.api.app"}
+          placeholder={connected ? "Command AERIS… (English / Tamil / Tanglish)" : "Start API: python -m AERIS_os.backend.api.app"}
           disabled={!connected || busy}
           className="flex-1 min-w-0 bg-transparent text-xs md:text-sm text-cyan-100 placeholder:text-cyan-800 outline-none font-mono"
         />

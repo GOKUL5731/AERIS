@@ -1,0 +1,95 @@
+{
+  "schema_version": "2026-09-29.capability-matrix.v1",
+  "project": "AERIS",
+  "updated_at": "2026-09-30T00:00:00+05:30",
+  "capabilities": [
+    {
+      "id": "runtime.cognitive_loop",
+      "name": "Canonical cognitive loop",
+      "phase": "PHASE 1",
+      "status": "LIVE_API_VERIFIED_UI_CONNECTED",
+      "frontend": "MissionControl and Diagnostics",
+      "backend": "cloud/src/runtime/cognitive_runtime.ts",
+      "api": ["GET /api/runtime/state", "POST /api/runtime/command"],
+      "verification": ["npm run check passed", "npm run build passed", "GET /api/runtime/state returned JSON", "POST /api/runtime/command returned BLOCKED with phase evidence while Edge offline"],
+      "gaps": ["Full browser visual route smoke test still pending"]
+    },
+    {
+      "id": "runtime.world_state",
+      "name": "Persistent world state snapshot",
+      "phase": "PHASE 1",
+      "status": "PARTIAL",
+      "frontend": "MissionControl and Diagnostics",
+      "backend": "readWorldState(env)",
+      "api": ["GET /api/runtime/state"],
+      "verification": ["source compiles", "live /api/runtime/state returned cloud, edge, provider, and count state"],
+      "gaps": ["WorldState currently summarizes Cloud/Edge/provider/count state; full monitors/windows/tabs/files/projects model still pending"]
+    },
+    {
+      "id": "runtime.task_verification",
+      "name": "Action observation and verification separation",
+      "phase": "PHASE 1",
+      "status": "UI_CONNECTED_NEEDS_LIVE_ROUTE_VERIFY",
+      "frontend": "ActiveTasks page, chat, and edge task status",
+      "backend": "tasks table, events table, edgeTaskResult handler",
+      "api": ["GET /api/tasks", "GET /api/tasks/{id}", "POST /api/edge/tasks/result", "POST /api/runtime/command"],
+      "verification": ["existing edge results can mark verification passed/failed", "new runtime command marks verification pending/not_required", "frontend build passed after ActiveTasks connection"],
+      "gaps": ["Live /api/tasks endpoint and /tasks route smoke test pending", "Runtime command endpoint does not yet enqueue Edge execution; chat/commands endpoint still handles Edge execution path"]
+    },
+    {
+      "id": "event.bus",
+      "name": "Realtime event history",
+      "phase": "PHASE 1",
+      "status": "PARTIAL",
+      "frontend": "Diagnostics/Mission Control via /api/events and WebSocket",
+      "backend": "cloud/src/runtime/event_service.ts",
+      "api": ["GET /api/events", "WebSocket /ws/runtime"],
+      "verification": ["events are inserted into D1 when DB is configured"],
+      "gaps": ["Event taxonomy is not yet complete across all subsystems"]
+    },
+    {
+      "id": "edge.remote_desktop_basic",
+      "name": "Mobile browser screenshot and command remote control",
+      "phase": "PHASE 1",
+      "status": "LIVE_API_VERIFIED_SOURCE_CONNECTED",
+      "frontend": "DigitalTwin page",
+      "backend": "cloud/src/api/router.ts plus Windows Edge agent mouse/keyboard/screenshot actions",
+      "api": ["GET /api/edge/screen/latest", "POST /api/edge/screen/capture", "POST /api/edge/remote/click", "POST /api/edge/remote/move", "POST /api/edge/remote/type"],
+      "verification": ["npm run check passed", "frontend npm run build passed", "wrangler deploy --dry-run passed", "wrangler deploy version 811d11a3-8d35-47c5-abb5-f35f71240c4a", "Live /twin returned HTTP 200 with index-We8QpAVT.js", "Live /api/edge/screen/latest returned HTTP 200", "Live /api/edge/remote/click returned HTTP 422 for missing coordinates, proving deployed endpoint validation"],
+      "gaps": ["This is screenshot plus command control, not high-FPS RDP/WebRTC streaming.", "End-to-end click/type success still requires the Windows Edge connector to be running during live mobile testing."]
+    },
+    {
+      "id": "brain.artificial_cognitive_architecture",
+      "name": "Artificial Brain cognitive architecture",
+      "phase": "PHASE A-D foundation",
+      "status": "LIVE_API_VERIFIED_UI_CONNECTED",
+      "frontend": "CognitiveBrain page",
+      "backend": "cloud/src/runtime/artificial_brain.ts",
+      "api": ["GET /api/brain/status"],
+      "verification": ["cloud npm run check passed", "frontend npm run build passed", "wrangler deploy --dry-run passed", "wrangler deploy version aae4930b-02f9-43b2-b0a4-c360b62c9e9b", "Live /api/brain/status returned HTTP 200 with status PARTIAL, 13 loop phases, 3 selected attention events, and 7 working-memory slots", "Live /brain returned HTTP 200 with index-Bh50psPJ.js"],
+      "gaps": ["This implements the persistent operational architecture snapshot, not human consciousness.", "Adaptive neural modules are registered as experimental placeholders until real training/evaluation data exists.", "Prediction-error learning and consolidation need long-run verified task tests before marking complete."]
+    },
+    {
+      "id": "edge.spotify_media_control",
+      "name": "Spotify app/web song, playlist, and artist playback request",
+      "phase": "PHASE 1 Edge media",
+      "status": "SOURCE_CONNECTED_NEEDS_LIVE_EDGE_RESTART",
+      "frontend": "Chat command planner",
+      "backend": "cloud/src/runtime/open_world_planner.ts plus edge_agent.py",
+      "api": ["POST /api/chat", "POST /api/edge/tasks/result"],
+      "verification": ["Planner routes Spotify song, playlist, and artist requests to spotify.play", "Windows Edge agent compiles with spotify.play dispatcher and app/web fallback"],
+      "gaps": ["Actual audio playback can require Spotify login and a one-time browser/app permission.", "The connector verifies Spotify app/web opened and play was attempted; it cannot yet verify audio output is audible."]
+    },
+    {
+      "id": "edge.open_world_capability_resolution",
+      "name": "Broad task to capability graph and generic app resolution",
+      "phase": "Open-world application operation foundation",
+      "status": "LIVE_API_VERIFIED_SOURCE_CONNECTED",
+      "frontend": "Chat command planner",
+      "backend": "cloud/src/runtime/open_world_planner.ts, cloud/src/runtime/capability_router.ts, edge_agent.py, backend/brain/capability_graph.py",
+      "api": ["POST /api/chat", "POST /api/commands", "GET /api/brain/status"],
+      "verification": ["cloud npm run check passed", "edge_agent.py py_compile passed", "CapabilityGraph focused pytest passed", "wrangler deploy --dry-run passed", "wrangler deploy version 66eefd0f-2c7a-462e-aee3-6270c8f35eb0", "Live /api/brain/status returned HTTP 200", "Edge self-test passed on 0.3.0-capability-graph"],
+      "gaps": ["This is the capability-resolution foundation, not full autonomous video editing yet.", "If no suitable app is installed, AERIS proposes trusted install options and requires explicit user approval.", "Actual per-application timeline/edit operations still need app profiles, UIA/vision observations, and export verification."]
+    }
+  ]
+}

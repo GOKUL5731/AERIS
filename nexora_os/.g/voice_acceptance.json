@@ -1,0 +1,10 @@
+{
+  "browser_mic_recording": "NOT_STARTED",
+  "groq_stt": "NOT_STARTED",
+  "command_gateway": "PARTIAL",
+  "groq_generation": "NOT_STARTED",
+  "tts": "NOT_STARTED",
+  "browser_playback": "NOT_STARTED",
+  "events_update": "PARTIAL"
+}
+

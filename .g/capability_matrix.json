@@ -1,0 +1,22 @@
+[
+  {
+    "capability": "Runtime",
+    "status": "PASS",
+    "evidence": "Backend process is alive and /api/agents retested successfully after repair."
+  },
+  {
+    "capability": "Frontend",
+    "status": "PASS",
+    "evidence": "Root endpoint served frontend HTML."
+  },
+  {
+    "capability": "Models",
+    "status": "PASS",
+    "evidence": "Ollama model registry returned 200."
+  },
+  {
+    "capability": "Computer Control",
+    "status": "PASS",
+    "evidence": "Frontend command-bar path verified Calculator launch and Notepad launch+type_text. Notepad typing now verifies actual editor content through timeout-isolated UIAutomation."
+  }
+]

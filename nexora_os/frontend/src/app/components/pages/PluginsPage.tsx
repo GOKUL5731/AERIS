@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Boxes, Plug, RefreshCw, Wrench } from "lucide-react";
-import { nexoraApi, PluginRegistryStatus } from "../../../api/client";
+import { AERISApi, PluginRegistryStatus } from "../../../api/client";
 
 export function PluginsPage() {
   const [registry, setRegistry] = useState<PluginRegistryStatus | null>(null);
@@ -11,7 +11,7 @@ export function PluginsPage() {
     setLoading(true);
     setError("");
     try {
-      setRegistry(await nexoraApi.plugins());
+      setRegistry(await AERISApi.plugins());
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -25,14 +25,15 @@ export function PluginsPage() {
 
   const connectors = registry?.connectors ?? [];
   const capabilities = registry?.capabilities ?? [];
+  const skills = registry?.skills ?? [];
 
   return (
     <div className="g-page">
       <section className="g-page-hero">
         <div>
           <p className="g-eyebrow">Plugin Center</p>
-          <h1>Installed plugins, connectors, and capability truth.</h1>
-          <p>This runtime currently exposes connectors and capability registry data. It will not label connectors as installed plugins.</p>
+          <h1>Local skills, connectors, and capability truth.</h1>
+          <p>Skills are reviewed procedure manifests. They guide planning but cannot run code or bypass approval and desktop-control safeguards.</p>
         </div>
         <button onClick={refresh} disabled={loading} className="g-secondary-action">
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
@@ -45,8 +46,8 @@ export function PluginsPage() {
       <section className="g-card-grid g-card-grid-three">
         <article className="g-system-card">
           <div className="g-card-topline"><span className="g-card-icon"><Plug className="h-4 w-4" /></span></div>
-          <h2>Plugin registry</h2>
-          <p>{registry?.registry_available ? "Dedicated plugin registry available." : registry?.message || "Loading registry state."}</p>
+          <h2>Skill registry</h2>
+          <p>{registry?.registry_available ? registry?.message : "Loading registry state."}</p>
           <span className={`g-live-pill ${registry?.registry_available ? "g-status-good" : "g-status-warn"}`}>
             {registry?.registry_available ? "AVAILABLE" : "NOT AVAILABLE"}
           </span>
@@ -61,6 +62,31 @@ export function PluginsPage() {
           <h2>Capabilities</h2>
           <p>{capabilities.length} registered capability records.</p>
         </article>
+      </section>
+
+      <section className="g-panel">
+        <div className="g-section-heading">
+          <span>Installed local skills</span>
+          <small>{skills.length} loaded, {registry?.skill_health?.ready ?? 0} ready</small>
+        </div>
+        {skills.length === 0 ? (
+          <div className="g-empty-inline">
+            <Wrench className="h-6 w-6" />
+            <p>No local skill manifests loaded. Check the runtime skill directory and refresh.</p>
+          </div>
+        ) : (
+          <div className="g-card-grid g-card-grid-three">
+            {skills.map((skill) => (
+              <article key={skill.id} className="g-system-card">
+                <div className="g-card-topline"><small>{skill.version}</small><span className={`g-live-pill ${skill.status === "READY" ? "g-status-good" : "g-status-warn"}`}>{skill.status}</span></div>
+                <h2>{skill.name}</h2>
+                <p>{skill.description}</p>
+                <small>{skill.capabilities.join(", ") || "No capabilities declared"}</small>
+                {skill.limitations.length > 0 && <small>Limit: {skill.limitations[0]}</small>}
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="g-panel">

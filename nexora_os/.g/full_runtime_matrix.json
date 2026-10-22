@@ -1,0 +1,65 @@
+{
+  "generated_at": "2026-09-27T00:00:00Z",
+  "scope": "AERIS local plus initial Cloudflare control-plane foundation",
+  "statuses": [
+    "NOT_STARTED",
+    "UI_ONLY",
+    "BACKEND_ONLY",
+    "PARTIAL",
+    "CONNECTED",
+    "UNIT_TESTED",
+    "INTEGRATION_TESTED",
+    "LIVE_TESTED",
+    "VERIFIED",
+    "DEGRADED",
+    "BLOCKED"
+  ],
+  "features": [
+    {
+      "feature": "Cloud Worker API",
+      "frontend": "PARTIAL",
+      "api": "CONNECTED",
+      "runtime_service": "PARTIAL",
+      "real_action": "PARTIAL",
+      "observation": "PARTIAL",
+      "verification": "PARTIAL",
+      "live_test": "NOT_STARTED",
+      "status": "PARTIAL"
+    },
+    {
+      "feature": "Windows Edge control",
+      "frontend": "PARTIAL",
+      "api": "PARTIAL",
+      "runtime_service": "BACKEND_ONLY",
+      "real_action": "PARTIAL",
+      "observation": "PARTIAL",
+      "verification": "PARTIAL",
+      "live_test": "NOT_STARTED",
+      "status": "PARTIAL"
+    },
+    {
+      "feature": "Groq provider",
+      "frontend": "NOT_STARTED",
+      "api": "PARTIAL",
+      "runtime_service": "PARTIAL",
+      "real_action": "NOT_STARTED",
+      "observation": "NOT_STARTED",
+      "verification": "NOT_STARTED",
+      "live_test": "NOT_STARTED",
+      "status": "PARTIAL"
+    },
+    {
+      "feature": "Cloud voice STT/TTS",
+      "frontend": "UI_ONLY",
+      "api": "PARTIAL",
+      "runtime_service": "NOT_STARTED",
+      "real_action": "NOT_STARTED",
+      "observation": "NOT_STARTED",
+      "verification": "NOT_STARTED",
+      "live_test": "NOT_STARTED",
+      "status": "BLOCKED",
+      "reason": "Provider secret/model capability and browser recording path are not yet implemented."
+    }
+  ]
+}
+

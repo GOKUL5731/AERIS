@@ -1,9 +1,9 @@
 import React, { useMemo } from "react";
 import { motion } from "motion/react";
-import { useNexora } from "../../context/NexoraContext";
+import { useAERIS } from "../../context/AERISContext";
 
 export function CognitiveOrb() {
-  const { voiceState, lastMessage, connected, busy } = useNexora();
+  const { voiceState, lastMessage, connected, busy } = useAERIS();
   const speaking = voiceState === "speaking";
   const listening = voiceState === "listening" || busy;
 
@@ -38,7 +38,7 @@ export function CognitiveOrb() {
         >
           <div className="flex flex-col items-center z-20 font-['Rajdhani'] relative px-6 text-center">
             <h1 className="text-3xl md:text-5xl font-bold tracking-[0.25em] text-transparent bg-clip-text bg-gradient-to-b from-white via-cyan-100 to-cyan-500 mb-2">
-              NEXORA
+              AERIS
             </h1>
             <div className="flex items-center gap-2 mb-6">
               <div

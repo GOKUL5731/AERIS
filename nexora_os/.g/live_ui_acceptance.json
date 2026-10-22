@@ -1,0 +1,95 @@
+{
+  "schema_version": "2026-09-29.live-ui-acceptance.v1",
+  "project": "AERIS",
+  "created_at": "2026-09-29T07:35:00+05:30",
+  "last_deploy": {
+    "url": "https://aeris-cloud.aeris-cloud.workers.dev",
+    "version_id": "aae4930b-02f9-43b2-b0a4-c360b62c9e9b",
+    "checked_at": "2026-09-29T09:15:00+05:30",
+    "checks": [
+      "frontend npm run build: PASS",
+      "cloud npm run check: PASS",
+      "wrangler deploy --dry-run: PASS",
+      "wrangler deploy: PASS",
+      "GET /health: HTTP 200, worker ready, D1 ready, KV ready, Groq unconfigured, Windows Edge offline",
+      "GET /twin?cacheBust=20260929: HTTP 200 and deployed JS asset found",
+      "GET /api/edge/devices: HTTP 200 with registered devices; current devices reported offline",
+      "GET /twin?remote=1: HTTP 200 and deployed JS asset index-We8QpAVT.js found",
+      "GET /api/edge/screen/latest: HTTP 200 with no saved capture yet",
+      "POST /api/edge/remote/click with missing coordinates: HTTP 422 endpoint validation",
+      "GET /api/brain/status: HTTP 200, status PARTIAL, 13 cognitive phases, 3 selected attention events, 7 working-memory slots",
+      "GET /brain?cb=brain3: HTTP 200 and deployed JS asset index-Bh50psPJ.js found"
+    ]
+  },
+  "scope": "Current mounted Cloud Control Plane frontend from frontend/src/App.tsx",
+  "overall_status": "IN_PROGRESS",
+  "acceptance_items": [
+    {
+      "id": "phase1-canonical-runtime",
+      "title": "Cloud exposes canonical cognitive runtime loop and world state",
+      "status": "PARTIAL_PASS",
+      "evidence": "Added cloud/src/runtime/cognitive_runtime.ts plus GET /api/runtime/state and POST /api/runtime/command. npm run check and frontend build passed. Live /api/runtime/state returned JSON. Live /api/runtime/command for open notepad returned expected 409 BLOCKED with WINDOWS_EDGE_OFFLINE and phase evidence because Edge is currently offline. Mission Control and Diagnostics now call /api/runtime/state."
+    },
+    {
+      "id": "phase1-task-runtime-ui",
+      "title": "Active Tasks page shows real task runtime records",
+      "status": "PASS",
+      "evidence": "Added GET /api/tasks and connected frontend/src/pages/ActiveTasks.tsx to show command, task id, status, verification status, required capabilities, reason, and update time. npm run check and frontend build passed. Deployed version 53346d4e-3157-4af2-a031-2000d5cd2149. Live GET /api/tasks?limit=5 returned HTTP 200 with status READY and 5 task rows. Live /tasks returned HTTP 200 with updated JS asset index-YX1_nyLc.js."
+    },
+    {
+      "id": "ui-route-audit",
+      "title": "Every mounted frontend route has a backend/runtime status",
+      "status": "PASS",
+      "evidence": "Updated .g/frontend_backend_matrix.json from frontend/src/App.tsx, frontend/src/lib/api.ts, frontend/src/api/client.ts, and cloud/src/api/router.ts."
+    },
+    {
+      "id": "no-fake-provider-state",
+      "title": "Unconfigured providers remain visibly unconfigured",
+      "status": "PASS",
+      "evidence": "Matrix marks media, model, MCP, voice, and Edge-dependent features as PARTIAL/BLOCKED instead of complete."
+    },
+    {
+      "id": "mobile-cloud-computer-control",
+      "title": "Mobile browser can see and control the Windows machine",
+      "status": "PARTIAL_PASS",
+      "evidence": "DigitalTwin source now uses Cloud Worker /api/edge/devices, /api/edge/screen/latest, /api/edge/screen/capture, /api/edge/remote/click, /api/edge/remote/move, /api/edge/remote/type, /api/chat, and /api/diagnostics. Deployed version 811d11a3-8d35-47c5-abb5-f35f71240c4a. Live /twin returned HTTP 200 with the new JS bundle. /api/edge/screen/latest returned HTTP 200. /api/edge/remote/click validated missing coordinates with HTTP 422. This is screenshot plus command control, not continuous high-FPS RDP."
+    },
+    {
+      "id": "memory-editing",
+      "title": "User can correct memory facts and have AERIS update them",
+      "status": "FAIL",
+      "evidence": "Mounted MemoryEngine reads memory but has no edit/update/delete UI; cloud router has read/search but no dedicated memory update/delete route."
+    },
+    {
+      "id": "mcp-google-account",
+      "title": "Google MCP account is connected",
+      "status": "BLOCKED",
+      "evidence": "OAuth flow exists, but earlier Google callback showed invalid_client. User must enter the exact Client Secret from the same Google Web application OAuth client."
+    },
+    {
+      "id": "chat-response-quality",
+      "title": "AERIS replies conversationally with enough detail and without internal task labels",
+      "status": "PARTIAL",
+      "evidence": "Frontend hides internal status cards for normal chat and cloud prompt was expanded, but rich model output needs a configured LLM provider and live acceptance testing."
+    },
+    {
+      "id": "artificial-brain-foundation",
+      "title": "AERIS exposes a brain-inspired operational cognitive architecture",
+      "status": "PARTIAL_PASS",
+      "evidence": "Added cloud/src/runtime/artificial_brain.ts and GET /api/brain/status. Added /brain Cognitive Brain UI. Live /api/brain/status returned HTTP 200 with real runtime-derived attention, working memory, memory activation, world model, self model, prediction, executive inhibition, learning metrics, neural module registry placeholders, and cognitive graph. Live /brain returned HTTP 200 with the deployed JS bundle. Status remains PARTIAL because LLM provider/Edge/neural training may be unconfigured."
+    },
+    {
+      "id": "route-browser-pass",
+      "title": "Each visible route is opened in browser and verified after deploy",
+      "status": "NOT_RUN",
+      "evidence": "Source audit completed; live route acceptance has not been run in this turn."
+    }
+  ],
+  "do_not_claim_complete_until": [
+    "frontend build passes after code changes",
+    "cloud worker deploy succeeds",
+    "live deployed /dialog, /mcp, /twin, /voice, /vision, /media, /workflows routes are manually or automatically checked",
+    "Windows Edge connector verifies open/type/browser/window/screenshot/power commands from the deployed URL",
+    "Google OAuth callback completes without invalid_client and /api/mcp/account-status reports Google READY"
+  ]
+}

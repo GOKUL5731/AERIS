@@ -5,10 +5,24 @@ import os
 import platform
 import shutil
 import subprocess
+import tempfile
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
+
+# Windows-specific process creation flags
+if platform.system() == "Windows":
+    try:
+        import ctypes
+        CREATE_NEW_CONSOLE = 0x00000010
+        DETACHED_PROCESS = 0x00000008
+    except ImportError:
+        CREATE_NEW_CONSOLE = 0
+        DETACHED_PROCESS = 0
+else:
+    CREATE_NEW_CONSOLE = 0
+    DETACHED_PROCESS = 0
 
 STATUS_AVAILABLE = "AVAILABLE"
 STATUS_UNAVAILABLE = "UNAVAILABLE"
@@ -114,6 +128,10 @@ class DesktopConnector:
             "system_info",
             "lock_screen",
             "audit_log",
+            "type_text",
+            "mouse_click",
+            "cursor_position",
+            "screen_snapshot",
         ]
 
     def execute(self, action: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -177,6 +195,22 @@ class DesktopConnector:
                 result = self.lock_screen()
             elif action == "audit_log":
                 result = {"ok": True, "entries": self._audit[-100:]}
+            elif action == "type_text":
+                result = self.type_text(
+                    text=str(params.get("text") or ""),
+                    app_name=str(params.get("app_name") or ""),
+                )
+            elif action == "mouse_click":
+                result = self.mouse_click(
+                    x=int(params["x"]) if params.get("x") is not None else None,
+                    y=int(params["y"]) if params.get("y") is not None else None,
+                    button=str(params.get("button") or "left"),
+                    expect_screen_change=bool(params.get("expect_screen_change", False)),
+                )
+            elif action in {"cursor_position", "get_cursor_position"}:
+                result = self.cursor_position()
+            elif action in {"screen_snapshot", "capture_screen"}:
+                result = self.screen_snapshot()
             else:
                 result = {"ok": False, "error": f"Unknown action: {action}"}
         except Exception as exc:
@@ -258,15 +292,83 @@ class DesktopConnector:
         record = ApplicationRecord(**resolved["application"])
         args = args or []
 
+        # Simple direct launch using subprocess
+        if platform.system() == "Windows":
+            try:
+                executable = record.path or record.executable
+                if not executable:
+                    return {"ok": False, "error": f"No executable for {record.name}", "application": asdict(record)}
+                
+                if args:
+                    command = [executable, *args]
+                    process = subprocess.Popen(
+                        command,
+                        cwd=os.getcwd(),
+                        creationflags=CREATE_NEW_CONSOLE,
+                    )
+                    launch_method = "subprocess"
+                    pid = process.pid
+                else:
+                    command = [executable]
+                    os.startfile(executable)
+                    launch_method = "os.startfile"
+                    pid = None
+                
+                # Wait a moment for the app to start
+                time.sleep(1.0)
+                
+                # Try to verify the app is running
+                process_names = record.process_names or [Path(executable).name]
+                observed_process = self._wait_for_any_process(pid, process_names, wait_seconds)
+                observed_window = self._wait_for_any_window(record, wait_seconds)
+                verified = bool(observed_process.get("found")) or bool(observed_window.get("found"))
+                
+                return {
+                    "ok": verified,
+                    "application": asdict(record),
+                    "pid": pid,
+                    "permission_checked": True,
+                    "command": command,
+                    "message": f"{record.name} launched via {launch_method}" if verified else f"{record.name} launch was started but could not be verified.",
+                    "observation": {
+                        "process": observed_process,
+                        "window": observed_window,
+                    },
+                    "verification": {
+                        "process_detected": bool(observed_process.get("found")),
+                        "window_detected": bool(observed_window.get("found")),
+                        "verified": verified,
+                        "method": launch_method,
+                    },
+                }
+            except Exception as e:
+                return {
+                    "ok": False,
+                    "error": f"Failed to launch {record.name}: {str(e)}",
+                    "exception": str(e),
+                    "application": asdict(record),
+                }
+
         if record.launch_method == "uwp" and record.app_user_model_id:
             command = ["explorer.exe", f"shell:AppsFolder\\{record.app_user_model_id}"]
-            process = subprocess.Popen(command)
+            try:
+                process = subprocess.Popen(command, creationflags=CREATE_NEW_CONSOLE)
+            except Exception as e:
+                return {"ok": False, "error": f"Failed to launch UWP app: {str(e)}", "application": asdict(record)}
         else:
             executable = record.path or record.executable
             if not executable:
                 return {"ok": False, "error": f"No executable for {record.name}", "application": asdict(record)}
             command = [executable, *args]
-            process = subprocess.Popen(command, cwd=os.getcwd())
+            try:
+                # Use DETACHED_PROCESS to avoid hanging and CREATE_NEW_CONSOLE for visibility
+                process = subprocess.Popen(
+                    command,
+                    cwd=os.getcwd(),
+                    creationflags=CREATE_NEW_CONSOLE
+                )
+            except Exception as e:
+                return {"ok": False, "error": f"Failed to launch {record.name}: {str(e)}", "application": asdict(record)}
 
         process_names = record.process_names or [Path(record.executable).name or Path(record.path).name]
         observed_process = self._wait_for_any_process(process.pid, process_names, wait_seconds)
@@ -452,10 +554,268 @@ Add-Type -AssemblyName System.Windows.Forms
                         proc.wait(timeout=5)
                     except _psutil.TimeoutExpired:
                         proc.kill()
-                closed.append(target)
-            except Exception as exc:
-                errors.append({"target": target, "error": str(exc)})
-        return {"ok": bool(closed) and not errors, "closed": closed, "errors": errors}
+                closed.append(target["pid"])
+            except Exception as e:
+                errors.append(str(e))
+
+        return {
+            "ok": len(closed) > 0,
+            "closed_pids": closed,
+            "errors": errors,
+            "message": f"Closed {len(closed)} process(es).",
+        }
+
+    def type_text(self, text: str, app_name: str = "") -> dict[str, Any]:
+        """Type text into the active window or specific application."""
+        if not text:
+            return {"ok": False, "error": "type_text requires text parameter"}
+
+        if self._platform != "win32":
+            return {"ok": False, "error": "type_text is currently implemented only for Windows"}
+        if not app_name.strip():
+            return {"ok": False, "input_sent": False, "error": "A target application is required"}
+        dispatch_started = False
+        try:
+            try:
+                from nexora_os import edge_agent
+            except ModuleNotFoundError:
+                import edge_agent
+            import uiautomation as auto
+            with auto.UIAutomationInitializerInThread():
+                dispatch_started = True
+                result = edge_agent.execute_task({"actions": [{"type": "keyboard.type", "target": app_name, "text": text}]})
+            evidence = result.get("results") or []
+            input_states = [step.get("input_sent") for step in evidence]
+            input_sent = True if any(state is True for state in input_states) else False if input_states and all(state is False for state in input_states) else None
+            return {"ok": result.get("ok") is True, "input_sent": input_sent,
+                    "app_name": app_name, "verification": {**result.get("verification", {}),
+                    "content_verified": result.get("verification", {}).get("verified") is True},
+                    "result": result}
+        except Exception as exc:
+            return {"ok": False, "input_sent": None if dispatch_started else False, "error": str(exc)}
+
+    def _read_editor_text(self, app_name: str = "") -> str:
+        if self._platform != "win32":
+            return ""
+        code = r"""
+import json
+import sys
+import ctypes
+target = (sys.argv[1] if len(sys.argv) > 1 else "").lower()
+try:
+    import uiautomation as auto
+    foreground = ctypes.windll.user32.GetForegroundWindow()
+    for window in auto.GetRootControl().GetChildren():
+        if int(getattr(window, "NativeWindowHandle", 0) or 0) != foreground:
+            continue
+        name = str(getattr(window, "Name", "") or "")
+        if target and target not in name.lower():
+            continue
+        document = window.DocumentControl(searchDepth=8)
+        if not document.Exists(0, 0):
+            continue
+        for pattern_getter in ("GetValuePattern", "GetTextPattern"):
+            try:
+                pattern = getattr(document, pattern_getter)()
+                if not pattern:
+                    continue
+                try:
+                    value = getattr(pattern, "Value")
+                    if isinstance(value, str):
+                        print(json.dumps({"text": value}), flush=True)
+                        raise SystemExit(0)
+                except Exception:
+                    pass
+                try:
+                    value = pattern.DocumentRange.GetText(-1)
+                    if isinstance(value, str):
+                        print(json.dumps({"text": value}), flush=True)
+                        raise SystemExit(0)
+                except Exception:
+                    pass
+            except Exception:
+                pass
+        name_value = str(getattr(document, "Name", "") or "")
+        if name_value and name_value != "Text editor":
+            print(json.dumps({"text": name_value}), flush=True)
+            raise SystemExit(0)
+except Exception as exc:
+    print(json.dumps({"text": "", "error": str(exc)}), flush=True)
+    raise SystemExit(0)
+print(json.dumps({"text": ""}), flush=True)
+"""
+        try:
+            completed = subprocess.run(
+                ["python", "-c", code, app_name],
+                capture_output=True,
+                text=True,
+                timeout=3,
+                env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+            )
+            if not completed.stdout.strip():
+                return ""
+            payload = json.loads(completed.stdout.strip().splitlines()[-1])
+            return str(payload.get("text") or "")
+        except Exception:
+            return ""
+
+    def mouse_click(
+        self,
+        x: int | None = None,
+        y: int | None = None,
+        button: str = "left",
+        expect_screen_change: bool = False,
+    ) -> dict[str, Any]:
+        """Move the real cursor, click, and verify the sensory-motor effect."""
+        if self._platform != "win32":
+            return {"ok": False, "error": "mouse_click is currently implemented only for Windows"}
+
+        if x is None or y is None:
+            return {"ok": False, "error": "mouse_click requires x and y coordinates"}
+
+        target = {"x": int(x), "y": int(y)}
+        bounds = self._point_monitor(target["x"], target["y"])
+        if not bounds:
+            return {
+                "ok": False,
+                "error": "target_outside_monitor_bounds",
+                "target": target,
+                "monitors": self.list_monitors().get("monitors", []),
+                "verification": {"cursor_arrived": False, "clicked": False, "screen_changed": False},
+            }
+
+        before_cursor = self.cursor_position()
+        before_screen = self.screen_snapshot() if expect_screen_change else {"ok": False, "skipped": True}
+        flags = {
+            "left": (0x0002, 0x0004),
+            "right": (0x0008, 0x0010),
+            "middle": (0x0020, 0x0040),
+        }.get(button.lower())
+        if not flags:
+            return {"ok": False, "error": f"Unsupported mouse button: {button}", "target": target}
+
+        script = f"""
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class Win32Mouse {{
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint cButtons, UIntPtr dwExtraInfo);
+}}
+"@ -ErrorAction SilentlyContinue
+[void][Win32Mouse]::SetCursorPos({target["x"]}, {target["y"]})
+Start-Sleep -Milliseconds 80
+[Win32Mouse]::mouse_event({flags[0]}, 0, 0, 0, [UIntPtr]::Zero)
+Start-Sleep -Milliseconds 40
+[Win32Mouse]::mouse_event({flags[1]}, 0, 0, 0, [UIntPtr]::Zero)
+Start-Sleep -Milliseconds 160
+"""
+        try:
+            completed = subprocess.run(
+                ["powershell", "-NoProfile", "-Command", script],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            after_cursor = self.cursor_position()
+            after_screen = self.screen_snapshot() if expect_screen_change else {"ok": False, "skipped": True}
+            cursor_arrived = (
+                bool(after_cursor.get("ok"))
+                and abs(int(after_cursor.get("x", -100000)) - target["x"]) <= 2
+                and abs(int(after_cursor.get("y", -100000)) - target["y"]) <= 2
+            )
+            screen_changed = (
+                bool(before_screen.get("ok"))
+                and bool(after_screen.get("ok"))
+                and before_screen.get("hash") != after_screen.get("hash")
+            )
+            verified = completed.returncode == 0 and cursor_arrived and (screen_changed if expect_screen_change else True)
+            return {
+                "ok": verified,
+                "target": target,
+                "monitor": bounds,
+                "before_cursor": before_cursor,
+                "after_cursor": after_cursor,
+                "button": button,
+                "verification": {
+                    "returncode": completed.returncode,
+                    "cursor_arrived": cursor_arrived,
+                    "clicked": completed.returncode == 0,
+                    "screen_change_required": expect_screen_change,
+                    "screen_changed": screen_changed,
+                    "method": "SetCursorPos_mouse_event_observe_cursor"
+                    + ("_and_screen_hash" if expect_screen_change else ""),
+                },
+                "screen_before": before_screen,
+                "screen_after": after_screen,
+                "error": completed.stderr.strip()
+                if completed.returncode != 0
+                else ("" if verified else "mouse_click_not_verified"),
+            }
+        except Exception as exc:
+            return {"ok": False, "error": str(exc), "target": target}
+
+    def cursor_position(self) -> dict[str, Any]:
+        if self._platform != "win32":
+            return {"ok": False, "error": "cursor_position is currently implemented only for Windows"}
+        script = r"""
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class Win32Cursor {
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT lpPoint);
+}
+"@ -ErrorAction SilentlyContinue
+$point = New-Object Win32Cursor+POINT
+$ok = [Win32Cursor]::GetCursorPos([ref]$point)
+[pscustomobject]@{ ok = [bool]$ok; x = $point.X; y = $point.Y } | ConvertTo-Json -Compress
+"""
+        try:
+            completed = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True, timeout=5)
+            if completed.returncode != 0 or not completed.stdout.strip():
+                return {"ok": False, "error": completed.stderr.strip() or "cursor_query_failed"}
+            payload = json.loads(completed.stdout.strip().splitlines()[-1])
+            return {"ok": bool(payload.get("ok")), "x": int(payload.get("x", 0)), "y": int(payload.get("y", 0))}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def screen_snapshot(self) -> dict[str, Any]:
+        """Return a small hash of the current desktop image for change detection."""
+        if self._platform != "win32":
+            return {"ok": False, "error": "screen_snapshot is currently implemented only for Windows"}
+        script = r"""
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+$bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
+$bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+$graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+$graphics.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
+$stream = New-Object System.IO.MemoryStream
+$bitmap.Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
+$hash = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($stream.ToArray())).Replace("-", "").ToLowerInvariant()
+$graphics.Dispose(); $bitmap.Dispose(); $stream.Dispose()
+[pscustomobject]@{ hash = $hash; x = $bounds.Left; y = $bounds.Top; width = $bounds.Width; height = $bounds.Height } | ConvertTo-Json -Compress
+"""
+        try:
+            completed = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True, timeout=8)
+            if completed.returncode != 0 or not completed.stdout.strip():
+                return {"ok": False, "error": completed.stderr.strip() or "screen_snapshot_failed"}
+            payload = json.loads(completed.stdout.strip().splitlines()[-1])
+            return {"ok": True, **payload}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def _point_monitor(self, x: int, y: int) -> dict[str, Any] | None:
+        monitors = self.list_monitors().get("monitors", [])
+        for monitor in monitors:
+            left = int(monitor.get("x", 0))
+            top = int(monitor.get("y", 0))
+            width = int(monitor.get("width", 0))
+            height = int(monitor.get("height", 0))
+            if left <= x < left + width and top <= y < top + height:
+                return monitor
+        return None
 
     def system_info(self) -> dict[str, Any]:
         if not _PSUTIL_OK:
@@ -632,65 +992,60 @@ Add-Type -AssemblyName System.Windows.Forms
     def _windows(self) -> list[dict[str, Any]]:
         if self._platform != "win32":
             return []
-        script = r"""
-$sig = @'
-using System;
-using System.Text;
-using System.Runtime.InteropServices;
-public class Win32Enum {
-  public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
-  [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
-  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
-  [DllImport("user32.dll")] public static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int count);
-  [DllImport("user32.dll")] public static extern int GetWindowThreadProcessId(IntPtr hWnd, out int processId);
-  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
-  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
-  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr hWnd);
-  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
-}
-'@
-Add-Type $sig -ErrorAction SilentlyContinue
-Add-Type -AssemblyName System.Windows.Forms
-$items = New-Object System.Collections.Generic.List[object]
-[Win32Enum]::EnumWindows({
-  param($hWnd, $lParam)
-  if ([Win32Enum]::IsWindowVisible($hWnd)) {
-    $builder = New-Object System.Text.StringBuilder 512
-    [void][Win32Enum]::GetWindowText($hWnd, $builder, $builder.Capacity)
-    $title = $builder.ToString()
-    if ($title.Trim().Length -gt 0) {
-      $procId = 0
-      [void][Win32Enum]::GetWindowThreadProcessId($hWnd, [ref]$procId)
-      $procName = ""
-      $exe = ""
-      try { $proc = Get-Process -Id $procId -ErrorAction Stop; $procName = $proc.ProcessName + ".exe"; $exe = $proc.Path } catch {}
-      $rect = New-Object Win32Enum+RECT
-      [void][Win32Enum]::GetWindowRect($hWnd, [ref]$rect)
-      $screen = [System.Windows.Forms.Screen]::FromHandle($hWnd)
-      $items.Add([pscustomobject]@{
-        handle = $hWnd.ToInt64(); pid = $procId; process_name = $procName; executable = $exe; title = $title;
-        x = $rect.Left; y = $rect.Top; width = ($rect.Right - $rect.Left); height = ($rect.Bottom - $rect.Top);
-        visible = $true; minimized = [Win32Enum]::IsIconic($hWnd); maximized = [Win32Enum]::IsZoomed($hWnd);
-        focused = ($hWnd -eq [Win32Enum]::GetForegroundWindow()); monitor_id = $screen.DeviceName
-      }) | Out-Null
-    }
-  }
-  return $true
-}, [IntPtr]::Zero) | Out-Null
-$items | ConvertTo-Json -Compress -Depth 3
-"""
         try:
-            completed = subprocess.run(
-                ["powershell", "-NoProfile", "-Command", script],
-                capture_output=True,
-                text=True,
-                timeout=10,
-            )
-            if completed.returncode != 0 or not completed.stdout.strip():
-                return []
-            payload = json.loads(completed.stdout)
-            return payload if isinstance(payload, list) else [payload]
+            import ctypes
+            from ctypes import wintypes
+            user32 = ctypes.windll.user32
+            try:
+                hDesk = user32.OpenDesktopW('Default', 0, False, 0x01FF)
+                if hDesk:
+                    user32.SetThreadDesktop(hDesk)
+            except Exception:
+                pass
+            results = []
+            fg = user32.GetForegroundWindow()
+
+            WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+
+            def enum_cb(hwnd, lParam):
+                if user32.IsWindowVisible(hwnd):
+                    length = user32.GetWindowTextLengthW(hwnd)
+                    if length > 0:
+                        buf = ctypes.create_unicode_buffer(length + 1)
+                        user32.GetWindowTextW(hwnd, buf, length + 1)
+                        title = buf.value.strip()
+                        if title:
+                            pid = wintypes.DWORD()
+                            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                            rect = wintypes.RECT()
+                            user32.GetWindowRect(hwnd, ctypes.byref(rect))
+                            proc_name = ""
+                            try:
+                                if _psutil and pid.value:
+                                    proc_name = _psutil.Process(pid.value).name()
+                            except Exception:
+                                pass
+                            results.append({
+                                "handle": int(hwnd),
+                                "pid": int(pid.value),
+                                "process_name": proc_name,
+                                "executable": "",
+                                "title": title,
+                                "x": rect.left,
+                                "y": rect.top,
+                                "width": max(0, rect.right - rect.left),
+                                "height": max(0, rect.bottom - rect.top),
+                                "visible": True,
+                                "minimized": bool(user32.IsIconic(hwnd)),
+                                "maximized": bool(user32.IsZoomed(hwnd)),
+                                "focused": bool(hwnd == fg),
+                                "monitor_id": "",
+                            })
+                return True
+
+            cb = WNDENUMPROC(enum_cb)
+            user32.EnumWindows(cb, 0)
+            return results
         except Exception:
             return []
 

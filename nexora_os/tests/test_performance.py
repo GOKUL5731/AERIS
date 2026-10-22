@@ -18,6 +18,7 @@ from nexora_os.backend.memory.engine import MemoryEngine
 
 
 class TestPerformance:
+    __test__ = False  # Machine-dependent benchmarks are not unit acceptance.
     def __init__(self):
         self.results = []
         self.root = Path(__file__).parent.parent.parent

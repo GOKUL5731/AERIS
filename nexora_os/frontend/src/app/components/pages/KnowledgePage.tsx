@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { BookOpen, Search, Globe, Sparkles, Loader2, FileText, CheckCircle2, ArrowRight } from "lucide-react";
-import { KnowledgeHit, nexoraApi } from "../../../api/client";
+import { KnowledgeHit, AERISApi } from "../../../api/client";
 
 export function KnowledgePage() {
   const [domainToLearn, setDomainToLearn] = useState("python");
@@ -14,7 +14,7 @@ export function KnowledgePage() {
   const [loading, setLoading] = useState(false);
 
   const loadKnowledge = () => {
-    nexoraApi
+    AERISApi
       .knowledge()
       .then((res) => {
         setStatus(res.status);
@@ -32,12 +32,12 @@ export function KnowledgePage() {
     setLoading(true);
     setMessage("");
     try {
-      const res = await nexoraApi.knowledgeLearn(domainToLearn.trim(), useWeb);
+      const res = await AERISApi.knowledgeLearn(domainToLearn.trim(), useWeb);
       setMessage(String(res.message || `Learned ${domainToLearn}`));
       setSearchQuery(domainToLearn);
       loadKnowledge();
 
-      const searchRes = await nexoraApi.knowledgeSearch(domainToLearn.trim(), "", 8);
+      const searchRes = await AERISApi.knowledgeSearch(domainToLearn.trim(), "", 8);
       setHits(searchRes.items || []);
     } catch (err) {
       setMessage(`Learning failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -51,7 +51,7 @@ export function KnowledgePage() {
     setLoading(true);
     setMessage("");
     try {
-      const searchRes = await nexoraApi.knowledgeSearch(searchQuery.trim(), "", 8);
+      const searchRes = await AERISApi.knowledgeSearch(searchQuery.trim(), "", 8);
       setHits(searchRes.items || []);
       setMessage(`Found ${(searchRes.items || []).length} knowledge entries for "${searchQuery}".`);
     } catch (err) {

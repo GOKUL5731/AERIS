@@ -1,0 +1,18 @@
+{
+  "updated_at": "2026-09-26T19:17:01+05:30",
+  "backend_url": "http://127.0.0.1:8000",
+  "backend_pid": 31360,
+  "backend_status": "PASS",
+  "frontend_status": "PASS",
+  "ollama_status": "PASS",
+  "observations": {
+    "port_8000_listening": true,
+    "frontend_html_served": true,
+    "status_endpoint": "PASS",
+    "health_endpoint": "PASS",
+    "agents_endpoint": "PASS",
+    "workflows_endpoint": "PASS",
+    "memory_endpoint": "PASS",
+    "ollama_tags": "PASS"
+  }
+}

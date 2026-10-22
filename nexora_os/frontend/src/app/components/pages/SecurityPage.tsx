@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, LockKeyhole, RefreshCw, Shield, ShieldAlert } from "lucide-react";
-import { nexoraApi, SecurityAuditItem, SecurityStatus } from "../../../api/client";
+import { AERISApi, SecurityAuditItem, SecurityStatus } from "../../../api/client";
 
 export function SecurityPage() {
   const [status, setStatus] = useState<SecurityStatus | null>(null);
@@ -13,8 +13,8 @@ export function SecurityPage() {
     setError("");
     try {
       const [security, audits] = await Promise.all([
-        nexoraApi.securityStatus(),
-        nexoraApi.securityAudit(40),
+        AERISApi.securityStatus(),
+        AERISApi.securityAudit(40),
       ]);
       setStatus(security);
       setAudit(audits.items ?? []);
@@ -33,9 +33,9 @@ export function SecurityPage() {
     setError("");
     try {
       if (active) {
-        await nexoraApi.securityEmergencyStop("frontend_security_lens");
+        await AERISApi.securityEmergencyStop("frontend_security_lens");
       } else {
-        await nexoraApi.securityEmergencyClear();
+        await AERISApi.securityEmergencyClear();
       }
       await refresh();
     } catch (e) {

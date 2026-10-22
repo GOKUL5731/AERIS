@@ -1,0 +1,4906 @@
+{
+  "generatedAt": "2026-08-14T16:26:12.073Z",
+  "source": "backend/logs/runtime_debug.jsonl",
+  "connection": "log-snapshot",
+  "events": [
+    {
+      "timestamp": 1786724680.4013045,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724680.4022722,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724680.4022722,
+      "module": "voice",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 7
+    },
+    {
+      "timestamp": 1786724680.4022722,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agents.shutdown",
+      "source": "agents",
+      "sequence": 15
+    },
+    {
+      "timestamp": 1786724680.4981692,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724680.5075183,
+      "module": "memory",
+      "action": "module_started",
+      "database": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmpqx_u9jsx\\memory.db"
+    },
+    {
+      "timestamp": 1786724680.5085185,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.started",
+      "source": "memory",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724680.514821,
+      "module": "knowledge",
+      "action": "module_started",
+      "database": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmpqx_u9jsx\\knowledge.db"
+    },
+    {
+      "timestamp": 1786724680.514821,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "knowledge.started",
+      "source": "knowledge",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724680.514821,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.entry.stored",
+      "source": "memory",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724680.5188987,
+      "module": "memory",
+      "action": "response_generated",
+      "memory_type": "semantic",
+      "session_id": "u1",
+      "confidence": 0.8
+    },
+    {
+      "timestamp": 1786724680.5209043,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "knowledge.concept.stored",
+      "source": "knowledge",
+      "sequence": 4
+    },
+    {
+      "timestamp": 1786724680.5209043,
+      "module": "knowledge",
+      "action": "response_generated",
+      "topic": "Python",
+      "concept": "Interpreter",
+      "confidence": 0.7
+    },
+    {
+      "timestamp": 1786724680.5357924,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724680.5357924,
+      "module": "nlp",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724680.5357924,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.started",
+      "source": "nlp",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724680.5357924,
+      "module": "voice",
+      "action": "module_started",
+      "device_index": null
+    },
+    {
+      "timestamp": 1786724680.5357924,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.started",
+      "source": "voice",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724680.5426135,
+      "module": "memory",
+      "action": "module_started",
+      "database": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmp428md7io\\data\\cognitive_memory.db"
+    },
+    {
+      "timestamp": 1786724680.5426135,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.started",
+      "source": "memory",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724680.5505066,
+      "module": "knowledge",
+      "action": "module_started",
+      "database": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmp428md7io\\data\\knowledge.db"
+    },
+    {
+      "timestamp": 1786724680.5505066,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "knowledge.started",
+      "source": "knowledge",
+      "sequence": 4
+    },
+    {
+      "timestamp": 1786724680.5505066,
+      "module": "model_router",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724680.5505066,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "model_router.started",
+      "source": "model_router",
+      "sequence": 5
+    },
+    {
+      "timestamp": 1786724680.5530722,
+      "module": "goal_manager",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724680.5530722,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "goal_manager.started",
+      "source": "goal_manager",
+      "sequence": 6
+    },
+    {
+      "timestamp": 1786724680.5539112,
+      "module": "responses",
+      "action": "module_started",
+      "memory_available": false
+    },
+    {
+      "timestamp": 1786724680.5539112,
+      "module": "vision",
+      "action": "module_started",
+      "camera_index": 0
+    },
+    {
+      "timestamp": 1786724680.5539112,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "vision.started",
+      "source": "vision",
+      "sequence": 7
+    },
+    {
+      "timestamp": 1786724680.5559201,
+      "module": "voice_loop",
+      "action": "module_started",
+      "vad_threshold": 120,
+      "wake_word": "g"
+    },
+    {
+      "timestamp": 1786724680.5559201,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.started",
+      "source": "voice_loop",
+      "sequence": 8
+    },
+    {
+      "timestamp": 1786724680.5559201,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner",
+      "sequence": 9
+    },
+    {
+      "timestamp": 1786724680.5559201,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724680.5559201,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724680.5559201,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724680.5559201,
+      "module": "planner",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 0
+    },
+    {
+      "timestamp": 1786724680.5559201,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow",
+      "sequence": 10
+    },
+    {
+      "timestamp": 1786724680.5559201,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724680.5559201,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724680.5559201,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724680.5559201,
+      "module": "workflow",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 1
+    },
+    {
+      "timestamp": 1786724680.5559201,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice",
+      "sequence": 11
+    },
+    {
+      "timestamp": 1786724680.5559201,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724680.5559201,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724680.5606086,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724680.5606086,
+      "module": "voice",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 2
+    },
+    {
+      "timestamp": 1786724680.5606086,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agents.started",
+      "source": "agents",
+      "sequence": 12
+    },
+    {
+      "timestamp": 1786724680.5616982,
+      "module": "agents",
+      "action": "module_started",
+      "active_agents": [
+        "planner",
+        "workflow",
+        "voice"
+      ]
+    },
+    {
+      "timestamp": 1786724680.5616982,
+      "module": "cognitive_core",
+      "action": "module_started",
+      "root": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmp428md7io"
+    },
+    {
+      "timestamp": 1786724680.5616982,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive_core.started",
+      "source": "cognitive_core",
+      "sequence": 13
+    },
+    {
+      "timestamp": 1786724680.562696,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.perceive",
+      "source": "cognitive_core",
+      "sequence": 14
+    },
+    {
+      "timestamp": 1786724680.562696,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.parsed",
+      "source": "nlp",
+      "sequence": 15
+    },
+    {
+      "timestamp": 1786724680.562696,
+      "module": "nlp",
+      "action": "response_generated",
+      "text": "learn python",
+      "language": "en",
+      "intent": "conversation.answer",
+      "entities": {},
+      "route": "planner",
+      "confidence": 0.45,
+      "latency_ms": 0.411
+    },
+    {
+      "timestamp": 1786724680.5636954,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.understand",
+      "source": "cognitive_core",
+      "sequence": 16
+    },
+    {
+      "timestamp": 1786724680.5641708,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.entry.stored",
+      "source": "memory",
+      "sequence": 17
+    },
+    {
+      "timestamp": 1786724680.5669525,
+      "module": "memory",
+      "action": "response_generated",
+      "memory_type": "working",
+      "session_id": "session-a",
+      "confidence": 0.9
+    },
+    {
+      "timestamp": 1786724680.5669525,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "model_router.route.selected",
+      "source": "model_router",
+      "sequence": 18
+    },
+    {
+      "timestamp": 1786724680.5669525,
+      "module": "model_router",
+      "action": "response_generated",
+      "task_type": "general_reasoning",
+      "model": "assistant-general",
+      "provider": "hybrid",
+      "privacy_mode": "balanced",
+      "estimated_latency_ms": 600,
+      "reason": "General reasoning path."
+    },
+    {
+      "timestamp": 1786724680.567986,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.reason",
+      "source": "cognitive_core",
+      "sequence": 19
+    },
+    {
+      "timestamp": 1786724680.567986,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "goal_manager.plan.ready",
+      "source": "goal_manager",
+      "sequence": 20
+    },
+    {
+      "timestamp": 1786724680.567986,
+      "module": "goal_manager",
+      "action": "response_generated",
+      "complexity": "complex",
+      "steps": 4,
+      "intent": "conversation.answer"
+    },
+    {
+      "timestamp": 1786724680.5689569,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.plan",
+      "source": "cognitive_core",
+      "sequence": 21
+    },
+    {
+      "timestamp": 1786724680.5689569,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.execute",
+      "source": "cognitive_core",
+      "sequence": 22
+    },
+    {
+      "timestamp": 1786724680.5689569,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.verify",
+      "source": "cognitive_core",
+      "sequence": 23
+    },
+    {
+      "timestamp": 1786724680.5689569,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.reflect",
+      "source": "cognitive_core",
+      "sequence": 24
+    },
+    {
+      "timestamp": 1786724680.5704088,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.entry.stored",
+      "source": "memory",
+      "sequence": 25
+    },
+    {
+      "timestamp": 1786724680.5704088,
+      "module": "memory",
+      "action": "response_generated",
+      "memory_type": "experience",
+      "session_id": "session-a",
+      "confidence": 0.75
+    },
+    {
+      "timestamp": 1786724680.5749152,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "knowledge.concept.stored",
+      "source": "knowledge",
+      "sequence": 26
+    },
+    {
+      "timestamp": 1786724680.5749152,
+      "module": "knowledge",
+      "action": "response_generated",
+      "topic": "Python",
+      "concept": "python",
+      "confidence": 0.6
+    },
+    {
+      "timestamp": 1786724680.5749152,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.learn",
+      "source": "cognitive_core",
+      "sequence": 27
+    },
+    {
+      "timestamp": 1786724680.575914,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "response.context.ready",
+      "source": "responses",
+      "sequence": 28
+    },
+    {
+      "timestamp": 1786724680.575914,
+      "module": "responses",
+      "action": "response_generated",
+      "intent": "conversation.answer",
+      "language": "en",
+      "context_chars": 0
+    },
+    {
+      "timestamp": 1786724680.575914,
+      "module": "cognitive_core",
+      "action": "response_generated",
+      "intent": "conversation.answer",
+      "latency_ms": 13.969
+    },
+    {
+      "timestamp": 1786724680.5769157,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner",
+      "sequence": 29
+    },
+    {
+      "timestamp": 1786724680.5769157,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724680.5773718,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724680.5773718,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724680.5773718,
+      "module": "planner",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 3
+    },
+    {
+      "timestamp": 1786724680.5773718,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow",
+      "sequence": 30
+    },
+    {
+      "timestamp": 1786724680.5773718,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724680.5773718,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724680.5773718,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724680.5773718,
+      "module": "workflow",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 4
+    },
+    {
+      "timestamp": 1786724680.5773718,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice",
+      "sequence": 31
+    },
+    {
+      "timestamp": 1786724680.5773718,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724680.5808558,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724680.5808558,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724680.581863,
+      "module": "voice",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 5
+    },
+    {
+      "timestamp": 1786724680.581863,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agents.shutdown",
+      "source": "agents",
+      "sequence": 32
+    },
+    {
+      "timestamp": 1786724680.581863,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.stopped",
+      "source": "voice_loop",
+      "sequence": 33
+    },
+    {
+      "timestamp": 1786724680.5828636,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive_core.shutdown",
+      "source": "cognitive_core",
+      "sequence": 34
+    },
+    {
+      "timestamp": 1786724680.5844028,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724680.5844028,
+      "module": "nlp",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724680.5844028,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.started",
+      "source": "nlp",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724680.5844028,
+      "module": "voice",
+      "action": "module_started",
+      "device_index": null
+    },
+    {
+      "timestamp": 1786724680.5844028,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.started",
+      "source": "voice",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724680.5912974,
+      "module": "memory",
+      "action": "module_started",
+      "database": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmp1a48xhxw\\data\\cognitive_memory.db"
+    },
+    {
+      "timestamp": 1786724680.5912974,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.started",
+      "source": "memory",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724680.5988483,
+      "module": "knowledge",
+      "action": "module_started",
+      "database": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmp1a48xhxw\\data\\knowledge.db"
+    },
+    {
+      "timestamp": 1786724680.5988483,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "knowledge.started",
+      "source": "knowledge",
+      "sequence": 4
+    },
+    {
+      "timestamp": 1786724680.5988483,
+      "module": "model_router",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724680.5988483,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "model_router.started",
+      "source": "model_router",
+      "sequence": 5
+    },
+    {
+      "timestamp": 1786724680.6022956,
+      "module": "goal_manager",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724680.6022956,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "goal_manager.started",
+      "source": "goal_manager",
+      "sequence": 6
+    },
+    {
+      "timestamp": 1786724680.6033854,
+      "module": "responses",
+      "action": "module_started",
+      "memory_available": false
+    },
+    {
+      "timestamp": 1786724680.6033854,
+      "module": "vision",
+      "action": "module_started",
+      "camera_index": 0
+    },
+    {
+      "timestamp": 1786724680.6033854,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "vision.started",
+      "source": "vision",
+      "sequence": 7
+    },
+    {
+      "timestamp": 1786724680.6043854,
+      "module": "voice_loop",
+      "action": "module_started",
+      "vad_threshold": 120,
+      "wake_word": "g"
+    },
+    {
+      "timestamp": 1786724680.6043854,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.started",
+      "source": "voice_loop",
+      "sequence": 8
+    },
+    {
+      "timestamp": 1786724680.6043854,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner",
+      "sequence": 9
+    },
+    {
+      "timestamp": 1786724680.6053855,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724680.6053855,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724680.6059816,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724680.6059816,
+      "module": "planner",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 0
+    },
+    {
+      "timestamp": 1786724680.6059816,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow",
+      "sequence": 10
+    },
+    {
+      "timestamp": 1786724680.6059816,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724680.6059816,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724680.6059816,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724680.6059816,
+      "module": "workflow",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 1
+    },
+    {
+      "timestamp": 1786724680.6085987,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice",
+      "sequence": 11
+    },
+    {
+      "timestamp": 1786724680.6085987,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724680.609605,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724680.609605,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724680.609605,
+      "module": "voice",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 2
+    },
+    {
+      "timestamp": 1786724680.609605,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agents.started",
+      "source": "agents",
+      "sequence": 12
+    },
+    {
+      "timestamp": 1786724680.6106024,
+      "module": "agents",
+      "action": "module_started",
+      "active_agents": [
+        "planner",
+        "workflow",
+        "voice"
+      ]
+    },
+    {
+      "timestamp": 1786724680.6106024,
+      "module": "cognitive_core",
+      "action": "module_started",
+      "root": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmp1a48xhxw"
+    },
+    {
+      "timestamp": 1786724680.6106024,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive_core.started",
+      "source": "cognitive_core",
+      "sequence": 13
+    },
+    {
+      "timestamp": 1786724680.6106024,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.perceive",
+      "source": "cognitive_core",
+      "sequence": 14
+    },
+    {
+      "timestamp": 1786724680.6116033,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.parsed",
+      "source": "nlp",
+      "sequence": 15
+    },
+    {
+      "timestamp": 1786724680.6121871,
+      "module": "nlp",
+      "action": "response_generated",
+      "text": "what do you see",
+      "language": "en",
+      "intent": "vision.describe",
+      "entities": {},
+      "route": "vision",
+      "confidence": 0.7,
+      "latency_ms": 0.075
+    },
+    {
+      "timestamp": 1786724680.6121871,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.understand",
+      "source": "cognitive_core",
+      "sequence": 16
+    },
+    {
+      "timestamp": 1786724680.6121871,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.entry.stored",
+      "source": "memory",
+      "sequence": 17
+    },
+    {
+      "timestamp": 1786724680.6155767,
+      "module": "memory",
+      "action": "response_generated",
+      "memory_type": "working",
+      "session_id": "session-v",
+      "confidence": 0.9
+    },
+    {
+      "timestamp": 1786724680.6155767,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "model_router.route.selected",
+      "source": "model_router",
+      "sequence": 18
+    },
+    {
+      "timestamp": 1786724680.6155767,
+      "module": "model_router",
+      "action": "response_generated",
+      "task_type": "analysis",
+      "model": "code-reasoning-pro",
+      "provider": "hybrid",
+      "privacy_mode": "policy-controlled",
+      "estimated_latency_ms": 800,
+      "reason": "Code-heavy task benefits from stronger reasoning model."
+    },
+    {
+      "timestamp": 1786724680.6165824,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.reason",
+      "source": "cognitive_core",
+      "sequence": 19
+    },
+    {
+      "timestamp": 1786724680.6165824,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "goal_manager.plan.ready",
+      "source": "goal_manager",
+      "sequence": 20
+    },
+    {
+      "timestamp": 1786724680.6165824,
+      "module": "goal_manager",
+      "action": "response_generated",
+      "complexity": "simple",
+      "steps": 1,
+      "intent": "vision.describe"
+    },
+    {
+      "timestamp": 1786724680.6165824,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.plan",
+      "source": "cognitive_core",
+      "sequence": 21
+    },
+    {
+      "timestamp": 1786724680.6165824,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.execute",
+      "source": "cognitive_core",
+      "sequence": 22
+    },
+    {
+      "timestamp": 1786724680.6175811,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.verify",
+      "source": "cognitive_core",
+      "sequence": 23
+    },
+    {
+      "timestamp": 1786724680.6175811,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.reflect",
+      "source": "cognitive_core",
+      "sequence": 24
+    },
+    {
+      "timestamp": 1786724680.6189823,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.entry.stored",
+      "source": "memory",
+      "sequence": 25
+    },
+    {
+      "timestamp": 1786724680.6189823,
+      "module": "memory",
+      "action": "response_generated",
+      "memory_type": "experience",
+      "session_id": "session-v",
+      "confidence": 0.75
+    },
+    {
+      "timestamp": 1786724680.6189823,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.learn",
+      "source": "cognitive_core",
+      "sequence": 26
+    },
+    {
+      "timestamp": 1786724680.6189823,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "response.context.ready",
+      "source": "responses",
+      "sequence": 27
+    },
+    {
+      "timestamp": 1786724680.6189823,
+      "module": "responses",
+      "action": "response_generated",
+      "intent": "vision.describe",
+      "language": "en",
+      "context_chars": 0
+    },
+    {
+      "timestamp": 1786724680.6189823,
+      "module": "cognitive_core",
+      "action": "response_generated",
+      "intent": "vision.describe",
+      "latency_ms": 10.491
+    },
+    {
+      "timestamp": 1786724680.6189823,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.multimodal.cycle",
+      "source": "cognitive_core",
+      "sequence": 28
+    },
+    {
+      "timestamp": 1786724680.6224852,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner",
+      "sequence": 29
+    },
+    {
+      "timestamp": 1786724680.6224852,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724680.623492,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724680.623492,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724680.623492,
+      "module": "planner",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 3
+    },
+    {
+      "timestamp": 1786724680.623492,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow",
+      "sequence": 30
+    },
+    {
+      "timestamp": 1786724680.623492,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724680.6244917,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724680.6244917,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724680.6244917,
+      "module": "workflow",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 4
+    },
+    {
+      "timestamp": 1786724680.6244917,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice",
+      "sequence": 31
+    },
+    {
+      "timestamp": 1786724680.6244917,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724680.6254902,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724680.6259806,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724680.6259806,
+      "module": "voice",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 5
+    },
+    {
+      "timestamp": 1786724680.6259806,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agents.shutdown",
+      "source": "agents",
+      "sequence": 32
+    },
+    {
+      "timestamp": 1786724680.6259806,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.stopped",
+      "source": "voice_loop",
+      "sequence": 33
+    },
+    {
+      "timestamp": 1786724680.6259806,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive_core.shutdown",
+      "source": "cognitive_core",
+      "sequence": 34
+    },
+    {
+      "timestamp": 1786724680.7031868,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724680.7031868,
+      "module": "vision",
+      "action": "module_started",
+      "camera_index": 0
+    },
+    {
+      "timestamp": 1786724680.7058096,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "vision.started",
+      "source": "vision",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724680.7058096,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "vision.analysis.completed",
+      "source": "vision",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724680.7058096,
+      "module": "vision",
+      "action": "response_generated",
+      "capture_source": "provided_frame",
+      "object_status": "ok",
+      "ocr_status": "ok"
+    },
+    {
+      "timestamp": 1786724680.7068157,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724680.7068157,
+      "module": "vision",
+      "action": "module_started",
+      "camera_index": 0
+    },
+    {
+      "timestamp": 1786724680.7068157,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "vision.started",
+      "source": "vision",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724680.707815,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "vision.analysis.completed",
+      "source": "vision",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724680.707815,
+      "module": "vision",
+      "action": "response_generated",
+      "capture_source": "provided_frame",
+      "object_status": "disabled",
+      "ocr_status": "disabled"
+    },
+    {
+      "timestamp": 1786724680.8218043,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724680.8228061,
+      "module": "nlp",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724680.8228061,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.started",
+      "source": "nlp",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724680.8228061,
+      "module": "voice_loop",
+      "action": "module_started",
+      "vad_threshold": 100,
+      "wake_word": "g"
+    },
+    {
+      "timestamp": 1786724680.8238046,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.started",
+      "source": "voice_loop",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.listening",
+      "source": "voice_loop",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "voice_loop",
+      "action": "response_generated",
+      "state": "listening"
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.vad.evaluated",
+      "source": "voice_loop",
+      "sequence": 4
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.parsed",
+      "source": "nlp",
+      "sequence": 5
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "nlp",
+      "action": "response_generated",
+      "text": "chrome open pannu",
+      "language": "ta-en",
+      "intent": "app.open",
+      "entities": {
+        "app": "chrome"
+      },
+      "route": "workflow",
+      "confidence": 0.95,
+      "latency_ms": 0.424
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.understood",
+      "source": "voice_loop",
+      "sequence": 6
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.turn.completed",
+      "source": "voice_loop",
+      "sequence": 7
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.stopped",
+      "source": "voice_loop",
+      "sequence": 8
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "nlp",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.started",
+      "source": "nlp",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "voice_loop",
+      "action": "module_started",
+      "vad_threshold": 120,
+      "wake_word": "g"
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.started",
+      "source": "voice_loop",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.listening",
+      "source": "voice_loop",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "voice_loop",
+      "action": "response_generated",
+      "state": "listening"
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.interrupted",
+      "source": "voice_loop",
+      "sequence": 4
+    },
+    {
+      "timestamp": 1786724680.8245323,
+      "module": "voice_loop",
+      "action": "task_running",
+      "task": "interruption",
+      "rms": 160
+    },
+    {
+      "timestamp": 1786724680.8314211,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.stopped",
+      "source": "voice_loop",
+      "sequence": 5
+    },
+    {
+      "timestamp": 1786724767.3931782,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 10
+    },
+    {
+      "timestamp": 1786724767.4002,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "conversation.cleared",
+      "source": "",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724767.4002,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "conversation.turn",
+      "source": "",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724767.4061713,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "conversation.turn",
+      "source": "",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724767.4070354,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724767.4070354,
+      "module": "nlp",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.4070354,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.started",
+      "source": "nlp",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724767.413163,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.parsed",
+      "source": "nlp",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724767.413163,
+      "module": "nlp",
+      "action": "response_generated",
+      "text": "chrome open pannu",
+      "language": "ta-en",
+      "intent": "app.open",
+      "entities": {
+        "app": "chrome"
+      },
+      "route": "workflow",
+      "confidence": 0.95,
+      "latency_ms": 0.369
+    },
+    {
+      "timestamp": 1786724767.4139411,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.parsed",
+      "source": "nlp",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724767.4139411,
+      "module": "nlp",
+      "action": "response_generated",
+      "text": "camera ah start pannu",
+      "language": "ta-en",
+      "intent": "camera.start",
+      "entities": {
+        "device": "camera"
+      },
+      "route": "workflow",
+      "confidence": 0.95,
+      "latency_ms": 0.064
+    },
+    {
+      "timestamp": 1786724767.4139411,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.parsed",
+      "source": "nlp",
+      "sequence": 4
+    },
+    {
+      "timestamp": 1786724767.4139411,
+      "module": "nlp",
+      "action": "response_generated",
+      "text": "what is weather in Chennai",
+      "language": "en",
+      "intent": "weather.query",
+      "entities": {
+        "location": "Chennai"
+      },
+      "route": "planner",
+      "confidence": 0.9,
+      "latency_ms": 0.055
+    },
+    {
+      "timestamp": 1786724767.4139411,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.parsed",
+      "source": "nlp",
+      "sequence": 5
+    },
+    {
+      "timestamp": 1786724767.4139411,
+      "module": "nlp",
+      "action": "response_generated",
+      "text": "jarvis spotify open",
+      "language": "en",
+      "intent": "app.open",
+      "entities": {
+        "app": "spotify"
+      },
+      "route": "workflow",
+      "confidence": 0.9,
+      "latency_ms": 0.031
+    },
+    {
+      "timestamp": 1786724767.4139411,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.parsed",
+      "source": "nlp",
+      "sequence": 6
+    },
+    {
+      "timestamp": 1786724767.4139411,
+      "module": "nlp",
+      "action": "response_generated",
+      "text": "create agent for my project",
+      "language": "en",
+      "intent": "agent.create",
+      "entities": {},
+      "route": "agents",
+      "confidence": 0.7,
+      "latency_ms": 0.025
+    },
+    {
+      "timestamp": 1786724767.4139411,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.parsed",
+      "source": "nlp",
+      "sequence": 7
+    },
+    {
+      "timestamp": 1786724767.4139411,
+      "module": "nlp",
+      "action": "response_generated",
+      "text": "every morning run workflow",
+      "language": "en",
+      "intent": "workflow.run",
+      "entities": {},
+      "route": "workflow",
+      "confidence": 0.7,
+      "latency_ms": 0.022
+    },
+    {
+      "timestamp": 1786724767.4278445,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724767.4278445,
+      "module": "nlp",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.4301002,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.started",
+      "source": "nlp",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724767.4301002,
+      "module": "voice",
+      "action": "module_started",
+      "device_index": null
+    },
+    {
+      "timestamp": 1786724767.4301002,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.started",
+      "source": "voice",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724767.4301002,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724767.4301002,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.4301002,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.4301002,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.4301002,
+      "module": "planner",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 0
+    },
+    {
+      "timestamp": 1786724767.4301002,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow",
+      "sequence": 4
+    },
+    {
+      "timestamp": 1786724767.4301002,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.4301002,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.4340084,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.4340084,
+      "module": "workflow",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 1
+    },
+    {
+      "timestamp": 1786724767.4350228,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice",
+      "sequence": 5
+    },
+    {
+      "timestamp": 1786724767.4350228,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.4350228,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.4350228,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.4350228,
+      "module": "voice",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 2
+    },
+    {
+      "timestamp": 1786724767.4350228,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agents.started",
+      "source": "agents",
+      "sequence": 6
+    },
+    {
+      "timestamp": 1786724767.4350228,
+      "module": "agents",
+      "action": "module_started",
+      "active_agents": [
+        "planner",
+        "workflow",
+        "voice"
+      ]
+    },
+    {
+      "timestamp": 1786724767.4350228,
+      "module": "agent.planner",
+      "action": "task_running",
+      "task": "plan",
+      "text": "camera ah start pannu"
+    },
+    {
+      "timestamp": 1786724767.4350228,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.parsed",
+      "source": "nlp",
+      "sequence": 7
+    },
+    {
+      "timestamp": 1786724767.4383237,
+      "module": "nlp",
+      "action": "response_generated",
+      "text": "camera ah start pannu",
+      "language": "ta-en",
+      "intent": "camera.start",
+      "entities": {
+        "device": "camera"
+      },
+      "route": "workflow",
+      "confidence": 0.95,
+      "latency_ms": 0.037
+    },
+    {
+      "timestamp": 1786724767.4383237,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.planner.response",
+      "source": "planner",
+      "sequence": 8
+    },
+    {
+      "timestamp": 1786724767.4383237,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.planner.response",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.4383237,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.planner.response",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.4383237,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.planner.response",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.4383237,
+      "module": "agent.planner",
+      "action": "response_generated",
+      "agent": "planner",
+      "status": "ok",
+      "route": "workflow",
+      "intent": "camera.start",
+      "entities": {
+        "device": "camera"
+      },
+      "latency_ms": 0.902
+    },
+    {
+      "timestamp": 1786724767.4383237,
+      "module": "agent.workflow",
+      "action": "task_running",
+      "task": "workflow",
+      "intent": "camera.start",
+      "entities": {
+        "device": "camera"
+      }
+    },
+    {
+      "timestamp": 1786724767.4383237,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "workflow.camera.requested",
+      "source": "workflow",
+      "sequence": 9
+    },
+    {
+      "timestamp": 1786724767.440326,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.workflow.response",
+      "source": "workflow",
+      "sequence": 10
+    },
+    {
+      "timestamp": 1786724767.440326,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.workflow.response",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.4409704,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.workflow.response",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.4409704,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.workflow.response",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.4409704,
+      "module": "agent.workflow",
+      "action": "response_generated",
+      "status": "ok",
+      "latency_ms": 0.431
+    },
+    {
+      "timestamp": 1786724767.4422803,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agents.task.completed",
+      "source": "agents",
+      "sequence": 11
+    },
+    {
+      "timestamp": 1786724767.4429202,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner",
+      "sequence": 12
+    },
+    {
+      "timestamp": 1786724767.4429202,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.4429202,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.4429202,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.4429202,
+      "module": "planner",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 6
+    },
+    {
+      "timestamp": 1786724767.4429202,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow",
+      "sequence": 13
+    },
+    {
+      "timestamp": 1786724767.4429202,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.4429202,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.4429202,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.4429202,
+      "module": "workflow",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 7
+    },
+    {
+      "timestamp": 1786724767.4429202,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice",
+      "sequence": 14
+    },
+    {
+      "timestamp": 1786724767.4429202,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.4429202,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.4469185,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.4469185,
+      "module": "voice",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 7
+    },
+    {
+      "timestamp": 1786724767.4469185,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agents.shutdown",
+      "source": "agents",
+      "sequence": 15
+    },
+    {
+      "timestamp": 1786724767.5457702,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724767.5527873,
+      "module": "memory",
+      "action": "module_started",
+      "database": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmpqqtgymyi\\memory.db"
+    },
+    {
+      "timestamp": 1786724767.5527873,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.started",
+      "source": "memory",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724767.5595915,
+      "module": "knowledge",
+      "action": "module_started",
+      "database": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmpqqtgymyi\\knowledge.db"
+    },
+    {
+      "timestamp": 1786724767.5595915,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "knowledge.started",
+      "source": "knowledge",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724767.5666423,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.entry.stored",
+      "source": "memory",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724767.5666423,
+      "module": "memory",
+      "action": "response_generated",
+      "memory_type": "semantic",
+      "session_id": "u1",
+      "confidence": 0.8
+    },
+    {
+      "timestamp": 1786724767.5666423,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "knowledge.concept.stored",
+      "source": "knowledge",
+      "sequence": 4
+    },
+    {
+      "timestamp": 1786724767.5666423,
+      "module": "knowledge",
+      "action": "response_generated",
+      "topic": "Python",
+      "concept": "Interpreter",
+      "confidence": 0.7
+    },
+    {
+      "timestamp": 1786724767.593699,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724767.5943015,
+      "module": "nlp",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.5943015,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.started",
+      "source": "nlp",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724767.5943015,
+      "module": "voice",
+      "action": "module_started",
+      "device_index": null
+    },
+    {
+      "timestamp": 1786724767.5943015,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.started",
+      "source": "voice",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724767.5943015,
+      "module": "agent_registry",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.5943015,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent_registry.started",
+      "source": "agent_registry",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724767.5973454,
+      "module": "workflows",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.5973454,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "workflows.started",
+      "source": "workflows",
+      "sequence": 4
+    },
+    {
+      "timestamp": 1786724767.601941,
+      "module": "memory",
+      "action": "module_started",
+      "database": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmp9zu8bo4l\\data\\cognitive_memory.db"
+    },
+    {
+      "timestamp": 1786724767.601941,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.started",
+      "source": "memory",
+      "sequence": 5
+    },
+    {
+      "timestamp": 1786724767.6082823,
+      "module": "knowledge",
+      "action": "module_started",
+      "database": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmp9zu8bo4l\\data\\knowledge.db"
+    },
+    {
+      "timestamp": 1786724767.6082823,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "knowledge.started",
+      "source": "knowledge",
+      "sequence": 6
+    },
+    {
+      "timestamp": 1786724767.6082823,
+      "module": "model_router",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.614506,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "model_router.started",
+      "source": "model_router",
+      "sequence": 7
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "goal_manager",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "goal_manager.started",
+      "source": "goal_manager",
+      "sequence": 8
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "responses",
+      "action": "module_started",
+      "memory_available": false
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "vision",
+      "action": "module_started",
+      "camera_index": 0
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "vision.started",
+      "source": "vision",
+      "sequence": 9
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "voice_loop",
+      "action": "module_started",
+      "vad_threshold": 120,
+      "wake_word": "g"
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.started",
+      "source": "voice_loop",
+      "sequence": 10
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner",
+      "sequence": 11
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "planner",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 0
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow",
+      "sequence": 12
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "workflow",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 1
+    },
+    {
+      "timestamp": 1786724767.6151903,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice",
+      "sequence": 13
+    },
+    {
+      "timestamp": 1786724767.6214519,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.6214519,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.6221046,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.6221046,
+      "module": "voice",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 2
+    },
+    {
+      "timestamp": 1786724767.6221046,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agents.started",
+      "source": "agents",
+      "sequence": 14
+    },
+    {
+      "timestamp": 1786724767.6221046,
+      "module": "agents",
+      "action": "module_started",
+      "active_agents": [
+        "planner",
+        "workflow",
+        "voice"
+      ]
+    },
+    {
+      "timestamp": 1786724767.624111,
+      "module": "cognitive_core",
+      "action": "module_started",
+      "root": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmp9zu8bo4l"
+    },
+    {
+      "timestamp": 1786724767.624111,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive_core.started",
+      "source": "cognitive_core",
+      "sequence": 15
+    },
+    {
+      "timestamp": 1786724767.624111,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.perceive",
+      "source": "cognitive_core",
+      "sequence": 16
+    },
+    {
+      "timestamp": 1786724767.624111,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.parsed",
+      "source": "nlp",
+      "sequence": 17
+    },
+    {
+      "timestamp": 1786724767.624111,
+      "module": "nlp",
+      "action": "response_generated",
+      "text": "learn python",
+      "language": "en",
+      "intent": "conversation.answer",
+      "entities": {},
+      "route": "planner",
+      "confidence": 0.45,
+      "latency_ms": 0.38
+    },
+    {
+      "timestamp": 1786724767.624111,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.understand",
+      "source": "cognitive_core",
+      "sequence": 18
+    },
+    {
+      "timestamp": 1786724767.6261163,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.entry.stored",
+      "source": "memory",
+      "sequence": 19
+    },
+    {
+      "timestamp": 1786724767.6261163,
+      "module": "memory",
+      "action": "response_generated",
+      "memory_type": "working",
+      "session_id": "session-a",
+      "confidence": 0.9
+    },
+    {
+      "timestamp": 1786724767.628405,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "model_router.route.selected",
+      "source": "model_router",
+      "sequence": 20
+    },
+    {
+      "timestamp": 1786724767.628405,
+      "module": "model_router",
+      "action": "response_generated",
+      "task_type": "general_reasoning",
+      "model": "assistant-general",
+      "provider": "hybrid",
+      "privacy_mode": "balanced",
+      "estimated_latency_ms": 600,
+      "reason": "General reasoning path."
+    },
+    {
+      "timestamp": 1786724767.6290855,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.reason",
+      "source": "cognitive_core",
+      "sequence": 21
+    },
+    {
+      "timestamp": 1786724767.6290855,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "goal_manager.plan.ready",
+      "source": "goal_manager",
+      "sequence": 22
+    },
+    {
+      "timestamp": 1786724767.6290855,
+      "module": "goal_manager",
+      "action": "response_generated",
+      "complexity": "complex",
+      "steps": 4,
+      "intent": "conversation.answer"
+    },
+    {
+      "timestamp": 1786724767.6290855,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.plan",
+      "source": "cognitive_core",
+      "sequence": 23
+    },
+    {
+      "timestamp": 1786724767.6290855,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.execute",
+      "source": "cognitive_core",
+      "sequence": 24
+    },
+    {
+      "timestamp": 1786724767.6290855,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.verify",
+      "source": "cognitive_core",
+      "sequence": 25
+    },
+    {
+      "timestamp": 1786724767.6290855,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.reflect",
+      "source": "cognitive_core",
+      "sequence": 26
+    },
+    {
+      "timestamp": 1786724767.6290855,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.entry.stored",
+      "source": "memory",
+      "sequence": 27
+    },
+    {
+      "timestamp": 1786724767.6290855,
+      "module": "memory",
+      "action": "response_generated",
+      "memory_type": "experience",
+      "session_id": "session-a",
+      "confidence": 0.75
+    },
+    {
+      "timestamp": 1786724767.6290855,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "knowledge.concept.stored",
+      "source": "knowledge",
+      "sequence": 28
+    },
+    {
+      "timestamp": 1786724767.6290855,
+      "module": "knowledge",
+      "action": "response_generated",
+      "topic": "Python",
+      "concept": "python",
+      "confidence": 0.6
+    },
+    {
+      "timestamp": 1786724767.6290855,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.learn",
+      "source": "cognitive_core",
+      "sequence": 29
+    },
+    {
+      "timestamp": 1786724767.6290855,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "response.context.ready",
+      "source": "responses",
+      "sequence": 30
+    },
+    {
+      "timestamp": 1786724767.6362667,
+      "module": "responses",
+      "action": "response_generated",
+      "intent": "conversation.answer",
+      "language": "en",
+      "context_chars": 0
+    },
+    {
+      "timestamp": 1786724767.6362667,
+      "module": "cognitive_core",
+      "action": "response_generated",
+      "intent": "conversation.answer",
+      "latency_ms": 12.052
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner",
+      "sequence": 31
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "planner",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 3
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow",
+      "sequence": 32
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "workflow",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 4
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice",
+      "sequence": 33
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "voice",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 5
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agents.shutdown",
+      "source": "agents",
+      "sequence": 34
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.stopped",
+      "source": "voice_loop",
+      "sequence": 35
+    },
+    {
+      "timestamp": 1786724767.6368582,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive_core.shutdown",
+      "source": "cognitive_core",
+      "sequence": 36
+    },
+    {
+      "timestamp": 1786724767.6429346,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724767.6429346,
+      "module": "nlp",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.6429346,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.started",
+      "source": "nlp",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724767.6429346,
+      "module": "voice",
+      "action": "module_started",
+      "device_index": null
+    },
+    {
+      "timestamp": 1786724767.6429346,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.started",
+      "source": "voice",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724767.6429346,
+      "module": "agent_registry",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.6429346,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent_registry.started",
+      "source": "agent_registry",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724767.6429346,
+      "module": "workflows",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.6429346,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "workflows.started",
+      "source": "workflows",
+      "sequence": 4
+    },
+    {
+      "timestamp": 1786724767.6502905,
+      "module": "memory",
+      "action": "module_started",
+      "database": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmp5gcw88yr\\data\\cognitive_memory.db"
+    },
+    {
+      "timestamp": 1786724767.6502905,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.started",
+      "source": "memory",
+      "sequence": 5
+    },
+    {
+      "timestamp": 1786724767.664026,
+      "module": "knowledge",
+      "action": "module_started",
+      "database": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmp5gcw88yr\\data\\knowledge.db"
+    },
+    {
+      "timestamp": 1786724767.664026,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "knowledge.started",
+      "source": "knowledge",
+      "sequence": 6
+    },
+    {
+      "timestamp": 1786724767.664026,
+      "module": "model_router",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.664026,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "model_router.started",
+      "source": "model_router",
+      "sequence": 7
+    },
+    {
+      "timestamp": 1786724767.664026,
+      "module": "goal_manager",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.664026,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "goal_manager.started",
+      "source": "goal_manager",
+      "sequence": 8
+    },
+    {
+      "timestamp": 1786724767.664026,
+      "module": "responses",
+      "action": "module_started",
+      "memory_available": false
+    },
+    {
+      "timestamp": 1786724767.664026,
+      "module": "vision",
+      "action": "module_started",
+      "camera_index": 0
+    },
+    {
+      "timestamp": 1786724767.664026,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "vision.started",
+      "source": "vision",
+      "sequence": 9
+    },
+    {
+      "timestamp": 1786724767.664026,
+      "module": "voice_loop",
+      "action": "module_started",
+      "vad_threshold": 120,
+      "wake_word": "g"
+    },
+    {
+      "timestamp": 1786724767.664026,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.started",
+      "source": "voice_loop",
+      "sequence": 10
+    },
+    {
+      "timestamp": 1786724767.664026,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner",
+      "sequence": 11
+    },
+    {
+      "timestamp": 1786724767.6700852,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.6700852,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.6706805,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.6706805,
+      "module": "planner",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 0
+    },
+    {
+      "timestamp": 1786724767.6706805,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow",
+      "sequence": 12
+    },
+    {
+      "timestamp": 1786724767.6706805,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.6706805,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.6706805,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.6706805,
+      "module": "workflow",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 1
+    },
+    {
+      "timestamp": 1786724767.6706805,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice",
+      "sequence": 13
+    },
+    {
+      "timestamp": 1786724767.6737833,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.6737833,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.6737833,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.6737833,
+      "module": "voice",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 2
+    },
+    {
+      "timestamp": 1786724767.6737833,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agents.started",
+      "source": "agents",
+      "sequence": 14
+    },
+    {
+      "timestamp": 1786724767.6737833,
+      "module": "agents",
+      "action": "module_started",
+      "active_agents": [
+        "planner",
+        "workflow",
+        "voice"
+      ]
+    },
+    {
+      "timestamp": 1786724767.6737833,
+      "module": "cognitive_core",
+      "action": "module_started",
+      "root": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmp5gcw88yr"
+    },
+    {
+      "timestamp": 1786724767.6737833,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive_core.started",
+      "source": "cognitive_core",
+      "sequence": 15
+    },
+    {
+      "timestamp": 1786724767.6737833,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.perceive",
+      "source": "cognitive_core",
+      "sequence": 16
+    },
+    {
+      "timestamp": 1786724767.675787,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.parsed",
+      "source": "nlp",
+      "sequence": 17
+    },
+    {
+      "timestamp": 1786724767.675787,
+      "module": "nlp",
+      "action": "response_generated",
+      "text": "what do you see",
+      "language": "en",
+      "intent": "vision.describe",
+      "entities": {},
+      "route": "vision",
+      "confidence": 0.7,
+      "latency_ms": 0.033
+    },
+    {
+      "timestamp": 1786724767.675787,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.understand",
+      "source": "cognitive_core",
+      "sequence": 18
+    },
+    {
+      "timestamp": 1786724767.6798856,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.entry.stored",
+      "source": "memory",
+      "sequence": 19
+    },
+    {
+      "timestamp": 1786724767.6798856,
+      "module": "memory",
+      "action": "response_generated",
+      "memory_type": "working",
+      "session_id": "session-v",
+      "confidence": 0.9
+    },
+    {
+      "timestamp": 1786724767.6798856,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "model_router.route.selected",
+      "source": "model_router",
+      "sequence": 20
+    },
+    {
+      "timestamp": 1786724767.6798856,
+      "module": "model_router",
+      "action": "response_generated",
+      "task_type": "analysis",
+      "model": "code-reasoning-pro",
+      "provider": "hybrid",
+      "privacy_mode": "policy-controlled",
+      "estimated_latency_ms": 800,
+      "reason": "Code-heavy task benefits from stronger reasoning model."
+    },
+    {
+      "timestamp": 1786724767.6798856,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.reason",
+      "source": "cognitive_core",
+      "sequence": 21
+    },
+    {
+      "timestamp": 1786724767.6798856,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "goal_manager.plan.ready",
+      "source": "goal_manager",
+      "sequence": 22
+    },
+    {
+      "timestamp": 1786724767.6818898,
+      "module": "goal_manager",
+      "action": "response_generated",
+      "complexity": "simple",
+      "steps": 1,
+      "intent": "vision.describe"
+    },
+    {
+      "timestamp": 1786724767.6818898,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.plan",
+      "source": "cognitive_core",
+      "sequence": 23
+    },
+    {
+      "timestamp": 1786724767.6818898,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.execute",
+      "source": "cognitive_core",
+      "sequence": 24
+    },
+    {
+      "timestamp": 1786724767.6818898,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.verify",
+      "source": "cognitive_core",
+      "sequence": 25
+    },
+    {
+      "timestamp": 1786724767.6818898,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.reflect",
+      "source": "cognitive_core",
+      "sequence": 26
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.entry.stored",
+      "source": "memory",
+      "sequence": 27
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "memory",
+      "action": "response_generated",
+      "memory_type": "experience",
+      "session_id": "session-v",
+      "confidence": 0.75
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.learn",
+      "source": "cognitive_core",
+      "sequence": 28
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "response.context.ready",
+      "source": "responses",
+      "sequence": 29
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "responses",
+      "action": "response_generated",
+      "intent": "vision.describe",
+      "language": "en",
+      "context_chars": 0
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "cognitive_core",
+      "action": "response_generated",
+      "intent": "vision.describe",
+      "latency_ms": 11.418
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.multimodal.cycle",
+      "source": "cognitive_core",
+      "sequence": 30
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner",
+      "sequence": 31
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "planner",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 3
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow",
+      "sequence": 32
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "workflow",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 4
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice",
+      "sequence": 33
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.6848106,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724767.6909537,
+      "module": "voice",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 5
+    },
+    {
+      "timestamp": 1786724767.6909537,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agents.shutdown",
+      "source": "agents",
+      "sequence": 34
+    },
+    {
+      "timestamp": 1786724767.6916444,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.stopped",
+      "source": "voice_loop",
+      "sequence": 35
+    },
+    {
+      "timestamp": 1786724767.6916444,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive_core.shutdown",
+      "source": "cognitive_core",
+      "sequence": 36
+    },
+    {
+      "timestamp": 1786724767.7764337,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724767.7764337,
+      "module": "vision",
+      "action": "module_started",
+      "camera_index": 0
+    },
+    {
+      "timestamp": 1786724767.7764337,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "vision.started",
+      "source": "vision",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724767.7764337,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "vision.analysis.completed",
+      "source": "vision",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724767.7764337,
+      "module": "vision",
+      "action": "response_generated",
+      "capture_source": "provided_frame",
+      "object_status": "ok",
+      "ocr_status": "ok"
+    },
+    {
+      "timestamp": 1786724767.7764337,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724767.7764337,
+      "module": "vision",
+      "action": "module_started",
+      "camera_index": 0
+    },
+    {
+      "timestamp": 1786724767.7764337,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "vision.started",
+      "source": "vision",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724767.7811968,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "vision.analysis.completed",
+      "source": "vision",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724767.78193,
+      "module": "vision",
+      "action": "response_generated",
+      "capture_source": "provided_frame",
+      "object_status": "disabled",
+      "ocr_status": "disabled"
+    },
+    {
+      "timestamp": 1786724767.872631,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724767.872631,
+      "module": "nlp",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.872631,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.started",
+      "source": "nlp",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724767.872631,
+      "module": "voice_loop",
+      "action": "module_started",
+      "vad_threshold": 100,
+      "wake_word": "g"
+    },
+    {
+      "timestamp": 1786724767.8760924,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.started",
+      "source": "voice_loop",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724767.8760924,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.listening",
+      "source": "voice_loop",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724767.8760924,
+      "module": "voice_loop",
+      "action": "response_generated",
+      "state": "listening"
+    },
+    {
+      "timestamp": 1786724767.8760924,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.vad.evaluated",
+      "source": "voice_loop",
+      "sequence": 4
+    },
+    {
+      "timestamp": 1786724767.8760924,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.parsed",
+      "source": "nlp",
+      "sequence": 5
+    },
+    {
+      "timestamp": 1786724767.8760924,
+      "module": "nlp",
+      "action": "response_generated",
+      "text": "chrome open pannu",
+      "language": "ta-en",
+      "intent": "app.open",
+      "entities": {
+        "app": "chrome"
+      },
+      "route": "workflow",
+      "confidence": 0.95,
+      "latency_ms": 0.395
+    },
+    {
+      "timestamp": 1786724767.8760924,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.understood",
+      "source": "voice_loop",
+      "sequence": 6
+    },
+    {
+      "timestamp": 1786724767.8790164,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.turn.completed",
+      "source": "voice_loop",
+      "sequence": 7
+    },
+    {
+      "timestamp": 1786724767.8796453,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.stopped",
+      "source": "voice_loop",
+      "sequence": 8
+    },
+    {
+      "timestamp": 1786724767.8796453,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724767.8796453,
+      "module": "nlp",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.8796453,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.started",
+      "source": "nlp",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724767.8796453,
+      "module": "voice_loop",
+      "action": "module_started",
+      "vad_threshold": 120,
+      "wake_word": "g"
+    },
+    {
+      "timestamp": 1786724767.8796453,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.started",
+      "source": "voice_loop",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724767.8796453,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.listening",
+      "source": "voice_loop",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724767.8796453,
+      "module": "voice_loop",
+      "action": "response_generated",
+      "state": "listening"
+    },
+    {
+      "timestamp": 1786724767.8796453,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.interrupted",
+      "source": "voice_loop",
+      "sequence": 4
+    },
+    {
+      "timestamp": 1786724767.8796453,
+      "module": "voice_loop",
+      "action": "task_running",
+      "task": "interruption",
+      "rms": 160
+    },
+    {
+      "timestamp": 1786724767.8796453,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.stopped",
+      "source": "voice_loop",
+      "sequence": 5
+    },
+    {
+      "timestamp": 1786724767.9902325,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724767.9971013,
+      "module": "agent_registry",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.9971013,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent_registry.started",
+      "source": "agent_registry",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724767.9971013,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent_registry.agent.created",
+      "source": "agent_registry",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724767.9971013,
+      "module": "agent_registry",
+      "action": "response_generated",
+      "agent_id": "agent-70fc728b0e",
+      "name": "ProjectMonitorAgent"
+    },
+    {
+      "timestamp": 1786724767.9971013,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent_registry.agent.executed",
+      "source": "agent_registry",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724767.9971013,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724767.9971013,
+      "module": "agent_registry",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.9971013,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent_registry.started",
+      "source": "agent_registry",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724767.9971013,
+      "module": "workflows",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724767.9971013,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "workflows.started",
+      "source": "workflows",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724767.9971013,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "workflows.registered",
+      "source": "workflows",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724767.9971013,
+      "module": "workflows",
+      "action": "response_generated",
+      "workflow_id": "wf-c57736792d",
+      "steps": 4
+    },
+    {
+      "timestamp": 1786724767.9971013,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "workflows.executed",
+      "source": "workflows",
+      "sequence": 4
+    },
+    {
+      "timestamp": 1786724768.018963,
+      "module": "event_bus",
+      "action": "module_started",
+      "history_limit": 500
+    },
+    {
+      "timestamp": 1786724768.018963,
+      "module": "nlp",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724768.0199697,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.started",
+      "source": "nlp",
+      "sequence": 1
+    },
+    {
+      "timestamp": 1786724768.0199697,
+      "module": "voice",
+      "action": "module_started",
+      "device_index": null
+    },
+    {
+      "timestamp": 1786724768.0199697,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.started",
+      "source": "voice",
+      "sequence": 2
+    },
+    {
+      "timestamp": 1786724768.0245452,
+      "module": "agent_registry",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724768.0245452,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent_registry.started",
+      "source": "agent_registry",
+      "sequence": 3
+    },
+    {
+      "timestamp": 1786724768.0245452,
+      "module": "workflows",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724768.0245452,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "workflows.started",
+      "source": "workflows",
+      "sequence": 4
+    },
+    {
+      "timestamp": 1786724768.0320022,
+      "module": "memory",
+      "action": "module_started",
+      "database": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmpqd6iezoc\\data\\cognitive_memory.db"
+    },
+    {
+      "timestamp": 1786724768.0320022,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.started",
+      "source": "memory",
+      "sequence": 5
+    },
+    {
+      "timestamp": 1786724768.0404208,
+      "module": "knowledge",
+      "action": "module_started",
+      "database": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmpqd6iezoc\\data\\knowledge.db"
+    },
+    {
+      "timestamp": 1786724768.0404208,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "knowledge.started",
+      "source": "knowledge",
+      "sequence": 6
+    },
+    {
+      "timestamp": 1786724768.0404208,
+      "module": "model_router",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724768.0404208,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "model_router.started",
+      "source": "model_router",
+      "sequence": 7
+    },
+    {
+      "timestamp": 1786724768.0404208,
+      "module": "goal_manager",
+      "action": "module_started"
+    },
+    {
+      "timestamp": 1786724768.0404208,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "goal_manager.started",
+      "source": "goal_manager",
+      "sequence": 8
+    },
+    {
+      "timestamp": 1786724768.0404208,
+      "module": "responses",
+      "action": "module_started",
+      "memory_available": false
+    },
+    {
+      "timestamp": 1786724768.0404208,
+      "module": "vision",
+      "action": "module_started",
+      "camera_index": 0
+    },
+    {
+      "timestamp": 1786724768.0404208,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "vision.started",
+      "source": "vision",
+      "sequence": 9
+    },
+    {
+      "timestamp": 1786724768.0404208,
+      "module": "voice_loop",
+      "action": "module_started",
+      "vad_threshold": 120,
+      "wake_word": "g"
+    },
+    {
+      "timestamp": 1786724768.0404208,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.started",
+      "source": "voice_loop",
+      "sequence": 10
+    },
+    {
+      "timestamp": 1786724768.0450952,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner",
+      "sequence": 11
+    },
+    {
+      "timestamp": 1786724768.0450952,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.planner.started",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "planner",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 0
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow",
+      "sequence": 12
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.workflow.started",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "workflow",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 1
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice",
+      "sequence": 13
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.voice.started",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "voice",
+      "action": "module_started",
+      "alive": true,
+      "status": "running",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 2
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agents.started",
+      "source": "agents",
+      "sequence": 14
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "agents",
+      "action": "module_started",
+      "active_agents": [
+        "planner",
+        "workflow",
+        "voice"
+      ]
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "cognitive_core",
+      "action": "module_started",
+      "root": "C:\\Users\\gokul\\AppData\\Local\\Temp\\tmpqd6iezoc"
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive_core.started",
+      "source": "cognitive_core",
+      "sequence": 15
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.perceive",
+      "source": "cognitive_core",
+      "sequence": 16
+    },
+    {
+      "timestamp": 1786724768.0457997,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.parsed",
+      "source": "nlp",
+      "sequence": 17
+    },
+    {
+      "timestamp": 1786724768.0520554,
+      "module": "nlp",
+      "action": "response_generated",
+      "text": "create an agent that monitors my python project",
+      "language": "en",
+      "intent": "agent.create",
+      "entities": {},
+      "route": "agents",
+      "confidence": 0.7,
+      "latency_ms": 0.422
+    },
+    {
+      "timestamp": 1786724768.0520554,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.understand",
+      "source": "cognitive_core",
+      "sequence": 18
+    },
+    {
+      "timestamp": 1786724768.052749,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.entry.stored",
+      "source": "memory",
+      "sequence": 19
+    },
+    {
+      "timestamp": 1786724768.052749,
+      "module": "memory",
+      "action": "response_generated",
+      "memory_type": "working",
+      "session_id": "s1",
+      "confidence": 0.9
+    },
+    {
+      "timestamp": 1786724768.052749,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "model_router.route.selected",
+      "source": "model_router",
+      "sequence": 20
+    },
+    {
+      "timestamp": 1786724768.052749,
+      "module": "model_router",
+      "action": "response_generated",
+      "task_type": "automation",
+      "model": "assistant-general",
+      "provider": "hybrid",
+      "privacy_mode": "balanced",
+      "estimated_latency_ms": 600,
+      "reason": "General reasoning path."
+    },
+    {
+      "timestamp": 1786724768.052749,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.reason",
+      "source": "cognitive_core",
+      "sequence": 21
+    },
+    {
+      "timestamp": 1786724768.052749,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "goal_manager.plan.ready",
+      "source": "goal_manager",
+      "sequence": 22
+    },
+    {
+      "timestamp": 1786724768.052749,
+      "module": "goal_manager",
+      "action": "response_generated",
+      "complexity": "complex",
+      "steps": 4,
+      "intent": "agent.create"
+    },
+    {
+      "timestamp": 1786724768.052749,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.plan",
+      "source": "cognitive_core",
+      "sequence": 23
+    },
+    {
+      "timestamp": 1786724768.052749,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent_registry.agent.created",
+      "source": "agent_registry",
+      "sequence": 24
+    },
+    {
+      "timestamp": 1786724768.052749,
+      "module": "agent_registry",
+      "action": "response_generated",
+      "agent_id": "agent-2dc8b46f62",
+      "name": "ProjectMonitorAgent"
+    },
+    {
+      "timestamp": 1786724768.052749,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent_registry.agent.executed",
+      "source": "agent_registry",
+      "sequence": 25
+    },
+    {
+      "timestamp": 1786724768.052749,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.execute",
+      "source": "cognitive_core",
+      "sequence": 26
+    },
+    {
+      "timestamp": 1786724768.058944,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.verify",
+      "source": "cognitive_core",
+      "sequence": 27
+    },
+    {
+      "timestamp": 1786724768.058944,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.reflect",
+      "source": "cognitive_core",
+      "sequence": 28
+    },
+    {
+      "timestamp": 1786724768.0596292,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.entry.stored",
+      "source": "memory",
+      "sequence": 29
+    },
+    {
+      "timestamp": 1786724768.0596292,
+      "module": "memory",
+      "action": "response_generated",
+      "memory_type": "experience",
+      "session_id": "s1",
+      "confidence": 0.75
+    },
+    {
+      "timestamp": 1786724768.0596292,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.learn",
+      "source": "cognitive_core",
+      "sequence": 30
+    },
+    {
+      "timestamp": 1786724768.0596292,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "response.context.ready",
+      "source": "responses",
+      "sequence": 31
+    },
+    {
+      "timestamp": 1786724768.0596292,
+      "module": "responses",
+      "action": "response_generated",
+      "intent": "agent.create",
+      "language": "en",
+      "context_chars": 0
+    },
+    {
+      "timestamp": 1786724768.0596292,
+      "module": "cognitive_core",
+      "action": "response_generated",
+      "intent": "agent.create",
+      "latency_ms": 12.316
+    },
+    {
+      "timestamp": 1786724768.0596292,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.perceive",
+      "source": "cognitive_core",
+      "sequence": 32
+    },
+    {
+      "timestamp": 1786724768.0596292,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "nlp.parsed",
+      "source": "nlp",
+      "sequence": 33
+    },
+    {
+      "timestamp": 1786724768.0596292,
+      "module": "nlp",
+      "action": "response_generated",
+      "text": "every morning run workflow for project tests",
+      "language": "en",
+      "intent": "workflow.run",
+      "entities": {},
+      "route": "workflow",
+      "confidence": 0.7,
+      "latency_ms": 0.036
+    },
+    {
+      "timestamp": 1786724768.0596292,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.understand",
+      "source": "cognitive_core",
+      "sequence": 34
+    },
+    {
+      "timestamp": 1786724768.0658793,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.entry.stored",
+      "source": "memory",
+      "sequence": 35
+    },
+    {
+      "timestamp": 1786724768.0675194,
+      "module": "memory",
+      "action": "response_generated",
+      "memory_type": "working",
+      "session_id": "s1",
+      "confidence": 0.9
+    },
+    {
+      "timestamp": 1786724768.0675194,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "model_router.route.selected",
+      "source": "model_router",
+      "sequence": 36
+    },
+    {
+      "timestamp": 1786724768.0685322,
+      "module": "model_router",
+      "action": "response_generated",
+      "task_type": "automation",
+      "model": "assistant-general",
+      "provider": "hybrid",
+      "privacy_mode": "balanced",
+      "estimated_latency_ms": 600,
+      "reason": "General reasoning path."
+    },
+    {
+      "timestamp": 1786724768.0685322,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.reason",
+      "source": "cognitive_core",
+      "sequence": 37
+    },
+    {
+      "timestamp": 1786724768.0685322,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "goal_manager.plan.ready",
+      "source": "goal_manager",
+      "sequence": 38
+    },
+    {
+      "timestamp": 1786724768.0685322,
+      "module": "goal_manager",
+      "action": "response_generated",
+      "complexity": "complex",
+      "steps": 4,
+      "intent": "workflow.run"
+    },
+    {
+      "timestamp": 1786724768.0685322,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.plan",
+      "source": "cognitive_core",
+      "sequence": 39
+    },
+    {
+      "timestamp": 1786724768.0685322,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "workflows.registered",
+      "source": "workflows",
+      "sequence": 40
+    },
+    {
+      "timestamp": 1786724768.0685322,
+      "module": "workflows",
+      "action": "response_generated",
+      "workflow_id": "wf-0cde10a8b3",
+      "steps": 4
+    },
+    {
+      "timestamp": 1786724768.0685322,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "workflows.executed",
+      "source": "workflows",
+      "sequence": 41
+    },
+    {
+      "timestamp": 1786724768.0685322,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.execute",
+      "source": "cognitive_core",
+      "sequence": 42
+    },
+    {
+      "timestamp": 1786724768.0685322,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.verify",
+      "source": "cognitive_core",
+      "sequence": 43
+    },
+    {
+      "timestamp": 1786724768.0685322,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.reflect",
+      "source": "cognitive_core",
+      "sequence": 44
+    },
+    {
+      "timestamp": 1786724768.0734224,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "memory.entry.stored",
+      "source": "memory",
+      "sequence": 45
+    },
+    {
+      "timestamp": 1786724768.0734224,
+      "module": "memory",
+      "action": "response_generated",
+      "memory_type": "experience",
+      "session_id": "s1",
+      "confidence": 0.75
+    },
+    {
+      "timestamp": 1786724768.0734224,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive.learn",
+      "source": "cognitive_core",
+      "sequence": 46
+    },
+    {
+      "timestamp": 1786724768.0734224,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "response.context.ready",
+      "source": "responses",
+      "sequence": 47
+    },
+    {
+      "timestamp": 1786724768.0734224,
+      "module": "responses",
+      "action": "response_generated",
+      "intent": "workflow.run",
+      "language": "en",
+      "context_chars": 0
+    },
+    {
+      "timestamp": 1786724768.0734224,
+      "module": "cognitive_core",
+      "action": "response_generated",
+      "intent": "workflow.run",
+      "latency_ms": 14.2
+    },
+    {
+      "timestamp": 1786724768.0734224,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner",
+      "sequence": 48
+    },
+    {
+      "timestamp": 1786724768.0734224,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724768.0734224,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724768.0734224,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.planner.shutdown",
+      "source": "planner"
+    },
+    {
+      "timestamp": 1786724768.0734224,
+      "module": "planner",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 3
+    },
+    {
+      "timestamp": 1786724768.0734224,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow",
+      "sequence": 49
+    },
+    {
+      "timestamp": 1786724768.0734224,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724768.0797787,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724768.0797787,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.workflow.shutdown",
+      "source": "workflow"
+    },
+    {
+      "timestamp": 1786724768.0804443,
+      "module": "workflow",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 4
+    },
+    {
+      "timestamp": 1786724768.0804443,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice",
+      "sequence": 50
+    },
+    {
+      "timestamp": 1786724768.0804443,
+      "module": "agent.planner",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724768.0804443,
+      "module": "agent.workflow",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724768.0804443,
+      "module": "agent.voice",
+      "action": "event_received",
+      "topic": "agent.voice.shutdown",
+      "source": "voice"
+    },
+    {
+      "timestamp": 1786724768.0804443,
+      "module": "voice",
+      "action": "module_shutdown",
+      "alive": false,
+      "status": "stopped",
+      "latency": 0,
+      "memory": 0,
+      "events_processed": 5
+    },
+    {
+      "timestamp": 1786724768.0804443,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "agents.shutdown",
+      "source": "agents",
+      "sequence": 51
+    },
+    {
+      "timestamp": 1786724768.0804443,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "voice.loop.stopped",
+      "source": "voice_loop",
+      "sequence": 52
+    },
+    {
+      "timestamp": 1786724768.0804443,
+      "module": "event_bus",
+      "action": "event_received",
+      "topic": "cognitive_core.shutdown",
+      "source": "cognitive_core",
+      "sequence": 53
+    }
+  ],
+  "modules": [
+    {
+      "module": "agent.workflow",
+      "alive": false,
+      "status": "observed",
+      "eventsProcessed": 41,
+      "lastAction": "event_received",
+      "lastTopic": "agent.voice.shutdown",
+      "lastError": "",
+      "updatedAt": 1786724768.0804443
+    },
+    {
+      "module": "agent.voice",
+      "alive": false,
+      "status": "observed",
+      "eventsProcessed": 39,
+      "lastAction": "event_received",
+      "lastTopic": "agent.voice.shutdown",
+      "lastError": "",
+      "updatedAt": 1786724768.0804443
+    },
+    {
+      "module": "voice",
+      "alive": false,
+      "status": "stopped",
+      "eventsProcessed": 19,
+      "lastAction": "module_shutdown",
+      "lastTopic": "",
+      "lastError": "",
+      "updatedAt": 1786724768.0804443
+    },
+    {
+      "module": "event_bus",
+      "alive": true,
+      "status": "running",
+      "eventsProcessed": 288,
+      "lastAction": "event_received",
+      "lastTopic": "cognitive_core.shutdown",
+      "lastError": "",
+      "updatedAt": 1786724768.0804443
+    },
+    {
+      "module": "agent.planner",
+      "alive": false,
+      "status": "observed",
+      "eventsProcessed": 40,
+      "lastAction": "event_received",
+      "lastTopic": "agent.voice.shutdown",
+      "lastError": "",
+      "updatedAt": 1786724768.0804443
+    },
+    {
+      "module": "workflow",
+      "alive": false,
+      "status": "stopped",
+      "eventsProcessed": 12,
+      "lastAction": "module_shutdown",
+      "lastTopic": "",
+      "lastError": "",
+      "updatedAt": 1786724768.0804443
+    },
+    {
+      "module": "memory",
+      "alive": true,
+      "status": "running",
+      "eventsProcessed": 21,
+      "lastAction": "response_generated",
+      "lastTopic": "",
+      "lastError": "",
+      "updatedAt": 1786724768.0734224
+    },
+    {
+      "module": "responses",
+      "alive": true,
+      "status": "running",
+      "eventsProcessed": 11,
+      "lastAction": "response_generated",
+      "lastTopic": "",
+      "lastError": "",
+      "updatedAt": 1786724768.0734224
+    },
+    {
+      "module": "planner",
+      "alive": false,
+      "status": "stopped",
+      "eventsProcessed": 12,
+      "lastAction": "module_shutdown",
+      "lastTopic": "",
+      "lastError": "",
+      "updatedAt": 1786724768.0734224
+    },
+    {
+      "module": "cognitive_core",
+      "alive": true,
+      "status": "running",
+      "eventsProcessed": 11,
+      "lastAction": "response_generated",
+      "lastTopic": "",
+      "lastError": "",
+      "updatedAt": 1786724768.0734224
+    },
+    {
+      "module": "model_router",
+      "alive": true,
+      "status": "running",
+      "eventsProcessed": 11,
+      "lastAction": "response_generated",
+      "lastTopic": "",
+      "lastError": "",
+      "updatedAt": 1786724768.0685322
+    },
+    {
+      "module": "goal_manager",
+      "alive": true,
+      "status": "running",
+      "eventsProcessed": 11,
+      "lastAction": "response_generated",
+      "lastTopic": "",
+      "lastError": "",
+      "updatedAt": 1786724768.0685322
+    },
+    {
+      "module": "workflows",
+      "alive": true,
+      "status": "running",
+      "eventsProcessed": 6,
+      "lastAction": "response_generated",
+      "lastTopic": "",
+      "lastError": "",
+      "updatedAt": 1786724768.0685322
+    },
+    {
+      "module": "nlp",
+      "alive": true,
+      "status": "running",
+      "eventsProcessed": 26,
+      "lastAction": "response_generated",
+      "lastTopic": "",
+      "lastError": "",
+      "updatedAt": 1786724768.0596292
+    },
+    {
+      "module": "agent_registry",
+      "alive": true,
+      "status": "running",
+      "eventsProcessed": 7,
+      "lastAction": "response_generated",
+      "lastTopic": "",
+      "lastError": "",
+      "updatedAt": 1786724768.052749
+    },
+    {
+      "module": "agents",
+      "alive": true,
+      "status": "running",
+      "eventsProcessed": 6,
+      "lastAction": "module_started",
+      "lastTopic": "",
+      "lastError": "",
+      "updatedAt": 1786724768.0457997
+    },
+    {
+      "module": "knowledge",
+      "alive": true,
+      "status": "running",
+      "eventsProcessed": 11,
+      "lastAction": "module_started",
+      "lastTopic": "",
+      "lastError": "",
+      "updatedAt": 1786724768.0404208
+    },
+    {
+      "module": "vision",
+      "alive": true,
+      "status": "running",
+      "eventsProcessed": 13,
+      "lastAction": "module_started",
+      "lastTopic": "",
+      "lastError": "",
+      "updatedAt": 1786724768.0404208
+    },
+    {
+      "module": "voice_loop",
+      "alive": true,
+      "status": "running",
+      "eventsProcessed": 15,
+      "lastAction": "module_started",
+      "lastTopic": "",
+      "lastError": "",
+      "updatedAt": 1786724768.0404208
+    }
+  ],
+  "metrics": {
+    "totalEvents": 600,
+    "errors": 0,
+    "queue": 4,
+    "topics": 53,
+    "latestTimestamp": 1786724768.0804443
+  },
+  "topicCounts": {
+    "agent.voice.shutdown": 26,
+    "agents.shutdown": 7,
+    "memory.started": 7,
+    "knowledge.started": 7,
+    "memory.entry.stored": 14,
+    "knowledge.concept.stored": 4,
+    "Python": 4,
+    "nlp.started": 11,
+    "voice.started": 6,
+    "model_router.started": 5,
+    "goal_manager.started": 5,
+    "vision.started": 9,
+    "voice.loop.started": 9,
+    "agent.planner.started": 24,
+    "agent.workflow.started": 24,
+    "agent.voice.started": 24,
+    "agents.started": 6,
+    "cognitive_core.started": 5,
+    "cognitive.perceive": 6,
+    "nlp.parsed": 15,
+    "cognitive.understand": 6,
+    "model_router.route.selected": 6,
+    "cognitive.reason": 6,
+    "goal_manager.plan.ready": 6,
+    "cognitive.plan": 6,
+    "cognitive.execute": 6,
+    "cognitive.verify": 6,
+    "cognitive.reflect": 6,
+    "cognitive.learn": 6,
+    "response.context.ready": 6,
+    "agent.planner.shutdown": 24,
+    "agent.workflow.shutdown": 24,
+    "voice.loop.stopped": 9,
+    "cognitive_core.shutdown": 5,
+    "cognitive.multimodal.cycle": 2,
+    "vision.analysis.completed": 4,
+    "voice.loop.listening": 4,
+    "voice.vad.evaluated": 2,
+    "voice.loop.understood": 2,
+    "voice.loop.turn.completed": 2,
+    "voice.loop.interrupted": 2,
+    "conversation.cleared": 1,
+    "conversation.turn": 2,
+    "agent.planner.response": 4,
+    "workflow.camera.requested": 1,
+    "agent.workflow.response": 4,
+    "agents.task.completed": 1,
+    "agent_registry.started": 5,
+    "workflows.started": 4,
+    "agent_registry.agent.created": 2,
+    "agent_registry.agent.executed": 2,
+    "workflows.registered": 2,
+    "workflows.executed": 2
+  },
+  "actionCounts": {
+    "event_received": 384,
+    "module_shutdown": 19,
+    "module_started": 122,
+    "response_generated": 71,
+    "task_running": 4
+  },
+  "lastEvent": {
+    "timestamp": 1786724768.0804443,
+    "module": "event_bus",
+    "action": "event_received",
+    "topic": "cognitive_core.shutdown",
+    "source": "cognitive_core",
+    "sequence": 53
+  }
+}

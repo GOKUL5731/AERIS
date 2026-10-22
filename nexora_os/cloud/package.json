@@ -1,0 +1,22 @@
+{
+  "name": "aeris-cloud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node test-routing.cjs && node test-continuity.cjs && node --test test/*.test.mjs",
+    "wrangler:check": "wrangler check",
+    "dev": "wrangler dev --local --port 8787",
+    "deploy:dry": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "latest",
+    "typescript": "^5.7.2",
+    "wrangler": "latest"
+  },
+  "dependencies": {
+    "jose": "^6.2.12"
+  }
+}

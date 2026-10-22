@@ -18,8 +18,8 @@ def _b64url(data: bytes) -> str:
 class LiveKitProvider:
     """Server-side LiveKit configuration and token issuer.
 
-    LiveKit is used as Jarvis' realtime AI voice/video transport. It is not an
-    LLM by itself; Jarvis still routes reasoning through the configured LLM.
+    LiveKit is used as AERIS' realtime AI voice/video transport. It is not an
+    LLM by itself; AERIS still routes reasoning through the configured LLM.
     """
 
     url: str = ""
@@ -48,15 +48,15 @@ class LiveKitProvider:
             "secret_configured": bool(self.api_secret),
             "llm_provider": "ollama",
             "message": (
-                "LiveKit is configured for realtime Jarvis voice/video sessions."
+                "LiveKit is configured for realtime AERIS voice/video sessions."
                 if self.configured
                 else "Set LIVEKIT_URL, LIVEKIT_API_KEY, and LIVEKIT_API_SECRET in .env to enable LiveKit."
             ),
         }
 
-    def issue_token(self, room: str, identity: str, name: str = "Jarvis User", ttl_seconds: int = 3600) -> dict[str, Any]:
-        room = room.strip() or "jarvis-ai"
-        identity = identity.strip() or "jarvis-user"
+    def issue_token(self, room: str, identity: str, name: str = "AERIS User", ttl_seconds: int = 3600) -> dict[str, Any]:
+        room = room.strip() or "AERIS-ai"
+        identity = identity.strip() or "AERIS-user"
         name = name.strip() or identity
         ttl = max(60, min(int(ttl_seconds), 24 * 3600))
         if not self.configured:
@@ -76,7 +76,7 @@ class LiveKitProvider:
                 "canSubscribe": True,
                 "canPublishData": True,
             },
-            "metadata": json.dumps({"provider": "jarvis", "mode": "realtime-ai"}),
+            "metadata": json.dumps({"provider": "AERIS", "mode": "realtime-ai"}),
         }
         token = self._jwt(payload)
         return {

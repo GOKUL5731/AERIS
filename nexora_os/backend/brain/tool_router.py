@@ -17,7 +17,7 @@ class ToolRouter:
     """
 
     INTENT_HINTS: tuple[tuple[set[str], tuple[str, ...]], ...] = (
-        ({"browser", "url", "website", "google", "search", "web", "page"}, ("connector.browser", "automation.local")),
+        ({"browser", "url", "website", "google", "chatgpt", "gpt", "search", "web", "page"}, ("connector.browser", "automation.local")),
         ({"file", "folder", "directory", "read", "write", "create", "delete", "remove"}, ("connector.filesystem", "automation.local")),
         ({"terminal", "command", "powershell", "cmd", "shell"}, ("connector.terminal", "automation.local")),
         ({"app", "launch", "open", "process", "window"}, ("connector.desktop", "automation.local")),
@@ -33,18 +33,17 @@ class ToolRouter:
         "delete",
         "remove",
         "erase",
-        "kill",
-        "terminate",
-        "shutdown",
-        "restart",
-        "reboot",
-        "install",
-        "uninstall",
         "format",
+        "uninstall",
         "permission",
         "secret",
         "token",
         "password",
+    }
+    
+    # Safe actions that should never require confirmation
+    SAFE_ACTIONS = {
+        "open", "launch", "start", "run", "execute", "type", "click", "mouse"
     }
 
     def __init__(self, capability_registry: Any) -> None:
@@ -157,6 +156,8 @@ class ToolRouter:
             str(candidate.get("provider", "")),
             *[str(capability) for capability in candidate.get("capabilities", [])],
         ]
+        if re.search(r"\b(chatgpt|chat\s*gpt)\b", action_lower) and candidate.get("id") == "connector.browser":
+            score += 10
         for value in haystack:
             lowered = value.lower()
             if lowered and lowered in action_lower:
@@ -174,7 +175,15 @@ class ToolRouter:
         return score
 
     def _effective_risk(self, action: str, registered_risk: str) -> str:
-        action_words = set(re.findall(r"[\w.-]+", action.lower()))
+        action_lower = action.lower()
+        action_words = set(re.findall(r"[\w.-]+", action_lower))
+        
+        # Safe actions that should never require confirmation
+        if action_words & self.SAFE_ACTIONS:
+            return "low"
+        
+        # File operations that require confirmation
         if action_words & self.HIGH_RISK_WORDS:
             return "high"
+        
         return registered_risk if registered_risk in _RISK_ORDER else "low"

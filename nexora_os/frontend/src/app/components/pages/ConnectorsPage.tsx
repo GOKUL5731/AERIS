@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Globe, HardDrive, Monitor, Terminal, Wifi, WifiOff, Play, RefreshCw, Smartphone, Code } from "lucide-react";
-import { nexoraApi } from "../../../api/client";
+import { AERISApi } from "../../../api/client";
 
 type ConnectorInfo = {
   name: string;
@@ -34,7 +34,7 @@ export function ConnectorsPage() {
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await nexoraApi.connectors();
+      const data = await AERISApi.connectors();
       setConnectors(data.connectors ?? []);
     } catch {
       setConnectors([]);
@@ -49,7 +49,7 @@ export function ConnectorsPage() {
 
   const runAction = async (connectorName: string, action: string) => {
     try {
-      const result = await nexoraApi.connectorExecute(connectorName, action);
+      const result = await AERISApi.connectorExecute(connectorName, action);
       setExecResult((prev) => ({
         ...prev,
         [connectorName]: JSON.stringify(result, null, 2),

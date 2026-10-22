@@ -1,0 +1,14 @@
+{
+  "id": "bounded-recovery",
+  "name": "Bounded Action Recovery",
+  "version": "1.0.0",
+  "description": "Recover from a failed desktop action by observing the current state and changing the targeting hypothesis instead of replaying uncertain input.",
+  "status": "PARTIAL",
+  "triggers": ["failed", "retry", "try again", "recover", "wrong window", "could not click"],
+  "capabilities": ["action.checkpoint", "target.reobserve", "action.alternate_method", "verification.report"],
+  "permissions": ["screen_observation"],
+  "risk_level": "medium",
+  "procedure": ["Record the failed step and resulting observation.", "Re-check the foreground window, controls, and goal postcondition.", "Choose a different permitted method or targeting hypothesis.", "After three no-progress attempts, checkpoint and report the specific blocker."],
+  "limitations": ["Never repeat an uncertain send, purchase, delete, install, or credential action.", "This manifest does not bypass emergency stop or approval gates."],
+  "source": "local_builtin"
+}

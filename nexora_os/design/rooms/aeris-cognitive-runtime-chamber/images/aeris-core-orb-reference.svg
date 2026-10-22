@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Draft reference: AERIS core orb</title>
+  <desc id="desc">Isolated full-object draft reference for a dark glass AI core inside split-ring gyroscope.</desc>
+  <rect width="1024" height="1024" fill="#f7f7f7"/>
+  <ellipse cx="512" cy="526" rx="290" ry="94" fill="none" stroke="#111" stroke-width="24"/>
+  <ellipse cx="512" cy="526" rx="94" ry="290" fill="none" stroke="#111" stroke-width="22"/>
+  <circle cx="512" cy="526" r="184" fill="#15191f" stroke="#2b313a" stroke-width="12"/>
+  <path d="M382 500h260" stroke="#76fff1" stroke-width="18" stroke-linecap="round"/>
+  <rect x="374" y="740" width="276" height="76" rx="18" fill="#171717"/>
+  <path d="M438 740l48-78h52l48 78" fill="none" stroke="#111" stroke-width="24" stroke-linecap="round"/>
+</svg>

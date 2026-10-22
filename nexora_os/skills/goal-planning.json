@@ -1,0 +1,14 @@
+{
+  "id": "goal-planning",
+  "name": "Goal and Step Planning",
+  "version": "1.0.0",
+  "description": "Turn a request into bounded, observable steps and retain checkpoints so follow-up instructions can continue the same goal.",
+  "status": "PARTIAL",
+  "triggers": ["plan", "continue", "follow up", "goal", "steps", "finish task"],
+  "capabilities": ["goal.create", "step.plan", "checkpoint.persist", "event.replay"],
+  "permissions": [],
+  "risk_level": "low",
+  "procedure": ["State the requested outcome and its observable postcondition.", "Plan ordered steps with explicit dependencies.", "Persist each observation, decision, and verification result.", "Attach a follow-up to its active goal only after re-observing state."],
+  "limitations": ["A queued or planned task is not a completed task.", "Cross-restart resumability is still being expanded and is not universal."],
+  "source": "local_builtin"
+}

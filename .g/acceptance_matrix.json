@@ -1,0 +1,52 @@
+[
+  {
+    "area": "Backend",
+    "status": "PASS",
+    "test_executed": "GET /, /status, /health, /api/agents, /api/workflows, /memory, /capabilities, /events",
+    "expected": "All core endpoints return 200 with live state.",
+    "observed": "/api/agents initially returned 500; after repair/restart all checked core endpoints returned 200.",
+    "evidence": "PowerShell Invoke-WebRequest live checks against 127.0.0.1:8000.",
+    "fixes": "Fixed stable agent serialization in server.py and restarted backend.",
+    "remaining_limitation": ""
+  },
+  {
+    "area": "Models",
+    "status": "PASS",
+    "test_executed": "GET http://127.0.0.1:11434/api/tags",
+    "expected": "Ollama responds with model registry.",
+    "observed": "llama3.1:8b and other models listed.",
+    "evidence": "Ollama returned HTTP 200.",
+    "fixes": "",
+    "remaining_limitation": "Generation and embedding tests pending."
+  },
+  {
+    "area": "Computer Control",
+    "status": "PASS",
+    "test_executed": "Frontend command-bar command 'Open Notepad and write AERIS frontend verified after timeout fix' plus direct API verification commands.",
+    "expected": "AERIS routes the request to computer-use, launches the real application, types into Notepad, verifies actual content, and returns a completed UI response.",
+    "observed": "Frontend displayed 'Computer sequence verified: launch_app -> type_text' with Status ok. Direct API verification reported content_verified=true with method clipboard_paste_with_uia_content_check.",
+    "evidence": "Controlled browser AX state showed final UI pass; API response showed after_length 42 and content_verified=true.",
+    "fixes": "DesktopConnector.type_text now focuses the target app, pastes with clipboard restoration, verifies content through timeout-isolated UIAutomation, and ComputerUseAgent reports content_verified truthfully.",
+    "remaining_limitation": "Notepad save-to-file workflow was not exercised in this final pass."
+  },
+  {
+    "area": "AERIS Durable Windows Edge",
+    "status": "LIVE_TESTED",
+    "test_executed": "Dedicated temporary Notepad sequence locally and through the deployed Cloudflare /api/commands route.",
+    "expected": "Continue one goal across commands, verify exact typing and window state, visibly move/click the mouse, survive duplicate delivery, and retain method outcomes.",
+    "observed": "Focus, exact UIA typing/readback, context-resolved maximization, and File menu expansion all passed. The A cursor indicator was observed below the pointer without stealing focus.",
+    "evidence": "nexora_os/data/edge_runtime/live_acceptance.json and cloud_acceptance.json; 29 focused tests; Cloudflare Worker 79cb1b59-2615-4d84-bc8c-f4646a246cad.",
+    "fixes": "Added SQLite/WAL checkpoints and outbox, OS desktop lease, sanitized experience statistics, outcome-ranked UI methods, DPI-consistent coordinates, semantic click verification, and persistent conversation target routing.",
+    "remaining_limitation": "Playwright browser isolation, multi-node Edge runtimes, procedural skill promotion, and neural candidate training are later phases."
+  },
+  {
+    "area": "AERIS Screen Grounding",
+    "status": "LIVE_TESTED",
+    "test_executed": "Fresh OCR/UIA screen observation and first Chrome-profile selection through deployed /api/commands.",
+    "expected": "Identify the exact visible app window and control, move to physical screen coordinates without DPI drift, click once, and verify the resulting UI state.",
+    "observed": "OCR detected the Chrome picker, UIA exposed Open Gokul profile, exact foreground handle matched, cursor arrived at 593,693, and the active title changed to New Tab - Google Chrome.",
+    "evidence": "Cloud tasks task_a38b5ae8-1816-4d56-95bc-fa735ad282ea and task_fbf0eafa-636d-4eab-8ac2-fdb99bd6850a; Worker 078e40f7-3ee1-4e57-b5c7-b03073819b72.",
+    "fixes": "Added bounded Tesseract OCR, OCR/UIA candidate fusion, exact native-window activation, direct DPI-aware Win32 mouse input, and a connector singleton lease.",
+    "remaining_limitation": "Arbitrary icon-only and canvas targets still need a configured multimodal vision model; AERIS reports no match instead of clicking blindly."
+  }
+]

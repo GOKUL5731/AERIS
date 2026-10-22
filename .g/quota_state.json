@@ -1,0 +1,37 @@
+{
+  "LOCAL_OLLAMA": {
+    "status": "UNKNOWN",
+    "remaining_requests": null,
+    "remaining_tokens": null,
+    "reset_at": null,
+    "source": "headers_or_provider_api_required"
+  },
+  "GEMINI": {
+    "status": "NOT_CONFIGURED",
+    "remaining_requests": null,
+    "remaining_tokens": null,
+    "reset_at": null,
+    "source": "headers_or_provider_api_required"
+  },
+  "GROQ": {
+    "status": "NOT_CONFIGURED",
+    "remaining_requests": null,
+    "remaining_tokens": null,
+    "reset_at": null,
+    "source": "headers_or_provider_api_required"
+  },
+  "CLOUDFLARE_WORKERS_AI": {
+    "status": "NOT_CONFIGURED",
+    "remaining_requests": null,
+    "remaining_tokens": null,
+    "reset_at": null,
+    "source": "headers_or_provider_api_required"
+  },
+  "OPENROUTER": {
+    "status": "NOT_CONFIGURED",
+    "remaining_requests": null,
+    "remaining_tokens": null,
+    "reset_at": null,
+    "source": "headers_or_provider_api_required"
+  }
+}

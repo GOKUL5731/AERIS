@@ -1,175 +1,121 @@
 import React, { useMemo, useState } from "react";
-import {
-  ArrowUpRight,
-  Bot,
-  Brain,
-  Database,
-  FolderGit2,
-  Mic,
-  Network,
-  Send,
-  Sparkles,
-  Volume2,
-  Workflow,
-  Zap,
-} from "lucide-react";
-import { useNexora } from "../../../context/NexoraContext";
+import { Brain, Database, MessageSquare, Send, Sparkles, Zap } from "lucide-react";
+import { useAERIS } from "../../../context/AERISContext";
 
-const intents = [
-  { tab: "chat", label: "Talk to G", copy: "Ask, plan, inspect, or execute a local task.", icon: Sparkles },
-  { tab: "pet-g", label: "Open Pet G", copy: "See the 3D companion and mood layer.", icon: Bot },
-  { tab: "projects", label: "Build space", copy: "Track files, projects, and running work.", icon: FolderGit2 },
-  { tab: "workflows", label: "Compose flows", copy: "Generate and run visual workflows.", icon: Workflow },
-  { tab: "memory", label: "Recall memory", copy: "Inspect durable knowledge and events.", icon: Database },
-  { tab: "agents", label: "Delegate", copy: "Check worker queues and agent health.", icon: Network },
+const quickLenses = [
+  { tab: "chat", label: "Talk", icon: MessageSquare },
+  { tab: "brain", label: "Brain", icon: Brain },
+  { tab: "memory", label: "Memory", icon: Database },
+  { tab: "automation", label: "Actions", icon: Zap },
 ];
 
-function metric(value?: number, suffix = "") {
-  return typeof value === "number" ? `${value.toFixed(0)}${suffix}` : "—";
+const routeAliases: Record<string, string[]> = {
+  chat: ["chat", "talk", "message", "ask"],
+  brain: ["brain", "reasoning", "cognitive"],
+  memory: ["memory", "memories", "remember"],
+  knowledge: ["knowledge", "facts"],
+  projects: ["project", "projects", "files"],
+  agents: ["agent", "agents", "workers"],
+  workflows: ["workflow", "workflows", "flow", "flows"],
+  automation: ["automation", "action", "actions"],
+  computer: ["computer", "control", "mouse"],
+  vision: ["vision", "camera"],
+  voice: ["voice", "mic", "audio"],
+  settings: ["settings"],
+  "pet-g": ["pet", "companion"],
+};
+
+function resolveLens(value: string) {
+  const normalized = value.toLowerCase();
+  return Object.entries(routeAliases).find(([, aliases]) =>
+    aliases.some((alias) => normalized.includes(alias)),
+  )?.[0];
 }
 
 export function DashboardPage({ onNavigate }: { onNavigate?: (tab: string) => void }) {
-  const {
-    connected,
-    status,
-    brainState,
-    cognitionState,
-    events,
-    modules,
-    voiceState,
-    lastMessage,
-    sendCommand,
-    startVoice,
-    busy,
-    error,
-  } = useNexora();
+  const { connected, status, brainState, busy, error, sendCommand, lastMessage } = useAERIS();
   const [command, setCommand] = useState("");
-  const [spoken, setSpoken] = useState(false);
-  const [localError, setLocalError] = useState("");
+  const [localReply, setLocalReply] = useState("");
 
-  const phase = !connected
-    ? "Waiting for runtime"
-    : busy
-      ? "Thinking through task"
-      : voiceState !== "idle"
-        ? voiceState.replaceAll("_", " ")
-        : brainState?.stage?.replaceAll("_", " ") || "Ready";
-
-  const healthyModules = useMemo(
-    () => modules.filter((module) => module.status === "online" || module.status === "running").length,
-    [modules],
-  );
+  const stateLabel = useMemo(() => {
+    if (!connected) return "Offline";
+    if (busy) return "Thinking";
+    return brainState?.stage?.replaceAll("_", " ") || "Ready";
+  }, [brainState?.stage, busy, connected]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!command.trim() || busy || !connected) return;
-    const result = await sendCommand(command, { speak: spoken });
-    if (result) setCommand("");
+    const value = command.trim();
+    if (!value || busy) return;
+
+    const lens = resolveLens(value);
+    if (lens && onNavigate) {
+      onNavigate(lens);
+      setLocalReply(`Opened ${lens.replace("-", " ")}.`);
+      setCommand("");
+      return;
+    }
+
+    if (!connected) {
+      setLocalReply("AERIS runtime is offline. Start the backend before sending commands.");
+      return;
+    }
+
+    const result = await sendCommand(value);
+    if (result) {
+      setLocalReply(result.message || "AERIS accepted the request.");
+      setCommand("");
+    }
   }
 
   return (
-    <div className="g2-home">
-      <section className="g2-home-hero" aria-labelledby="home-title">
-        <div className="g2-home-copy">
-          <span>G EXPERIENCE</span>
-          <h1 id="home-title">Your computer, memory, agents, and Pet G in one living interface.</h1>
-          <p>
-            This is not a terminal dashboard. It is a spatial control layer for talking to G, opening lenses,
-            checking truth from the runtime, and moving work forward.
-          </p>
-        </div>
+    <main className="aeris-home" aria-labelledby="aeris-home-title">
+      <section className="aeris-home-card">
+        <span className="aeris-kicker">AERIS</span>
+        <h1 id="aeris-home-title">Quiet command center.</h1>
+        <p>
+          Ask for what you need, or open a lens. The dashboard stays minimal until
+          you request a specific page.
+        </p>
 
-        <div className="g2-presence-card">
-          <div>
-            <Brain className="h-5 w-5" />
-            <span>{phase}</span>
-          </div>
-          <strong>{connected ? "G is linked to the local runtime." : "Start the backend to wake G fully."}</strong>
-          <small>{brainState?.current_goal || "No active goal running."}</small>
-        </div>
-      </section>
-
-      <section className="g2-ask-surface" aria-label="Ask G">
-        <div className="g2-glyph-orb">
-          <span>G</span>
-        </div>
-        <div className="g2-last-message">
-          <small>Last response</small>
-          <p>{lastMessage}</p>
-          {(error || localError) && <strong role="alert">{error || localError}</strong>}
-        </div>
-        <form onSubmit={submit} className="g2-ask-form">
-          <button
-            type="button"
-            aria-label="Listen through microphone"
-            disabled={!connected || busy}
-            onClick={async () => {
-              setLocalError("");
-              try {
-                await startVoice();
-              } catch (e) {
-                setLocalError(e instanceof Error ? e.message : String(e));
-              }
-            }}
-          >
-            <Mic className="h-5 w-5" />
-          </button>
+        <form className="aeris-home-command" onSubmit={submit}>
+          <Sparkles aria-hidden="true" />
           <input
-            aria-label="Ask G"
             value={command}
             onChange={(event) => setCommand(event.target.value)}
-            placeholder={connected ? "Ask G to inspect, launch, remember, build, explain..." : "Runtime offline — start backend first"}
-            disabled={!connected}
+            placeholder="Ask AERIS, or type “open memory”, “show brain”, “talk”…"
+            aria-label="Ask AERIS or open a page"
           />
-          <button type="button" aria-label="Speak responses" aria-pressed={spoken} className={spoken ? "active" : ""} onClick={() => setSpoken(!spoken)}>
-            <Volume2 className="h-5 w-5" />
-          </button>
-          <button type="submit" aria-label="Send command" disabled={!connected || busy || !command.trim()}>
-            <Send className="h-5 w-5" />
+          <button disabled={busy || !command.trim()} aria-label="Send to AERIS">
+            <Send aria-hidden="true" />
           </button>
         </form>
-      </section>
 
-      <section className="g2-home-grid">
-        <div className="g2-intent-board">
-          {intents.map((intent) => {
-            const Icon = intent.icon;
+        {(localReply || error || lastMessage) && (
+          <div className="aeris-home-reply">
+            <span className="aeris-kicker">Response</span>
+            <p>{error || localReply || lastMessage}</p>
+          </div>
+        )}
+
+        <div className="aeris-home-lenses" aria-label="Quick pages">
+          {quickLenses.map((lens) => {
+            const Icon = lens.icon;
             return (
-              <button key={intent.tab} onClick={() => onNavigate?.(intent.tab)}>
-                <Icon className="h-5 w-5" />
-                <span>{intent.label}</span>
-                <p>{intent.copy}</p>
-                <ArrowUpRight className="h-4 w-4" />
+              <button key={lens.tab} onClick={() => onNavigate?.(lens.tab)}>
+                <Icon aria-hidden="true" />
+                {lens.label}
               </button>
             );
           })}
         </div>
 
-        <div className="g2-truth-column">
-          <article>
-            <span><Zap className="h-4 w-4" /> Live proof</span>
-            <dl>
-              <div><dt>CPU</dt><dd>{connected ? metric(status?.cpu, "%") : "—"}</dd></div>
-              <div><dt>RAM</dt><dd>{connected ? metric(status?.ram, "%") : "—"}</dd></div>
-              <div><dt>Events</dt><dd>{connected ? (status?.events_per_sec ?? 0).toFixed(1) : "—"}</dd></div>
-              <div><dt>Modules</dt><dd>{connected ? `${healthyModules}/${modules.length || 0}` : "—"}</dd></div>
-            </dl>
-          </article>
-          <article>
-            <span><Brain className="h-4 w-4" /> Current reasoning</span>
-            <p>{connected ? brainState?.selected_capability || "No capability selected." : "Runtime unavailable."}</p>
-            <small>{connected ? cognitionState?.last_monitor?.verification_succeeded ? "Last monitor verified" : "No verified monitor yet" : "Offline"}</small>
-          </article>
-          <article>
-            <span><Network className="h-4 w-4" /> Fresh signals</span>
-            {connected && events.length ? (
-              events.slice(-4).reverse().map((event) => <p key={event.sequence}>#{event.sequence} {event.topic}</p>)
-            ) : (
-              <p>Waiting for runtime events.</p>
-            )}
-          </article>
+        <div className="aeris-home-status">
+          <span>{stateLabel}</span>
+          {connected && <span>CPU {Math.round(status?.cpu ?? 0)}%</span>}
+          {connected && <span>RAM {Math.round(status?.ram ?? 0)}%</span>}
         </div>
       </section>
-    </div>
+    </main>
   );
 }

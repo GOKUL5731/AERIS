@@ -136,6 +136,30 @@ class AutomationEngine:
             )
 
         # ── File operations ─────────────────────────────────────────────
+        elif re.search(r"\b(delete|remove)\s+(?:a\s+|the\s+)?file\b", normalized):
+            path = self._extract_filename(command)
+            if path:
+                result = await self._connector_exec(
+                    "filesystem",
+                    "delete_file",
+                    {"path": path, "confirm": True},
+                    fallback=lambda: asyncio.to_thread(self._delete_file, command),
+                )
+            else:
+                result = await asyncio.to_thread(self._delete_file, command)
+
+        elif re.search(r"\bread\s+(?:a\s+|the\s+)?file\b", normalized):
+            path = self._extract_filename(command)
+            if path:
+                result = await self._connector_exec(
+                    "filesystem",
+                    "read_file",
+                    {"path": path},
+                    fallback=lambda: asyncio.to_thread(self._read_file, command),
+                )
+            else:
+                result = await asyncio.to_thread(self._read_file, command)
+
         elif (
             re.search(r"\b(create|write)\s+(?:a\s+|the\s+)?file\b", normalized)
             or re.search(r"\bfile\s+(?:called|named)\b", normalized)
@@ -151,30 +175,6 @@ class AutomationEngine:
             else:
                 result = await asyncio.to_thread(self._create_file, command)
 
-        elif re.search(r"\bread\s+(?:a\s+|the\s+)?file\b", normalized):
-            path = self._extract_filename(command)
-            if path:
-                result = await self._connector_exec(
-                    "filesystem",
-                    "read_file",
-                    {"path": path},
-                    fallback=lambda: asyncio.to_thread(self._read_file, command),
-                )
-            else:
-                result = await asyncio.to_thread(self._read_file, command)
-
-        elif re.search(r"\b(delete|remove)\s+(?:a\s+|the\s+)?file\b", normalized):
-            path = self._extract_filename(command)
-            if path:
-                result = await self._connector_exec(
-                    "filesystem",
-                    "delete_file",
-                    {"path": path, "confirm": True},
-                    fallback=lambda: asyncio.to_thread(self._delete_file, command),
-                )
-            else:
-                result = await asyncio.to_thread(self._delete_file, command)
-
         elif "list dir" in normalized or "list directory" in normalized:
             words = normalized.split()
             try:
@@ -189,8 +189,49 @@ class AutomationEngine:
                 fallback=lambda: {"ok": False, "error": "filesystem connector unavailable"},
             )
 
+        # ── Open app and type text ───────────────────────────────────────
+        elif "and type" in normalized:
+            # Try to extract app name and text from "notepad and type hi" or "open notepad and type hi"
+            parts = command.split(" and type ", 1)
+            if len(parts) == 2:
+                app_part = parts[0].strip()
+                text_to_type = parts[1].strip()
+                
+                # Remove "open" or "launch" if present
+                app_name = app_part.replace("open ", "").replace("launch ", "").strip()
+                
+                if app_name and text_to_type:
+                    # First launch the app
+                    launch_result = await self._connector_exec(
+                        "desktop",
+                        "launch_app",
+                        {"app_name": app_name, "wait_seconds": 3.0},
+                        fallback=lambda: asyncio.to_thread(self._launch_app, f"open {app_name}"),
+                    )
+                    if not launch_result.get("ok"):
+                        result = launch_result
+                    else:
+                        # Wait a moment for the app to be ready, then type
+                        await asyncio.sleep(1.5)
+                        type_result = await self._connector_exec(
+                            "desktop",
+                            "type_text",
+                            {"text": text_to_type, "app_name": app_name},
+                            fallback=lambda: asyncio.to_thread(self._type_text_keyboard_fallback, text_to_type),
+                        )
+                        result = {
+                            "ok": launch_result.get("ok") and type_result.get("ok"),
+                            "launched": launch_result,
+                            "typed": type_result,
+                            "message": f"Opened {app_name} and typed '{text_to_type}'",
+                        }
+                else:
+                    result = {"ok": False, "error": "Could not parse app name or text"}
+            else:
+                result = {"ok": False, "error": "Invalid command format"}
+
         # ── App launch (via desktop connector) ──────────────────────────
-        elif "launch" in normalized or "open" in normalized or "start" in normalized:
+        elif ("launch" in normalized or "open" in normalized or "start" in normalized) and "and type" not in normalized:
             app_name = self._extract_app_name(command)
             if app_name:
                 result = await self._connector_exec(
@@ -210,6 +251,18 @@ class AutomationEngine:
                 {},
                 fallback=lambda: {"ok": False, "error": "desktop connector unavailable"},
             )
+        # ── Type text into active window ───────────────────────────────
+        elif re.search(r"\btype\s+", normalized):
+            text_to_type = self._extract_type_text(command)
+            if text_to_type:
+                result = await self._connector_exec(
+                    "desktop",
+                    "type_text",
+                    {"text": text_to_type},
+                    fallback=lambda: asyncio.to_thread(self._type_text_keyboard_fallback, text_to_type),
+                )
+            else:
+                result = {"ok": False, "error": "No text to type found in command"}
 
         # ── List apps ───────────────────────────────────────────────────
         elif "list apps" in normalized or "running apps" in normalized:
@@ -371,18 +424,18 @@ class AutomationEngine:
             else:
                 content = ""
             if re.fullmatch(r"a\s+python\s+program\.?", content, flags=re.IGNORECASE):
-                content = 'print("Hello from JARVIS")\n'
+                content = 'print("Hello from AERIS")\n'
             if not content:
-                content = "Created by JARVIS automation\n"
+                content = "Created by AERIS automation\n"
             return path, self._normalize_file_content(path, content)
         words = command.split()
         if "file" in words:
             idx = words.index("file")
             if idx + 1 < len(words):
                 path = words[idx + 1].rstrip(".,!?")
-                content = " ".join(words[idx + 2:]) if idx + 2 < len(words) else "Created by NEXORA automation"
+                content = " ".join(words[idx + 2:]) if idx + 2 < len(words) else "Created by AERIS automation"
                 return path, self._normalize_file_content(path, content)
-        return None, "Created by NEXORA automation"
+        return None, "Created by AERIS automation"
 
     def _normalize_file_content(self, path: str, content: str) -> str:
         cleaned = content.strip()
@@ -504,7 +557,7 @@ class AutomationEngine:
                 if idx >= len(words):
                     return {"ok": False, "message": "Please specify a filename"}
                 filename = words[idx].rstrip(".,!?")
-                content = " ".join(words[idx + 1:]) if idx + 1 < len(words) else "Created by NEXORA automation"
+                content = " ".join(words[idx + 1:]) if idx + 1 < len(words) else "Created by AERIS automation"
                 with open(filename, "w", encoding="utf-8") as f:
                     f.write(content)
                 return {"ok": True, "message": f"Created file: {filename}"}

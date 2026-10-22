@@ -1,7 +1,7 @@
 import React from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Activity, Brain, CheckCircle, Cpu, Database, Loader2, Network, XCircle, Zap } from "lucide-react";
-import { useNexora } from "../../context/NexoraContext";
+import { useAERIS } from "../../context/AERISContext";
 
 const NODE_META = [
   { key: "cpu", label: "CPU", icon: Cpu },
@@ -39,7 +39,7 @@ const STAGE_COLORS: Record<string, string> = {
 };
 
 export function BrainView() {
-  const { status, agents, workflows, modules, memoryCount, events, brainState, cognitionState } = useNexora();
+  const { status, agents, workflows, modules, memoryCount, events, brainState, cognitionState } = useAERIS();
   const values: Record<string, string> = {
     cpu: `${status?.cpu?.toFixed(0) ?? 0}%`,
     memory: `${memoryCount} chunks`,
@@ -77,7 +77,7 @@ export function BrainView() {
           <div className="grid md:grid-cols-4 gap-3 text-xs font-mono">
             <div>
               <span className="block text-cyan-700 uppercase text-[10px]">Assistant</span>
-              <span className="text-cyan-100">{cognitionState?.identity?.name ?? "Jarvis"}</span>
+              <span className="text-cyan-100">{cognitionState?.identity?.name ?? "AERIS"}</span>
             </div>
             <div>
               <span className="block text-cyan-700 uppercase text-[10px]">Role</span>

@@ -13,10 +13,13 @@ import pytesseract
 from PIL import Image
 import mss
 
+OBJECT_DETECTION_IMPORT_ERROR = ""
 try:
     from ultralytics import YOLO
-except ImportError:  # Optional: object detection is disabled without this package.
+except (ImportError, RuntimeError, OSError, AttributeError) as exc:
+    # A broken optional Torch/vision installation must not prevent API startup.
     YOLO = None
+    OBJECT_DETECTION_IMPORT_ERROR = str(exc)
 
 from ..core.event_bus import EventBus
 from ..core.cache import Cache
@@ -42,7 +45,7 @@ class VisionEngine:
         self.mouse_control_enabled = False
         self.mouse_state = {"x": 0, "y": 0, "click": False, "scroll": 0}
         self.object_model = None
-        self.object_model_error = ""
+        self.object_model_error = OBJECT_DETECTION_IMPORT_ERROR
         self.object_model_path = self._find_object_model()
         self.continuous_running = False
         self.continuous_task = None
@@ -53,7 +56,7 @@ class VisionEngine:
         self.qr_detector = QRCodeDetector() if QR_CODE_AVAILABLE else None
 
     def _find_object_model(self) -> Path | None:
-        configured = os.environ.get("NEXORA_YOLO_MODEL", "").strip()
+        configured = os.environ.get("AERIS_YOLO_MODEL", "").strip()
         candidates = []
         if configured:
             candidates.append(Path(configured))

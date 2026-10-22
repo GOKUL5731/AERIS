@@ -1,0 +1,20 @@
+{
+  "remote_browser_accessible": "LIVE_TESTED",
+  "authentication": "NOT_STARTED",
+  "worker_api": "LIVE_TESTED",
+  "d1": "LIVE_TESTED",
+  "durable_object_websocket": "CONNECTED",
+  "workflow": "CONNECTED",
+  "groq_reasoning": "NOT_STARTED",
+  "groq_stt": "NOT_STARTED",
+  "supported_tts": "NOT_STARTED",
+  "voice_pipeline": "NOT_STARTED",
+  "cloud_memory": "NOT_STARTED",
+  "event_stream": "LIVE_TESTED",
+  "ui_connected": "PARTIAL",
+  "edge_reconnect": "NOT_STARTED",
+  "windows_actions_verified": "NOT_STARTED",
+  "pc_off_truthful_behavior": "LIVE_TESTED",
+  "secret_protection": "PARTIAL",
+  "free_only_policy": "PARTIAL"
+}

@@ -117,6 +117,13 @@ class MemoryEngine:
                 failure_count INTEGER NOT NULL DEFAULT 0, tags TEXT NOT NULL,
                 created_at REAL NOT NULL, updated_at REAL NOT NULL)"""
             )
+            conn.execute(
+                """CREATE TABLE IF NOT EXISTS legacy_imports(
+                legacy_source TEXT NOT NULL,
+                legacy_id TEXT NOT NULL,
+                imported_at REAL NOT NULL,
+                PRIMARY KEY(legacy_source, legacy_id))"""
+            )
             conn.execute("CREATE INDEX IF NOT EXISTS idx_episodes_outcome ON episodes(outcome)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_procedures_name ON procedures(name)")
             conn.commit()
@@ -125,6 +132,84 @@ class MemoryEngine:
         
         # Cache for search results
         self._cache = Cache(default_ttl=60, max_size=500) if enable_cache else None
+
+    def import_legacy_cognitive_memory(self, legacy_database: Path, *, limit: int = 2000) -> dict[str, Any]:
+        """Import old CognitiveMemory rows into the redesigned memory index once.
+
+        The old browser build stores structured rows in `memory_entries`, while
+        the redesigned runtime searches the chunked `memories` table. This
+        bridge preserves old memory without changing either schema.
+        """
+        source = Path(legacy_database)
+        if not source.exists():
+            return {"ok": False, "imported": 0, "skipped": 0, "error": f"Legacy memory database not found: {source}"}
+
+        imported = 0
+        skipped = 0
+        legacy = sqlite3.connect(str(source))
+        legacy.row_factory = sqlite3.Row
+        conn = self._pool.get_connection()
+        try:
+            rows = legacy.execute(
+                """
+                SELECT id, memory_type, session_id, title, content, metadata_json, confidence, created_at
+                FROM memory_entries
+                ORDER BY created_at ASC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+            for row in rows:
+                legacy_id = str(row["id"])
+                exists = conn.execute(
+                    "SELECT 1 FROM legacy_imports WHERE legacy_source = ? AND legacy_id = ?",
+                    ("cognitive_memory", legacy_id),
+                ).fetchone()
+                if exists:
+                    skipped += 1
+                    continue
+                title = str(row["title"] or "").strip()
+                content = str(row["content"] or "").strip()
+                if not content:
+                    skipped += 1
+                    conn.execute(
+                        "INSERT OR IGNORE INTO legacy_imports(legacy_source, legacy_id, imported_at) VALUES(?,?,?)",
+                        ("cognitive_memory", legacy_id, time.time()),
+                    )
+                    continue
+                merged = f"{title}\n{content}".strip() if title and title not in content else content
+                summary = title or merged[:157] + ("..." if len(merged) > 157 else "")
+                tags = [
+                    "legacy_cognitive_memory",
+                    str(row["memory_type"] or "legacy"),
+                    f"session:{row['session_id'] or 'unknown'}",
+                ]
+                conn.execute(
+                    "INSERT INTO memories(content,summary,memory_type,tags,embedding,created_at,reflection) VALUES(?,?,?,?,?,?,?)",
+                    (
+                        merged,
+                        summary[:240],
+                        str(row["memory_type"] or "legacy"),
+                        json.dumps(tags),
+                        json.dumps(self._embed(merged)),
+                        float(row["created_at"] or time.time()),
+                        str(row["metadata_json"] or ""),
+                    ),
+                )
+                conn.execute(
+                    "INSERT OR IGNORE INTO legacy_imports(legacy_source, legacy_id, imported_at) VALUES(?,?,?)",
+                    ("cognitive_memory", legacy_id, time.time()),
+                )
+                imported += 1
+            conn.commit()
+        finally:
+            self._pool.return_connection(conn)
+            legacy.close()
+        result = {"ok": True, "imported": imported, "skipped": skipped, "source": str(source)}
+        self.bus.publish("memory.legacy_imported", result, "memory_engine")
+        if self._cache:
+            self._cache.clear()
+        return result
 
     def _embed(self, text: str) -> list[float]:
         if self.llm and callable(getattr(self.llm, "embed", None)):

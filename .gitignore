@@ -27,17 +27,45 @@ tmp/
 .pytest_cache/
 node_modules/
 nexora_os/frontend/node_modules/
+nexora_os/cloud/node_modules/
+nexora_os/cloud/.wrangler/
 nexora_os/ai_lab_sandbox/
 nexora_os/frontend/dist/
+
+# Local audit and browser capture artifacts
+nexora_os/audit_results.json
+nexora_os/frontend/dump_*.html
+nexora_os/frontend/user_html_request.json
+@AutomationLog.txt
+
+# Local Wrangler scratch configuration
+.wrangler-temp-config/
+.wrangler-temp-config-fresh/
 
 # Runtime databases (local state)
 *.db
 databases/
 nexora_os/databases/*.db
+nexora_os/data/edge_runtime/
+nexora_os/data/edge_experience.jsonl
+nexora_os/data/google-reference-profile-debug/
+nexora_os/data/google-reference-profile-*/
+nexora_os/data/google-reference-profile/
+nexora_os/data/diagnostics/
+nexora_os/data/illustrations/
+nexora_os/data/*.png
+nexora_os/data/*.jpg
+nexora_os/data/*.jpeg
+nexora_os/data/*.webp
+nexora_os/data/*.bak
+nexora_os/data/emergency_stop.json
+nexora_os/data/reference_uploads/
+nexora_os/data/security_audit.jsonl
 
 # Screenshots / media captures
 nexora_os/screenshots/
 screenshots/
+backups/
 
 # VS Code
 .vscode/

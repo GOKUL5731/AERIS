@@ -14,7 +14,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Boxes, Play, Save, Sparkles } from "lucide-react";
-import { nexoraApi, GraphSpec } from "../../../api/client";
+import { AERISApi, GraphSpec } from "../../../api/client";
 import { cn } from "../../utils";
 
 const DEFAULT_NODES: Node[] = [
@@ -80,7 +80,7 @@ export function WorkflowStudio() {
 
   const refreshList = useCallback(async () => {
     try {
-      const res = await nexoraApi.listGraphs();
+      const res = await AERISApi.listGraphs();
       setGraphs(res.graphs || []);
     } catch {
       setGraphs([]);
@@ -114,7 +114,7 @@ export function WorkflowStudio() {
     setBusy(true);
     try {
       const spec = flowToSpec(name, description, nodes, edges);
-      await nexoraApi.saveGraph(spec);
+      await AERISApi.saveGraph(spec);
       setTrace(`Saved workflow '${name}'`);
       await refreshList();
     } catch (e) {
@@ -128,9 +128,9 @@ export function WorkflowStudio() {
     setBusy(true);
     try {
       await save();
-      const result = await nexoraApi.runGraph(name);
+      const result = await AERISApi.runGraph(name);
       setTrace(JSON.stringify(result, null, 2));
-      const tr = await nexoraApi.workflowTrace(name);
+      const tr = await AERISApi.workflowTrace(name);
       setTrace((prev) => prev + "\n\nTRACE:\n" + JSON.stringify(tr.trace?.slice(-8), null, 2));
     } catch (e) {
       setTrace(String(e));
@@ -143,14 +143,14 @@ export function WorkflowStudio() {
     if (!description.trim()) return;
     setBusy(true);
     try {
-      const res = await nexoraApi.generateWorkflow(description);
+      const res = await AERISApi.generateWorkflow(description);
       if (res.spec) {
         setName(res.spec.name);
         const { nodes: n, edges: e } = specToFlow(res.spec);
         setNodes(n);
         setEdges(e);
         setTrace(`Generated ${res.spec.graph.nodes.length} nodes`);
-        await nexoraApi.saveGraph(res.spec);
+        await AERISApi.saveGraph(res.spec);
         await refreshList();
       } else {
         setTrace(JSON.stringify(res));
@@ -164,7 +164,7 @@ export function WorkflowStudio() {
 
   const loadGraph = async (gname: string) => {
     try {
-      const spec = await nexoraApi.getGraph(gname);
+      const spec = await AERISApi.getGraph(gname);
       if (spec && !("error" in spec)) {
         setName(spec.name);
         setDescription(spec.description || "");

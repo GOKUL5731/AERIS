@@ -1,0 +1,6 @@
+{
+  "allowed_cloud_providers": [
+    "GROQ"
+  ],
+  "groq_account_plan": "owner_confirmed_free"
+}

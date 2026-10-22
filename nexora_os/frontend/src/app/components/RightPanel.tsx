@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { Activity, Cpu, Zap, Database, Terminal, Shield, Layers, HardDrive, Clock } from "lucide-react";
 import { cn } from "../utils";
-import { useNexora } from "../../context/NexoraContext";
+import { useAERIS } from "../../context/AERISContext";
 
 function MetricBar({
   label,
@@ -65,7 +65,7 @@ const MODULE_LABELS: Record<string, string> = {
 };
 
 export function RightPanel({ open }: { open?: boolean }) {
-  const { status, connected, modules: apiModules, brainState, cognitionState, agentSteps, busy } = useNexora();
+  const { status, connected, modules: apiModules, brainState, cognitionState, agentSteps, busy } = useAERIS();
 
   const cpu = status?.cpu ?? 0;
   const ram = status?.ram ?? 0;

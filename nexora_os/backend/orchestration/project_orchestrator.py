@@ -14,7 +14,7 @@ from .external_session import ExternalAgentSession, SessionState
 from .task_graph import GraphTask, TaskGraph
 from ..computer.app_adapters import CursorAdapter, CodexAdapter, AntigravityAdapter
 
-logger = logging.getLogger("nexora.orchestration.project")
+logger = logging.getLogger("AERIS.orchestration.project")
 
 class ProjectOrchestrator:
     """

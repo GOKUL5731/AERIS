@@ -1,0 +1,178 @@
+{
+  "ROUTER": {
+    "role": "ROUTER",
+    "provider": "LOCAL_OLLAMA",
+    "model": "llama3.1:8b",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  },
+  "FAST": {
+    "role": "FAST",
+    "provider": "LOCAL_OLLAMA",
+    "model": "llama3.2:1b",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  },
+  "GENERAL": {
+    "role": "GENERAL",
+    "provider": "LOCAL_OLLAMA",
+    "model": "llama3.1:8b",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  },
+  "REASONING": {
+    "role": "REASONING",
+    "provider": "LOCAL_OLLAMA",
+    "model": "llama3.1:8b",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  },
+  "DEEP_REASONING": {
+    "role": "DEEP_REASONING",
+    "provider": "LOCAL_OLLAMA",
+    "model": "llama3.1:8b",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  },
+  "PLANNER": {
+    "role": "PLANNER",
+    "provider": "LOCAL_OLLAMA",
+    "model": "llama3.1:8b",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  },
+  "DECISION": {
+    "role": "DECISION",
+    "provider": "LOCAL_OLLAMA",
+    "model": "llama3.1:8b",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  },
+  "VERIFIER": {
+    "role": "VERIFIER",
+    "provider": "LOCAL_OLLAMA",
+    "model": "llama3.1:8b",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  },
+  "CODING_FAST": {
+    "role": "CODING_FAST",
+    "provider": "LOCAL_OLLAMA",
+    "model": "deepseek-coder:latest",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  },
+  "CODING_ADVANCED": {
+    "role": "CODING_ADVANCED",
+    "provider": "LOCAL_OLLAMA",
+    "model": "deepseek-coder:latest",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  },
+  "COMPUTER_USE": {
+    "role": "COMPUTER_USE",
+    "provider": "DETERMINISTIC",
+    "model": "",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "handled by deterministic AERIS runtime logic"
+  },
+  "VISION": {
+    "role": "VISION",
+    "provider": "LOCAL_OLLAMA",
+    "model": "llava:latest",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  },
+  "OCR": {
+    "role": "OCR",
+    "provider": "LOCAL_OLLAMA",
+    "model": "llava:latest",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  },
+  "EMBEDDING": {
+    "role": "EMBEDDING",
+    "provider": "LOCAL_OLLAMA",
+    "model": "nomic-embed-text:latest",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  },
+  "RERANKER": {
+    "role": "RERANKER",
+    "provider": "",
+    "model": "",
+    "status": "MISSING",
+    "cost_mode": "unknown",
+    "reason": "no verified model/provider currently registered"
+  },
+  "STT": {
+    "role": "STT",
+    "provider": "",
+    "model": "",
+    "status": "MISSING",
+    "cost_mode": "unknown",
+    "reason": "no verified model/provider currently registered"
+  },
+  "TTS": {
+    "role": "TTS",
+    "provider": "",
+    "model": "",
+    "status": "MISSING",
+    "cost_mode": "unknown",
+    "reason": "no verified model/provider currently registered"
+  },
+  "TRANSLATION": {
+    "role": "TRANSLATION",
+    "provider": "LOCAL_OLLAMA",
+    "model": "llama3.1:8b",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  },
+  "IMAGE_GENERATION": {
+    "role": "IMAGE_GENERATION",
+    "provider": "",
+    "model": "",
+    "status": "MISSING",
+    "cost_mode": "unknown",
+    "reason": "no verified model/provider currently registered"
+  },
+  "IMAGE_EDITING": {
+    "role": "IMAGE_EDITING",
+    "provider": "",
+    "model": "",
+    "status": "MISSING",
+    "cost_mode": "unknown",
+    "reason": "no verified model/provider currently registered"
+  },
+  "CLASSIFICATION": {
+    "role": "CLASSIFICATION",
+    "provider": "LOCAL_OLLAMA",
+    "model": "llama3.1:8b",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  },
+  "SAFETY": {
+    "role": "SAFETY",
+    "provider": "LOCAL_OLLAMA",
+    "model": "llama3.1:8b",
+    "status": "READY",
+    "cost_mode": "local_zero_cost",
+    "reason": "selected from live Ollama inventory"
+  }
+}

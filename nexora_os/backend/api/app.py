@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
+import subprocess
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -12,12 +15,16 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from ..core.runtime import NexoraRuntime, configure_logging
+from ..core.runtime import AERISRuntime, configure_logging
+from ..core.hardware import hardware_snapshot
+from ..computer import application_capabilities
 
 ROOT = Path(__file__).resolve().parents[2]
 configure_logging(ROOT)
-runtime = NexoraRuntime(ROOT)
-app = FastAPI(title="NEXORA OS API", version="1.0.0")
+runtime = AERISRuntime(ROOT)
+INSTANCE_ID = f"local-{uuid.uuid4()}"
+STARTED_AT = time.time()
+app = FastAPI(title="AERIS API", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 LOCAL_CLIENTS = {"127.0.0.1", "::1", "localhost", "testclient"}
@@ -55,6 +62,11 @@ async def security_middleware(request: Request, call_next: Any) -> Response:
 class ProcessRequest(BaseModel):
     input: str
     context: dict[str, Any] = Field(default_factory=dict)
+
+
+class ConfirmRequest(BaseModel):
+    task_id: str
+    confirmed: bool
 
 
 class SpeakRequest(BaseModel):
@@ -135,6 +147,49 @@ class LearningJobRequest(BaseModel):
     expected_terms: list[str] = Field(default_factory=list)
 
 
+class NeuralExperienceRequest(BaseModel):
+    goal: str
+    category: str = "AMBIGUOUS"
+    state_before: dict[str, Any] = Field(default_factory=dict)
+    action: dict[str, Any] = Field(default_factory=dict)
+    expected_result: str = ""
+    observed_result: dict[str, Any] = Field(default_factory=dict)
+    verification: dict[str, Any] = Field(default_factory=dict)
+    reward: float = 0.0
+    state_after: dict[str, Any] = Field(default_factory=dict)
+    error_type: str = ""
+    recovery_action: dict[str, Any] = Field(default_factory=dict)
+    quality: str = "VERIFIED"
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+class NeuralTrainRequest(BaseModel):
+    promote: bool = True
+
+
+class NeuralPredictRequest(BaseModel):
+    goal: str
+    state: dict[str, Any] = Field(default_factory=dict)
+    candidates: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class NeuralRollbackRequest(BaseModel):
+    model_name: str
+
+
+class VisualTrainingExampleRequest(BaseModel):
+    reference_path: str = ""
+    reference_sha256: str = ""
+    reference_kind: str = "owner_reference"
+    task: str
+    target_app: str
+    plan: dict[str, Any] = Field(default_factory=dict)
+    observation: dict[str, Any] = Field(default_factory=dict)
+    verification: dict[str, Any] = Field(default_factory=dict)
+    human_approved: bool = False
+    quality_score: float = Field(default=0.0, ge=0.0, le=1.0)
+
+
 def _agent_creation_policy() -> dict[str, Any]:
     enabled = runtime._config_bool("agent_creation_enabled", False)
     allow_template = runtime._config_bool("agent_creation_template_fallback", True)
@@ -166,10 +221,30 @@ class PerceptionRequest(BaseModel):
 
 
 class LiveKitTokenRequest(BaseModel):
-    room: str = "jarvis-ai"
-    identity: str = "jarvis-user"
-    name: str = "Jarvis User"
+    room: str = "AERIS-ai"
+    identity: str = "AERIS-user"
+    name: str = "AERIS User"
     ttl_seconds: int = 3600
+
+
+class ModelPullRequest(BaseModel):
+    model: str
+
+
+class ModelRouteRequest(BaseModel):
+    task_type: str = "reasoning"
+    requirements: dict[str, Any] = Field(default_factory=dict)
+
+
+class ModelBenchmarkRequest(BaseModel):
+    role: str = "FAST"
+    model: str = ""
+
+
+class ComputerGoalRequest(BaseModel):
+    goal: str
+    confirmed: bool = False
+    max_steps: int = 5
 
 
 class OrchestrationRequest(BaseModel):
@@ -196,8 +271,17 @@ async def shutdown() -> None:
 @app.get("/status")
 async def status() -> dict[str, Any]:
     snap = runtime.monitor.snapshot()
+    llm_status = runtime.llm.status()
     return {
-        "llm_ready": runtime.llm.ready(),
+        "llm_ready": bool(llm_status.get("ready")),
+        "llm": {
+            "provider": llm_status.get("provider"),
+            "server": llm_status.get("server"),
+            "registry": llm_status.get("registry"),
+            "model": llm_status.get("selected_model") or llm_status.get("model"),
+            "compute": llm_status.get("compute"),
+            "vram": llm_status.get("vram"),
+        },
         "voice_ready": runtime.voice.health()["stt_available"] or runtime.voice.health()["tts_available"],
         "memory_ready": True,
         "voice_state": runtime.voice.state,
@@ -220,6 +304,26 @@ async def health() -> dict[str, Any]:
     snapshot = runtime.monitor.snapshot()
     startup = runtime.monitor.startup_verification()
     return {"ok": all(row["status"] == "online" for row in snapshot["modules"]) and startup["ok"], "startup": startup, "snapshot": snapshot}
+
+
+@app.get("/api/runtime/identity")
+async def runtime_identity() -> dict[str, Any]:
+    try:
+        git_commit = subprocess.check_output(
+            ["git", "-C", str(ROOT.parent), "rev-parse", "--short", "HEAD"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except Exception:
+        git_commit = "unknown"
+    return {
+        "instance_id": INSTANCE_ID,
+        "backend_version": app.version,
+        "pid": os.getpid(),
+        "started_at": STARTED_AT,
+        "git_commit": git_commit,
+        "environment": "local",
+    }
 
 
 @app.get("/state")
@@ -347,12 +451,7 @@ async def mcp_tools() -> dict[str, Any]:
 
 @app.get("/plugins")
 async def plugins() -> dict[str, Any]:
-    """Truthful plugin surface.
-
-    The local runtime currently exposes connector/capability integrations, not a
-    separate installed-plugin registry. The frontend must show that distinction
-    rather than inventing installed plugins.
-    """
+    """Expose local declarative skills separately from executable connectors."""
     connector_registry = getattr(runtime, "connector_registry", None)
     connectors_data: dict[str, Any]
     if connector_registry:
@@ -366,13 +465,26 @@ async def plugins() -> dict[str, Any]:
         }
     else:
         connectors_data = await connectors()
+    skills = runtime.skills.list()
     return {
-        "registry_available": False,
+        "registry_available": True,
         "plugins": [],
-        "message": "No dedicated local plugin registry is exposed by this runtime.",
+        "message": "Local skill registry loaded. Skills are reviewed procedure manifests; connectors remain separate executable integrations.",
+        "skills": skills,
+        "skill_health": runtime.skills.status(),
         "connectors": connectors_data.get("connectors", []),
         "capabilities": runtime.capabilities.discover_capabilities(),
     }
+
+
+@app.get("/skills")
+async def skills() -> dict[str, Any]:
+    return {"skills": runtime.skills.list(), "health": runtime.skills.status()}
+
+
+@app.get("/skills/search")
+async def skill_search(goal: str, limit: int = 5) -> dict[str, Any]:
+    return {"goal": goal, "skills": runtime.skills.search(goal, limit=limit)}
 
 
 @app.post("/learning/jobs")
@@ -389,6 +501,62 @@ async def learning_job_get(job_id: int) -> dict[str, Any]:
     if job is None:
         raise HTTPException(status_code=404, detail="Learning job not found")
     return job
+
+
+@app.get("/neural/status")
+async def neural_status() -> dict[str, Any]:
+    return runtime.neural_brain.status()
+
+
+@app.get("/neural/datasets")
+async def neural_datasets() -> dict[str, Any]:
+    return runtime.neural_brain.dataset_catalog()
+
+
+@app.post("/neural/visual-examples")
+async def neural_visual_example(request: VisualTrainingExampleRequest) -> dict[str, Any]:
+    result = runtime.neural_brain.record_visual_example(request.model_dump())
+    if not result.get("ok"):
+        raise HTTPException(status_code=422, detail=result.get("error", "invalid_visual_example"))
+    return result
+
+
+@app.post("/neural/visual-manifest")
+async def neural_visual_manifest() -> dict[str, Any]:
+    return runtime.neural_brain.export_visual_manifest(ROOT / "data" / "training" / "visual_examples.jsonl")
+
+
+@app.post("/neural/curriculum/seed")
+async def neural_seed_curriculum() -> dict[str, Any]:
+    return runtime.neural_brain.seed_curriculum()
+
+
+@app.post("/neural/experiences")
+async def neural_record_experience(request: NeuralExperienceRequest) -> dict[str, Any]:
+    return runtime.neural_brain.record_experience(request.model_dump())
+
+
+@app.get("/neural/experiences")
+async def neural_experiences(category: str = "", quality: str = "", limit: int = 50) -> dict[str, Any]:
+    return {
+        "status": runtime.experience_store.status(),
+        "episodes": runtime.experience_store.list(category=category, quality=quality, limit=limit),
+    }
+
+
+@app.post("/neural/train")
+async def neural_train(request: NeuralTrainRequest) -> dict[str, Any]:
+    return runtime.neural_brain.train(promote=request.promote)
+
+
+@app.post("/neural/predict")
+async def neural_predict(request: NeuralPredictRequest) -> dict[str, Any]:
+    return runtime.neural_brain.predict(request.goal, request.state, request.candidates)
+
+
+@app.post("/neural/rollback")
+async def neural_rollback(request: NeuralRollbackRequest) -> dict[str, Any]:
+    return runtime.neural_brain.rollback(request.model_name)
 
 
 # ─── Conversation Memory Routes ──────────────────────────────────────────────
@@ -649,8 +817,8 @@ async def process(request: ProcessRequest) -> dict[str, Any]:
 
 
 @app.post("/confirm")
-async def confirm() -> dict[str, Any]:
-    return {"type": "success", "message": "No pending confirmation."}
+async def confirm(request: ConfirmRequest) -> dict[str, Any]:
+    return await runtime.confirm(request.task_id, request.confirmed)
 
 
 @app.post("/voice/listen")
@@ -748,6 +916,35 @@ async def automation_run(request: ProcessRequest) -> dict[str, Any]:
     return await runtime.automation.execute(request.input)
 
 
+@app.get("/computer/status")
+async def computer_status() -> dict[str, Any]:
+    return runtime.computer.status()
+
+
+@app.get("/computer/observe")
+async def computer_observe(screen: bool = False) -> dict[str, Any]:
+    return await runtime.computer.observe(include_screen=screen)
+
+
+@app.post("/computer/plan")
+async def computer_plan(request: ComputerGoalRequest) -> dict[str, Any]:
+    return runtime.computer.plan(request.goal)
+
+
+@app.post("/computer/run")
+async def computer_run(request: ComputerGoalRequest) -> dict[str, Any]:
+    return await runtime.computer.run_goal(
+        request.goal,
+        confirmed=request.confirmed,
+        max_steps=request.max_steps,
+    )
+
+
+@app.get("/computer/applications")
+async def computer_applications(name: str = "") -> dict[str, Any]:
+    return application_capabilities(name)
+
+
 @app.get("/settings")
 async def settings() -> dict[str, Any]:
     return {
@@ -763,6 +960,41 @@ async def settings() -> dict[str, Any]:
         "llm": runtime.llm.status(),
         "realtime": {"livekit": runtime.livekit.status()},
     }
+
+
+@app.get("/models/ollama")
+async def ollama_models(refresh: bool = False) -> dict[str, Any]:
+    return runtime.llm.status(refresh=refresh)
+
+
+@app.post("/models/ollama/refresh")
+async def ollama_models_refresh() -> dict[str, Any]:
+    return runtime.llm.refresh_status()
+
+
+@app.post("/models/ollama/pull")
+async def ollama_model_pull(request: ModelPullRequest) -> dict[str, Any]:
+    return await asyncio.to_thread(runtime.llm.pull_model, request.model)
+
+
+@app.get("/models/registry")
+async def model_registry() -> dict[str, Any]:
+    return runtime.brain.model_router.registry(runtime.llm.status())
+
+
+@app.post("/models/route")
+async def model_route(request: ModelRouteRequest) -> dict[str, Any]:
+    return runtime.brain.model_router.route(request.task_type, request.requirements)
+
+
+@app.post("/models/benchmark")
+async def model_benchmark(request: ModelBenchmarkRequest) -> dict[str, Any]:
+    return await asyncio.to_thread(runtime.model_benchmarks.run, request.role, request.model)
+
+
+@app.get("/hardware")
+async def hardware() -> dict[str, Any]:
+    return hardware_snapshot()
 
 
 @app.get("/realtime/livekit/status")
@@ -829,6 +1061,107 @@ async def companion_sync(request: CompanionSyncRequest) -> dict[str, Any]:
         location=request.location,
         notifications=request.notifications,
     )
+
+
+@app.get("/api/ide/workspace")
+async def ide_workspace() -> dict[str, Any]:
+    """Get IDE workspace info."""
+    return {"ok": True, "workspace": str(runtime.ide.workspace_root)}
+
+
+@app.get("/api/files/list")
+async def list_files(path: str = "") -> dict[str, Any]:
+    """List files in a directory."""
+    from pathlib import Path
+    
+    target_path = Path(path) if path else runtime.ide.workspace_root
+    if not target_path.exists():
+        return {"ok": False, "error": "Path not found"}
+    
+    if not target_path.is_dir():
+        return {"ok": False, "error": "Not a directory"}
+    
+    files = []
+    for item in target_path.rglob("*"):
+        if item.is_file():
+            files.append(str(item))
+    
+    return {"ok": True, "files": files, "path": str(target_path)}
+
+
+@app.post("/api/ide/session")
+async def create_ide_session(request: dict[str, Any]) -> dict[str, Any]:
+    """Create a new IDE session."""
+    workspace_path = request.get("workspace_path", str(runtime.ide.workspace_root))
+    return await runtime.ide.create_session(workspace_path)
+
+
+@app.post("/api/ide/file/open")
+async def open_ide_file(request: dict[str, Any]) -> dict[str, Any]:
+    """Open a file in the IDE."""
+    file_path = request.get("file_path", "")
+    session_id = request.get("session_id", "")
+    return await runtime.ide.open_file(file_path, session_id)
+
+
+@app.post("/api/ide/file/save")
+async def save_ide_file(request: dict[str, Any]) -> dict[str, Any]:
+    """Save a file in the IDE."""
+    file_path = request.get("file_path", "")
+    content = request.get("content", "")
+    session_id = request.get("session_id", "")
+    return await runtime.ide.save_file(file_path, content, session_id)
+
+
+@app.post("/api/ide/terminal/execute")
+async def execute_ide_command(request: dict[str, Any]) -> dict[str, Any]:
+    """Execute a command in the IDE terminal."""
+    command = request.get("command", "")
+    session_id = request.get("session_id", "")
+    return await runtime.ide.execute_command(command, session_id)
+
+
+@app.post("/api/ide/ai/assist")
+async def ide_ai_assist(request: dict[str, Any]) -> dict[str, Any]:
+    """Get AI assistance in the IDE."""
+    prompt = request.get("prompt", "")
+    context = request.get("context")
+    session_id = request.get("session_id", "")
+    return await runtime.ide.ai_assist(prompt, context, session_id)
+
+
+@app.post("/api/ide/build")
+async def build_ide_project(request: dict[str, Any]) -> dict[str, Any]:
+    """Build the current IDE project."""
+    session_id = request.get("session_id", "")
+    return await runtime.ide.build_project(session_id)
+
+
+@app.get("/api/ide/session")
+async def get_ide_session_state(session_id: str = "") -> dict[str, Any]:
+    """Get current IDE session state."""
+    return await runtime.ide.get_session_state(session_id)
+
+
+@app.post("/api/ide/project/create")
+async def create_ide_project(request: dict[str, Any]) -> dict[str, Any]:
+    """Create a new project in the IDE."""
+    name = request.get("name", "")
+    project_type = request.get("type", "python")
+    template = request.get("template", "")
+    return await runtime.ide.project_manager.create_project(name, project_type, template)
+
+
+@app.get("/api/ide/projects")
+async def list_ide_projects() -> dict[str, Any]:
+    """List all IDE projects."""
+    return await runtime.ide.project_manager.list_projects()
+
+
+@app.delete("/api/ide/project/{name}")
+async def delete_ide_project(name: str) -> dict[str, Any]:
+    """Delete an IDE project."""
+    return await runtime.ide.project_manager.delete_project(name)
 
 
 @app.websocket("/ws/events")

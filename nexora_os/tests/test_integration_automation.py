@@ -16,6 +16,7 @@ from nexora_os.backend.automation.engine import AutomationEngine
 
 
 class TestAutomationIntegration:
+    __test__ = False  # Explicitly adapted by test_legacy_contracts.py.
     def __init__(self):
         self.results = []
         self.root = Path(__file__).parent.parent.parent

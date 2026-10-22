@@ -1,16 +1,12 @@
-fastapi>=0.115
-uvicorn[standard]>=0.30
-pydantic>=2.8
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+websockets>=12.0
+pydantic>=2.5.0
+numpy>=1.26
+opencv-python>=4.10
+mss>=10.0
+Pillow>=10.0
+pytesseract>=0.3.13
 psutil>=5.9
-Pillow>=10.2
-opencv-python>=4.9
-SpeechRecognition>=3.10
-PyAudio>=0.2.14
-pyttsx3>=2.90
-pytesseract>=0.3.10
 pyautogui>=0.9.54
-mss>=9.0
-
-# Optional hardware acceleration:
-# ultralytics>=8.1
-# nvidia-ml-py>=12.535
+SpeechRecognition>=3.10

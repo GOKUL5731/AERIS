@@ -40,7 +40,7 @@ def post_json(base_url: str, path: str, payload: dict[str, Any], timeout: float 
 @dataclass(slots=True)
 class PetState:
     mode: str = "idle"
-    message: str = "Jarvis is ready"
+    message: str = "AERIS is ready"
     backend_online: bool = False
     cpu: float = 0.0
     ram: float = 0.0
@@ -54,7 +54,7 @@ def fetch_status(base_url: str, timeout: float = 0.8) -> PetState:
         with urllib.request.urlopen(f"{base_url.rstrip('/')}/status", timeout=timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except (OSError, urllib.error.URLError, TimeoutError, json.JSONDecodeError):
-        return PetState(mode="offline", message="Jarvis backend is offline", backend_online=False, last_updated=time.time())
+        return PetState(mode="offline", message="AERIS backend is offline", backend_online=False, last_updated=time.time())
 
     cpu = float(payload.get("cpu") or 0)
     ram = float(payload.get("ram") or 0)
@@ -89,9 +89,9 @@ def fetch_status(base_url: str, timeout: float = 0.8) -> PetState:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Jarvis floating Windows pet")
+    parser = argparse.ArgumentParser(description="AERIS floating Windows pet")
     parser.add_argument("--backend", default=DEFAULT_BACKEND)
-    parser.add_argument("--dashboard-title", default="Jarvis Command Center")
+    parser.add_argument("--dashboard-title", default="AERIS Command Center")
     parser.add_argument("--dashboard-url", default="")
     parser.add_argument("--model", type=Path, help="Path to an exported GLB/GLTF pet model")
     parser.add_argument("--roam", action="store_true", help="Start with gentle desktop roaming enabled")
@@ -115,7 +115,7 @@ def main() -> int:
         )
         from PySide6.QtWidgets import QApplication, QLineEdit, QMenu, QPushButton, QWidget
     except ImportError as exc:
-        print("PySide6 is required for the Jarvis Windows pet.")
+        print("PySide6 is required for the AERIS Windows pet.")
         print("Run: python -m pip install -r nexora_os\\requirements-desktop.txt")
         print(exc)
         return 1
@@ -140,7 +140,7 @@ def main() -> int:
             self.status_future: concurrent.futures.Future[PetState] | None = None
             self.command_futures: list[concurrent.futures.Future[dict[str, Any]]] = []
             self.last_response = ""
-            self.setWindowTitle("Jarvis Pet")
+            self.setWindowTitle("AERIS Pet")
             self.setFixedSize(230, 292)
             self.setWindowFlags(
                 Qt.WindowType.FramelessWindowHint
@@ -334,7 +334,7 @@ def main() -> int:
             try:
                 self.state = self.status_future.result()
             except Exception:
-                self.state = PetState(mode="offline", message="Jarvis backend is offline", backend_online=False, last_updated=time.time())
+                self.state = PetState(mode="offline", message="AERIS backend is offline", backend_online=False, last_updated=time.time())
             finally:
                 self.status_future = None
             self.update()
@@ -596,7 +596,7 @@ $focused = $false
                 painter.drawText(QRectF(18, 278, 194, 12), Qt.AlignmentFlag.AlignCenter, self.last_response[:46])
 
     app = QApplication(sys.argv)
-    app.setApplicationName("Jarvis Pet")
+    app.setApplicationName("AERIS Pet")
     pet = JarvisPet()
     pet.show()
 

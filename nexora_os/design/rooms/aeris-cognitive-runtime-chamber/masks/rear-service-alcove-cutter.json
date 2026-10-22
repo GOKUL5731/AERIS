@@ -1,0 +1,12 @@
+{
+  "schema": "game-room.opening-cutter.v1",
+  "openingId": "rear-service-alcove",
+  "wall": "rear-wall",
+  "units": "meters",
+  "origin": "wall-center",
+  "rectangles": [
+    {"x": 0, "z": 1.45, "width": 1.8, "height": 1.8}
+  ],
+  "sourceMask": "masks/rear-service-alcove-mask.svg",
+  "traceMethod": "manual-vector-draft"
+}

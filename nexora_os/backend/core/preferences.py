@@ -89,7 +89,7 @@ class PreferencesManager:
         Args:
             config_file: Path to preferences config file
         """
-        self.config_file = config_file or Path.home() / ".nexora" / "preferences.json"
+        self.config_file = config_file or Path.home() / ".AERIS" / "preferences.json"
         self.profiles: dict[str, UserProfile] = {}
         self.current_user: Optional[str] = None
         self._load_preferences()

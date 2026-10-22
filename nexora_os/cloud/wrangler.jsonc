@@ -1,0 +1,85 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "aeris-cloud",
+  "account_id": "a203e2da11445fcb2d0a2d88cfdc6000",
+  "preview_urls": false,
+  "main": "./src/index.ts",
+  "compatibility_date": "2026-09-27",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "../frontend/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*",
+      "/ws/*",
+      "/edge/*",
+      "/health"
+    ]
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "aeris-prod",
+      "database_id": "5d16511b-1273-4a1a-9a9c-6ac56524de79",
+      "migrations_dir": "./migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "CACHE",
+      "id": "0867bd71916b488c95436c397b119cb6"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "AERIS_SESSION",
+        "class_name": "AerisSession"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["AerisSession"]
+    }
+  ],
+  "workflows": [
+    {
+      "binding": "AERIS_WORKFLOW",
+      "name": "aeris-task-workflow",
+      "class_name": "AerisTaskWorkflow"
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "queue": "aeris-jobs",
+        "binding": "AERIS_JOBS"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "aeris-jobs",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 3
+      }
+    ]
+  },
+  "vars": {
+    "AERIS_ENV": "production",
+    "ZERO_COST_ONLY": "true",
+    "WORKERS_AI_MODEL": "@cf/zai-org/glm-4.7-flash",
+    "WORKERS_AI_VISION_MODEL": "@cf/qwen/qwen3.8-27b",
+    "WORKERS_AI_EMBED_MODEL": "@cf/qwen/qwen3-embedding-0.6b",
+    "WORKERS_AI_IMAGE_MODEL": "@cf/black-forest-labs/flux-1-schnell"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "updated_at": "2026-09-26T19:17:01+05:30",
+  "branch": "fix-runtime",
+  "latest_commit": "b42ffbf",
+  "services_running": {
+    "backend": "127.0.0.1:8000 pid 31360 after repair restart",
+    "ollama": "running"
+  },
+  "tests_passed": [
+    "GET / returned 200",
+    "GET /status returned 200",
+    "GET /health returned 200",
+    "GET /api/workflows returned 200",
+    "GET /memory returned 200",
+    "GET /capabilities returned 200",
+    "GET /events returned 200",
+    "GET Ollama /api/tags returned 200",
+    "GET /api/agents returned 200 after repair",
+    "Focused regression tests passed: 14 passed",
+    "POST /api/chat 'Open Notepad' launched and verified Notepad.exe PID 30380",
+    "Frontend command-bar 'Open Calculator' displayed Computer sequence verified: launch_app",
+    "API Notepad typing verification passed with content_verified=true",
+    "Frontend command-bar Notepad typing displayed Computer sequence verified: launch_app -> type_text",
+    "Focused regression tests after fixes passed: 14 passed"
+  ],
+  "tests_failed": [],
+  "current_blocker": "",
+  "next_test": "Optional: exercise Notepad save-to-file workflow and verify file contents if required.",
+  "next_repair": "",
+  "application_matrix": ".g/application_test_matrix.json",
+  "computer_control_matrix": ".g/computer_control_matrix.json"
+}

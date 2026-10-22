@@ -1,0 +1,14 @@
+{
+  "id": "reference-guided-drawing",
+  "name": "Reference-Guided Drawing",
+  "version": "1.0.0",
+  "description": "Retrieve an attributed public reference when permitted, extract a simple composition, and use native application strokes with visual verification.",
+  "status": "PARTIAL",
+  "triggers": ["draw", "paint", "flower", "reference image", "color", "sketch"],
+  "capabilities": ["reference.retrieve", "drawing.plan", "paint.native_strokes", "drawing.visual_verify"],
+  "permissions": ["screen_observation", "keyboard_input", "mouse_input", "network_access"],
+  "risk_level": "medium",
+  "procedure": ["Find a permitted reference and record its source.", "Reduce the subject to large shapes, color regions, and ordered strokes.", "Use a fresh canvas and native strokes only.", "Capture the result and compare visible structure and colors before reporting progress."],
+  "limitations": ["This is an assistive drawing workflow, not a trained professional artist.", "Do not claim an exact likeness unless visual comparison verifies it.", "Never import a reference image as if it were hand-drawn."],
+  "source": "local_builtin"
+}

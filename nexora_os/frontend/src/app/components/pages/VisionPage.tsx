@@ -12,8 +12,8 @@ import {
   Scan,
   Square,
 } from "lucide-react";
-import { nexoraApi } from "../../../api/client";
-import { useNexora } from "../../../context/NexoraContext";
+import { AERISApi } from "../../../api/client";
+import { useAERIS } from "../../../context/AERISContext";
 
 type VisionFrame = {
   ok?: boolean;
@@ -32,7 +32,7 @@ type VisionFrame = {
 };
 
 export function VisionPage() {
-  const { busy } = useNexora();
+  const { busy } = useAERIS();
   const [activeTab, setActiveTab] = useState<"camera" | "screen" | "ocr">("camera");
   const [ocrText, setOcrText] = useState("");
   const [capturing, setCapturing] = useState(false);
@@ -51,8 +51,8 @@ export function VisionPage() {
   const refreshFrame = useCallback(async () => {
     try {
       const next = mouseEnabled
-        ? await nexoraApi.visionFrameWithMouse()
-        : await nexoraApi.visionFrame();
+        ? await AERISApi.visionFrameWithMouse()
+        : await AERISApi.visionFrame();
       const typed = next as VisionFrame;
       if (!typed.ok) {
         setError(typed.error || "Camera frame unavailable.");
@@ -89,7 +89,7 @@ export function VisionPage() {
   const startStream = async () => {
     setStatus("Starting camera...");
     setError(null);
-    const result = (await nexoraApi.visionStart()) as VisionFrame;
+    const result = (await AERISApi.visionStart()) as VisionFrame;
     if (!result.ok) {
       setStreaming(false);
       setError(result.error || "Camera could not start.");
@@ -102,7 +102,7 @@ export function VisionPage() {
   };
 
   const stopStream = async () => {
-    await nexoraApi.visionStop();
+    await AERISApi.visionStop();
     setStreaming(false);
     setFrame(null);
     setStatus("Camera stopped");
@@ -111,8 +111,8 @@ export function VisionPage() {
   const toggleGestures = async () => {
     const next = !gestureEnabled;
     const result = next
-      ? await nexoraApi.visionGesturesEnable()
-      : await nexoraApi.visionGesturesDisable();
+      ? await AERISApi.visionGesturesEnable()
+      : await AERISApi.visionGesturesDisable();
     if (result.ok === false) {
       setError(String(result.error || "Gesture control unavailable."));
       return;
@@ -124,8 +124,8 @@ export function VisionPage() {
   const toggleMouseControl = async () => {
     const next = !mouseEnabled;
     const result = next
-      ? await nexoraApi.visionMouseEnable()
-      : await nexoraApi.visionMouseDisable();
+      ? await AERISApi.visionMouseEnable()
+      : await AERISApi.visionMouseDisable();
     if (result.ok === false) {
       setError(String(result.error || "Mouse control unavailable."));
       return;
@@ -138,7 +138,7 @@ export function VisionPage() {
     setCapturing(true);
     setError(null);
     try {
-      const res = await nexoraApi.visionScreen(true);
+      const res = await AERISApi.visionScreen(true);
       const text = String(res.ocr_text || "").trim();
       setOcrText(text || String(res.error || "No text extracted from screen."));
       setActiveTab("ocr");
@@ -153,7 +153,7 @@ export function VisionPage() {
     setCapturing(true);
     setError(null);
     try {
-      const res = await nexoraApi.visionScreen(false);
+      const res = await AERISApi.visionScreen(false);
       setOcrText(res.ok ? `Screen captured: ${res.width}x${res.height}` : String(res.error || "Screen capture failed."));
       setActiveTab("screen");
     } catch (err) {

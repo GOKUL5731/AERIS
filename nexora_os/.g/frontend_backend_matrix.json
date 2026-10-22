@@ -1,0 +1,243 @@
+{
+  "schema_version": "2026-09-29.frontend-backend-audit.v1",
+  "project": "AERIS",
+  "source_request": "C:\\Users\\gokul\\Downloads\\AERIS — COMPLETE FRONTENDBACKEND AC.txt",
+  "audited_at": "2026-09-29T07:35:00+05:30",
+  "mounted_frontend": {
+    "entry": "frontend/src/App.tsx",
+    "api_client": "frontend/src/lib/api.ts",
+    "legacy_local_api_client": "frontend/src/api/client.ts",
+    "cloud_router": "cloud/src/api/router.ts",
+    "notes": [
+      "Only routes mounted from frontend/src/App.tsx are treated as current user-facing frontend.",
+      "frontend/src/app/** contains older/local components and is not mounted by the current App.tsx.",
+      "Statuses below mean source wiring status, not full browser/user acceptance unless live_tested is true."
+    ]
+  },
+  "status_legend": {
+    "LIVE_CONNECTED": "Mounted UI calls a matching deployed Cloud Worker API and has real persistence or runtime behavior.",
+    "PARTIAL": "Mounted UI calls a real API, but the feature has known provider/runtime gaps or incomplete behavior.",
+    "UI_ONLY": "Mounted UI exists but mostly shows static/generic/diagnostic data rather than a real feature-specific backend.",
+    "LOCAL_ONLY": "UI depends on local FastAPI/desktop APIs that are not provided by the Cloud Worker path.",
+    "BLOCKED_BY_SECRET_OR_AUTH": "Backend path exists but needs user OAuth/secrets before live account actions work."
+  },
+  "routes": [
+    {
+      "route": "/",
+      "label": "Mission Control",
+      "component": "frontend/src/pages/MissionControl.tsx",
+      "api_dependencies": ["GET /api/agents", "GET /api/workflows", "GET /api/diagnostics", "WebSocket /ws/runtime"],
+      "status": "PARTIAL",
+      "live_tested": false,
+      "gaps": ["WebSocket binding/runtime event stream needs live deployment verification.", "Dashboard values depend on Worker/D1/Edge state and should not be treated as full subsystem proof."]
+    },
+    {
+      "route": "/dialog",
+      "label": "AERIS Dialog",
+      "component": "frontend/src/pages/Dialog.tsx",
+      "api_dependencies": ["POST /api/chat", "WebSocket /ws/runtime"],
+      "status": "PARTIAL",
+      "live_tested": false,
+      "gaps": ["Live LLM quality depends on configured model provider such as GROQ_API_KEY.", "Desktop actions require the Windows Edge agent to be running and registered.", "STT/TTS browser permission and voice accuracy still need acceptance tests."]
+    },
+    {
+      "route": "/tasks",
+      "label": "Active Tasks",
+      "component": "frontend/src/pages/ActiveTasks.tsx",
+      "api_dependencies": ["GET /api/tasks", "GET /api/workflows", "GET /api/agents"],
+      "status": "LIVE_CONNECTED",
+      "live_tested": false,
+      "gaps": ["Dedicated task list UI is now source-connected to /api/tasks.", "No retry/self-repair console is exposed here yet.", "Live /tasks route smoke test pending."]
+    },
+    {
+      "route": "/brain",
+      "label": "Cognitive Brain",
+      "component": "frontend/src/pages/CognitiveBrain.tsx",
+      "api_dependencies": ["GET /api/brain/status"],
+      "status": "LIVE_CONNECTED",
+      "live_tested": true,
+      "gaps": ["Shows operational artificial-brain state from real runtime inputs.", "Does not claim consciousness.", "Adaptive neural modules remain experimental registry entries until real train/evaluate/deploy flow is implemented.", "Prediction-error learning and consolidation need long-run verified task tests."]
+    },
+    {
+      "route": "/agents",
+      "label": "Agents Swarm",
+      "component": "frontend/src/pages/Agents.tsx",
+      "api_dependencies": ["GET /api/agents", "POST /api/agents"],
+      "status": "PARTIAL",
+      "live_tested": false,
+      "gaps": ["Agent listing exists.", "Agent creation is intentionally disabled in cloud and returns NOT_CONFIGURED."]
+    },
+    {
+      "route": "/memory",
+      "label": "Memory Engine",
+      "component": "frontend/src/pages/MemoryEngine.tsx",
+      "api_dependencies": ["GET /api/memory", "GET /api/memory/conversations", "POST /api/memory/search"],
+      "status": "PARTIAL",
+      "live_tested": false,
+      "gaps": ["Memory read/search exists.", "Mounted page has no explicit edit/update/delete memory controls yet, so user-requested memory changes are not fully supported from UI."]
+    },
+    {
+      "route": "/graph",
+      "label": "Knowledge Graph",
+      "component": "frontend/src/pages/KnowledgeGraph.tsx",
+      "api_dependencies": ["GET /api/knowledge"],
+      "status": "PARTIAL",
+      "live_tested": false,
+      "gaps": ["Search query is passed to /api/knowledge but backend currently returns cloud knowledge rows/fallback concepts, not a full graph traversal engine."]
+    },
+    {
+      "route": "/learning",
+      "label": "Learning & Mastery",
+      "component": "frontend/src/pages/Learning.tsx",
+      "api_dependencies": ["GET /api/knowledge"],
+      "status": "UI_ONLY",
+      "live_tested": false,
+      "gaps": ["Current mounted page reuses knowledge search only.", "No mounted cloud learning-job API is connected in this frontend."]
+    },
+    {
+      "route": "/workflows",
+      "label": "Workflows",
+      "component": "frontend/src/pages/Workflows.tsx",
+      "api_dependencies": ["GET /api/workflows", "POST /api/workflows"],
+      "status": "LIVE_CONNECTED",
+      "live_tested": false,
+      "gaps": ["Source wiring is complete, but live browser creation and D1 persistence need current verification before marking accepted."]
+    },
+    {
+      "route": "/media",
+      "label": "Image & Video",
+      "component": "frontend/src/pages/MediaStudio.tsx",
+      "api_dependencies": ["POST /api/media/generate"],
+      "status": "PARTIAL",
+      "live_tested": false,
+      "gaps": ["Backend endpoint exists.", "Actual image/video provider may be UNCONFIGURED; UI must show provider status and not fabricate generated media."]
+    },
+    {
+      "route": "/twin",
+      "label": "Digital Twin",
+      "component": "frontend/src/pages/DigitalTwin.tsx",
+      "api_dependencies": ["GET /api/edge/devices", "GET /api/edge/screen/latest", "POST /api/edge/screen/capture", "POST /api/edge/remote/click", "POST /api/edge/remote/move", "POST /api/edge/remote/type", "POST /api/chat", "GET /api/diagnostics"],
+      "status": "PARTIAL",
+      "live_tested": true,
+      "gaps": ["Local-only /computer/* calls were removed from the mounted cloud page.", "Live /twin and endpoint validation passed after deploy.", "Full remote-control streaming still depends on Edge agent observations/captures rather than true continuous video.", "End-to-end phone click/type needs the Windows Edge connector running during live mobile testing."]
+    },
+    {
+      "route": "/apps",
+      "label": "Applications",
+      "component": "frontend/src/pages/GenericModulePage.tsx",
+      "api_dependencies": ["GET /api/connectors"],
+      "status": "UI_ONLY",
+      "live_tested": false,
+      "gaps": ["Uses generic connector data, not a real installed-app inventory from Windows Edge."]
+    },
+    {
+      "route": "/vision",
+      "label": "Vision Grounding",
+      "component": "frontend/src/pages/VisionGrounding.tsx",
+      "api_dependencies": ["GET /api/diagnostics"],
+      "status": "PARTIAL",
+      "live_tested": false,
+      "gaps": ["Cloud diagnostics can report capability state.", "Camera/object detection/visual question answering are agent-local and not fully wired to the mounted cloud UI."]
+    },
+    {
+      "route": "/voice",
+      "label": "Voice Runtime",
+      "component": "frontend/src/pages/VoiceRuntime.tsx",
+      "api_dependencies": ["GET /api/diagnostics", "POST /api/voice/transcribe", "POST /api/voice/speak"],
+      "status": "PARTIAL",
+      "live_tested": false,
+      "gaps": ["Voice status endpoints exist.", "Efficient STT/TTS runtime quality and browser permissions need live testing."]
+    },
+    {
+      "route": "/models",
+      "label": "Model Routing",
+      "component": "frontend/src/pages/ModelsRouting.tsx",
+      "api_dependencies": ["GET /api/models"],
+      "status": "PARTIAL",
+      "live_tested": false,
+      "gaps": ["Cloud can truthfully expose provider status.", "Unconfigured providers must remain UNCONFIGURED instead of fake READY."]
+    },
+    {
+      "route": "/tools",
+      "label": "Tool Registry",
+      "component": "frontend/src/pages/ToolsRegistry.tsx",
+      "api_dependencies": ["GET /api/connectors"],
+      "status": "PARTIAL",
+      "live_tested": false,
+      "gaps": ["Connector catalog exists.", "No direct live tool execution UI is mounted here."]
+    },
+    {
+      "route": "/mcp",
+      "label": "MCP Servers",
+      "component": "frontend/src/pages/GenericModulePage.tsx",
+      "api_dependencies": ["GET /api/mcp", "POST /api/mcp", "POST /api/mcp/configure-all", "GET /api/mcp/status", "GET /api/mcp/account-status", "GET /api/mcp/google/setup", "GET /api/oauth/google/start"],
+      "status": "BLOCKED_BY_SECRET_OR_AUTH",
+      "live_tested": false,
+      "gaps": ["Google OAuth requires correct GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET from the same Web application OAuth client.", "A previously observed invalid_client means the client secret was wrong or mismatched."]
+    },
+    {
+      "route": "/plugins",
+      "label": "Plugins",
+      "component": "frontend/src/pages/GenericModulePage.tsx",
+      "api_dependencies": ["GET /api/connectors"],
+      "status": "UI_ONLY",
+      "live_tested": false,
+      "gaps": ["No dedicated Cloud Worker plugin registry endpoint is mounted in the current cloud router."]
+    },
+    {
+      "route": "/security",
+      "label": "Permissions & Security",
+      "component": "frontend/src/pages/PermissionsSecurity.tsx",
+      "api_dependencies": ["GET /api/agents", "GET /api/connectors"],
+      "status": "PARTIAL",
+      "live_tested": false,
+      "gaps": ["Security audit/emergency-stop APIs from legacy local client are not mounted in the current cloud frontend route."]
+    },
+    {
+      "route": "/diagnostics",
+      "label": "Diagnostics",
+      "component": "frontend/src/pages/Diagnostics.tsx",
+      "api_dependencies": ["GET /api/diagnostics", "WebSocket /ws/runtime"],
+      "status": "PARTIAL",
+      "live_tested": false,
+      "gaps": ["Diagnostics endpoint exists.", "WebSocket stream needs deployment binding/live acceptance verification."]
+    },
+    {
+      "route": "/settings",
+      "label": "Settings",
+      "component": "frontend/src/pages/Settings.tsx",
+      "api_dependencies": [],
+      "status": "UI_ONLY",
+      "live_tested": false,
+      "gaps": ["No current Cloud Worker settings endpoint is called from mounted Settings page."]
+    }
+  ],
+  "cross_cutting_findings": [
+    {
+      "area": "current frontend split",
+      "status": "PARTIAL",
+      "finding": "There are two frontend generations: the current mounted router in frontend/src/App.tsx and older local-runtime pages under frontend/src/app/**. Only the mounted router should be treated as the active production surface."
+    },
+    {
+      "area": "cloud vs local API mismatch",
+      "status": "SOURCE_FIXED_NEEDS_LIVE_TEST",
+      "finding": "frontend/src/pages/DigitalTwin.tsx now uses Cloud Worker /api/edge/*, /api/chat, and /api/diagnostics for the deployed/mobile path instead of local-only /computer/* APIs. It includes basic mobile screenshot refresh, tap-to-click, pointer move, and text typing via Edge tasks."
+    },
+    {
+      "area": "MCP/account setup",
+      "status": "BLOCKED_BY_USER_SECRET",
+      "finding": "MCP catalog/configuration endpoints exist, but Google live account runtime requires correct OAuth client id/secret and user consent. Secrets must not be pasted in chat."
+    },
+    {
+      "area": "response style",
+      "status": "IN_PROGRESS",
+      "finding": "Dialog UI has been adjusted to avoid exposing internal ACCEPTED/EXECUTING status cards in normal chat, but live chat quality still depends on a real LLM provider."
+    }
+  ],
+  "next_recommended_slices": [
+    "Fix Digital Twin to use Worker /api/edge/* on cloud and gracefully disable local-only /computer/* calls.",
+    "Add memory edit/update/delete APIs and UI if the user says 'change my name as admin' or corrects a remembered fact.",
+    "Complete Google OAuth by entering the exact Client Secret from the same Google Web application OAuth client.",
+    "Run a live browser acceptance pass for each mounted route after the next deploy."
+  ]
+}

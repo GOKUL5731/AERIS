@@ -180,7 +180,7 @@ class HumanResponseEngine:
         if lowered in {"how are you", "how are you?", "how are you doing", "how are you doing?"}:
             return "I'm running normally and ready to help."
         if lowered in {"what are you doing", "what are you doing?"}:
-            return "I'm keeping the Jarvis runtime ready, watching the current project context, and waiting for your next task."
+            return "I'm keeping the AERIS runtime ready, watching the current project context, and waiting for your next task."
         if "what time" in lowered or lowered in {"time", "current time"}:
             return f"It's {datetime.now().strftime('%I:%M %p').lstrip('0')}."
         if lowered in {"who created java", "who created java?"}:

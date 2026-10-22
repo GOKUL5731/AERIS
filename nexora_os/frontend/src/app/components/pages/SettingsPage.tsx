@@ -12,8 +12,10 @@ import {
   Terminal,
   Save,
   CheckCircle2,
+  RefreshCw,
+  AlertTriangle,
 } from "lucide-react";
-import { nexoraApi } from "../../../api/client";
+import { AERISApi, OllamaStatus } from "../../../api/client";
 
 const SETTING_TABS = [
   { id: "general", label: "General", icon: Sliders },
@@ -30,21 +32,52 @@ const SETTING_TABS = [
 export function SettingsPage() {
   const [activeTab, setActiveTab] = useState("general");
   const [rawSettings, setRawSettings] = useState<Record<string, unknown>>({});
+  const [ollama, setOllama] = useState<OllamaStatus | null>(null);
+  const [modelLoading, setModelLoading] = useState(false);
+  const [modelError, setModelError] = useState("");
   const [saved, setSaved] = useState(false);
 
   // Form states
-  const [assistantName, setAssistantName] = useState("Jarvis");
-  const [selectedModel, setSelectedModel] = useState("llama3.2:1b");
+  const [assistantName, setAssistantName] = useState("AERIS");
   const [autonomyLevel, setAutonomyLevel] = useState(4);
   const [ttsSpeed, setTtsSpeed] = useState(175);
   const [ocrLang, setOcrLang] = useState("eng+tam");
 
   useEffect(() => {
-    nexoraApi
+    AERISApi
       .settings()
-      .then((s) => setRawSettings(s))
+      .then((s) => {
+        setRawSettings(s);
+        if (s.llm && typeof s.llm === "object") setOllama(s.llm as OllamaStatus);
+      })
       .catch(() => setRawSettings({ error: "Backend offline" }));
+    loadOllama(false);
   }, []);
+
+  const loadOllama = async (refresh = false) => {
+    setModelLoading(true);
+    setModelError("");
+    try {
+      setOllama(refresh ? await AERISApi.ollamaRefresh() : await AERISApi.ollamaModels());
+    } catch (error) {
+      setModelError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setModelLoading(false);
+    }
+  };
+
+  const pullModel = async (model: string) => {
+    setModelLoading(true);
+    setModelError("");
+    try {
+      await AERISApi.ollamaPull(model);
+      await loadOllama(true);
+    } catch (error) {
+      setModelError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setModelLoading(false);
+    }
+  };
 
   const handleSave = () => {
     setSaved(true);
@@ -58,7 +91,7 @@ export function SettingsPage() {
         <div>
           <h1 className="text-base font-bold text-slate-100 uppercase tracking-widest flex items-center gap-2">
             <Settings className="w-4 h-4 text-cyan-400" />
-            NEXORA Platform Settings
+            AERIS Platform Settings
           </h1>
           <p className="text-[11px] text-slate-500 font-sans mt-0.5">
             Configure platform preferences, model routing, voice engines, memory thresholds, and security parameters
@@ -132,22 +165,71 @@ export function SettingsPage() {
           {activeTab === "ai" && (
             <div className="space-y-4">
               <span className="text-xs font-semibold text-slate-200 uppercase tracking-wider block border-b border-slate-800 pb-2">
-                AI Models & Model Router
+                Local Models & Ollama Diagnostics
               </span>
 
-              <div className="space-y-3 max-w-md">
-                <div className="space-y-1">
-                  <label className="text-slate-400 text-[11px]">Primary Ollama LLM Model</label>
-                  <select
-                    value={selectedModel}
-                    onChange={(e) => setSelectedModel(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 outline-none"
-                  >
-                    <option value="llama3.2:1b">llama3.2:1b (Fast, Local)</option>
-                    <option value="qwen2.5-coder">qwen2.5-coder:7b (Coding Specialist)</option>
-                    <option value="deepseek-r1">deepseek-r1 (Reasoning Engine)</option>
-                  </select>
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  {[
+                    ["Provider", ollama?.provider || "ollama"],
+                    ["Runtime", ollama?.server || "unknown"],
+                    ["Registry", ollama?.registry || "unknown"],
+                    ["Compute", `${ollama?.compute || "unknown"} · VRAM ${ollama?.vram || "unknown"}`],
+                  ].map(([label, value]) => (
+                    <div key={label} className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                      <div className="text-[10px] text-slate-500 uppercase tracking-wider">{label}</div>
+                      <div className="text-slate-100 mt-1">{value}</div>
+                    </div>
+                  ))}
                 </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  <div className="text-slate-400">
+                    Selected: <span className="text-slate-100">{ollama?.selected_model || "none"}</span>
+                    {ollama?.fallback_model && <span className="text-amber-300"> · fallback active</span>}
+                  </div>
+                  <button onClick={() => loadOllama(true)} disabled={modelLoading} className="px-3 py-2 rounded-lg bg-slate-900 border border-slate-800">
+                    <RefreshCw className={`w-4 h-4 ${modelLoading ? "animate-spin" : ""}`} />
+                    Refresh
+                  </button>
+                </div>
+
+                {modelError && (
+                  <div className="p-3 rounded-xl bg-red-950/30 border border-red-500/30 text-red-200 flex gap-2">
+                    <AlertTriangle className="w-4 h-4" />
+                    {modelError}
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  {(ollama?.models || []).map((model) => (
+                    <div key={model.name} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-950 border border-slate-800">
+                      <div>
+                        <div className="text-slate-100 font-semibold">{model.name}</div>
+                        <div className="text-[11px] text-slate-500">{model.reason || "healthy"}</div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={`px-2 py-1 rounded-lg text-[10px] border ${
+                          model.status === "READY" ? "text-emerald-300 border-emerald-500/30" : "text-amber-300 border-amber-500/30"
+                        }`}>
+                          {model.status}
+                        </span>
+                        {model.status !== "READY" && (
+                          <button onClick={() => pullModel(model.name)} disabled={modelLoading}>
+                            Re-pull
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  {ollama && ollama.models.length === 0 && <p className="text-slate-500">No Ollama models were discovered.</p>}
+                </div>
+
+                {Boolean(ollama?.diagnostics?.length) && (
+                  <pre className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] text-amber-200 overflow-auto max-h-48">
+                    {JSON.stringify(ollama?.diagnostics, null, 2)}
+                  </pre>
+                )}
 
                 <div className="space-y-1">
                   <label className="text-slate-400 text-[11px]">Autonomy Level (1 - 5)</label>

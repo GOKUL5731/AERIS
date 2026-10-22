@@ -1,0 +1,16 @@
+{
+  "worker": "LIVE_TESTED",
+  "static_assets": "LIVE_TESTED",
+  "d1": "LIVE_TESTED",
+  "durable_objects": "LIVE_TESTED",
+  "workflows": "CONNECTED",
+  "queue": "CONNECTED",
+  "kv": "CONNECTED",
+  "workers_ai": "PARTIAL",
+  "groq": "UNCONFIGURED",
+  "cloudflare_access": "NOT_STARTED",
+  "deployment": "LIVE_TESTED",
+  "deployment_url": "https://aeris-cloud.sprout-capricorn-3da.workers.dev",
+  "account_type": "temporary_preview",
+  "claim_required": true
+}

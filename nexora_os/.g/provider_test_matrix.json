@@ -1,0 +1,10 @@
+{
+  "groq_secret_configured": "NOT_STARTED",
+  "groq_model_discovery": "NOT_STARTED",
+  "groq_structured_output": "NOT_STARTED",
+  "groq_tool_proposal": "NOT_STARTED",
+  "workers_ai_binding": "PARTIAL",
+  "rate_limit_handling": "NOT_STARTED",
+  "secret_redaction": "PARTIAL"
+}
+

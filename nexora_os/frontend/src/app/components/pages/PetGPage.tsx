@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Bot, HeartHandshake, MessageSquareText, Radar, Rotate3D, Sparkles } from "lucide-react";
 import { PetGStage } from "../3d/PetGStage";
-import { useNexora } from "../../../context/NexoraContext";
+import { useAERIS } from "../../../context/AERISContext";
 
 const moods = [
   { id: "idle", label: "Calm", note: "Companion mode" },
@@ -10,7 +10,7 @@ const moods = [
 ] as const;
 
 export function PetGPage() {
-  const { connected, busy, lastMessage, events, memoryCount, sendCommand } = useNexora();
+  const { connected, busy, lastMessage, events, memoryCount, sendCommand } = useAERIS();
   const [mood, setMood] = useState<(typeof moods)[number]["id"]>("idle");
   const recentEvents = useMemo(() => events.slice(-4).reverse(), [events]);
 
@@ -22,16 +22,16 @@ export function PetGPage() {
     <div className="g-page pet-page">
       <section className="pet-hero">
         <div className="pet-copy">
-          <span className="g-eyebrow">PET G / COMPANION MODEL</span>
-          <h1>G has a face now.</h1>
+          <span className="g-eyebrow">AERIS PET / COMPANION MODEL</span>
+          <h1>AERIS has a living companion now.</h1>
           <p>
             A live in-app 3D companion for the local cognitive OS. It reflects task state, keeps the
-            command surface close, and stays connected to the same backend event stream as the rest of NEXORA.
+            command surface close, and stays connected to the same backend event stream as the rest of AERIS.
           </p>
           <div className="pet-actions">
             <button type="button" onClick={askPetG} disabled={!connected || busy} className="g-primary">
               <MessageSquareText size={17} />
-              Ask Pet G
+              Ask AERIS Pet
             </button>
             <button type="button" onClick={() => setMood("happy")} className="g-secondary">
               <HeartHandshake size={17} />
@@ -49,7 +49,7 @@ export function PetGPage() {
         </div>
       </section>
 
-      <section className="pet-control-grid" aria-label="Pet G controls and status">
+      <section className="pet-control-grid" aria-label="AERIS Pet controls and status">
         <div className="g-panel">
           <div className="g-panel-title">
             <Sparkles size={16} />

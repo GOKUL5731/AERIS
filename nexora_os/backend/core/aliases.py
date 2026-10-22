@@ -17,7 +17,7 @@ class AliasManager:
         Args:
             config_file: Path to aliases config file
         """
-        self.config_file = config_file or Path.home() / ".nexora" / "aliases.json"
+        self.config_file = config_file or Path.home() / ".AERIS" / "aliases.json"
         self.aliases: dict[str, str] = {}
         self._load_aliases()
     

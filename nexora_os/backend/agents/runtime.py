@@ -10,7 +10,7 @@ from typing import Any, Awaitable, Callable
 from ..core.event_bus import EventBus
 from ..memory.engine import MemoryEngine
 
-log = logging.getLogger("nexora.agents")
+log = logging.getLogger("AERIS.agents")
 
 
 @dataclass(slots=True)
@@ -144,7 +144,7 @@ class AutonomousAgent(BaseAgent):
     Errors are automatically fed back to the LLM for self-correction.
     """
 
-    SYSTEM_PROMPT = """You are NEXORA, a fully autonomous AI agent. You can accomplish any task by reasoning step-by-step and using tools.
+    SYSTEM_PROMPT = """You are AERIS, a fully autonomous AI agent. You can accomplish any task by reasoning step-by-step and using tools.
 
 You MUST respond with a JSON object only. No extra text outside the JSON.
 

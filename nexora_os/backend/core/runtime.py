@@ -22,13 +22,19 @@ from ..vision.engine import VisionEngine
 from ..voice.engine import VoiceEngine
 from ..workflows.engine import WorkflowEngine
 from ..knowledge import KnowledgeManager
-from ..learning import LearningManager
+from ..learning import ExperienceStore, LearningManager
+from ..neural import NeuralBrain
 from ..brain import CapabilityRegistry, CognitiveCore, GoalManager
+from ..brain.model_benchmark import ModelBenchmarkRunner
 from ..companion import CompanionManager
 from ..security import SecurityManager
 from ..mcp import MCPManager
 from ..orchestration import ProjectOrchestrator, ProjectStore, WorkspaceManager
 from ..connectors import ConnectorManager, DesktopConnector, BrowserConnector, TerminalConnector, FilesystemConnector, AndroidConnector, VSCodeConnector, WebConnector
+from ..computer import ComputerUseAgent
+from ..ide import IDEManager
+from ..identity.manager import IdentityManager
+from ..skills import SkillRegistry
 from .event_bus import EventBus
 from .cognitive_intelligence import CognitiveIntelligenceEngine
 from .human_response import HumanResponseEngine
@@ -48,7 +54,7 @@ from .validation import validate_and_sanitize, ValidationError
 from .aliases import expand_command
 
 
-class NexoraRuntime:
+class AERISRuntime:
     def __init__(self, root: Path) -> None:
         self.root = root
         self.bus = EventBus()
@@ -69,10 +75,17 @@ class NexoraRuntime:
         self.livekit = LiveKitProvider.from_env()
         self.goals = GoalManager(root / "databases" / "goals.db")
         self.capabilities = CapabilityRegistry()
+        self.skills = SkillRegistry(root / "skills")
         self.memory = MemoryEngine(root / "databases" / "memory.db", self.bus, llm=self.llm)
+        try:
+            self.memory.import_legacy_cognitive_memory(root / "data" / "cognitive_memory.db")
+        except Exception as exc:
+            self.bus.publish("memory.legacy_import_failed", {"error": str(exc)}, "runtime")
         self.conversation = ConversationMemory(root / "databases" / "conversation.db", self.bus)
         self.knowledge = KnowledgeManager(root / "databases" / "knowledge.db", self.memory, self.bus, llm=self.llm)
         self.learning = LearningManager(root / "databases" / "learning.db", self.bus, self.knowledge, self.memory)
+        self.experience_store = ExperienceStore(root / "databases" / "experience.db")
+        self.neural_brain = NeuralBrain(root / "models", self.experience_store)
         self.voice = VoiceEngine(self.bus)
         self.vision = VisionEngine(root / "logs" / "captures", self.bus)
         self.cognition = CognitiveIntelligenceEngine(root, self.bus, self.memory, self.knowledge, self.voice, self.vision)
@@ -89,8 +102,10 @@ class NexoraRuntime:
         )
         self.companion = CompanionManager(root / "databases" / "companion.db", self.bus, self.memory)
         self.security = SecurityManager(root / "databases" / "security.db", self.bus)
+        self.identity = IdentityManager(root / 'databases', self.bus)
         self.mcp = MCPManager(self.bus)
         self.workspace_manager = WorkspaceManager(root / "workspaces")
+        self.ide = IDEManager(root / "ide_workspaces", self.bus)
         self.orchestrator = ProjectOrchestrator(
             self.bus,
             self.workspace_manager,
@@ -107,13 +122,18 @@ class NexoraRuntime:
         self.connector_manager.register("web",        WebConnector())
         # Wire connector_manager into AutomationEngine now that all connectors are registered
         self.automation._connectors = self.connector_manager
+        self.computer = ComputerUseAgent(self.connector_manager, self.vision, self.bus, self.memory, self.llm)
         # Connector registry — read-only capability manifest
         self.connector_registry = ConnectorRegistry(self.connector_manager)
         self.monitor = HealthMonitor(self.bus, self.modules, self.agents, self.workflows, self.memory, self.async_runtime)
         self.workflows.node_executor = self._execute_node
         self.brain = CognitiveCore(self.bus, self.memory, self.goals, self.capabilities, self._execute_command, self.llm.status, self.knowledge)
+        self.model_benchmarks = ModelBenchmarkRunner(self.llm, self.brain.model_router)
         self.task_context: dict[str, Any] = {"recent": [], "last_file_path": ""}
+        self.pending_confirmations: dict[str, dict[str, Any]] = {}
         self._register_capabilities()
+        self.skills.load()
+        self.skills.register_capabilities(self.capabilities)
         self._register_modules()
 
         # Voice events
@@ -121,6 +141,7 @@ class NexoraRuntime:
         self.bus.subscribe("voice.activity", self._on_voice_activity)
 
     async def start(self) -> None:
+        await asyncio.to_thread(self.llm.refresh_status)
         await self.mcp.start()
         await self.orchestrator.start()
         await global_scheduler.start()  # Keep for backwards compatibility with automation
@@ -132,10 +153,12 @@ class NexoraRuntime:
         self.workflows.start()
 
     async def shutdown(self) -> None:
-        self.log.info("NEXORA runtime shutdown requested")
+        self.log.info("AERIS runtime shutdown requested")
         await self.orchestrator.stop()
         await self.mcp.stop()
-        self.voice.stop_continuous()
+        stop_continuous = getattr(self.voice, "stop_continuous", None)
+        if callable(stop_continuous):
+            stop_continuous()
         await self.vision.stop()
         await global_scheduler.stop()  # Keep for backwards compatibility
         await self.shutdown_manager.execute_shutdown_sequence(self)
@@ -182,6 +205,28 @@ class NexoraRuntime:
             for turn in self.conversation.get_recent(session_id, n=8)
             if turn["role"] in {"user", "assistant"}
         ]
+        # Skills are declarative procedures. They inform planning but cannot
+        # execute code or bypass the existing permission and action gates.
+        context["matched_skills"] = self.skills.search(text)
+        if self._looks_like_computer_goal(lowered_for_context):
+            response = await self.computer.run_goal(
+                text,
+                confirmed=bool(context.get("confirmed") or context.get("bypass_approval")),
+                max_steps=int(context.get("max_steps", 5) or 5),
+            )
+            response.setdefault("type", "success" if response.get("ok") else "error")
+            message = str(response.get("message") or "")
+            if message:
+                self.conversation.add_turn(session_id, "assistant", message, language)
+            self._remember_task_result(text, response)
+            self._schedule_speech(response, context)
+            return response
+        route = self.brain.tool_router.select_tool(text, [])
+        if route.get("requires_approval"):
+            result = await self._process_with_brain(text, context, session_id)
+            self._remember_task_result(text, result)
+            self._schedule_speech(result, context)
+            return result
         human = self.human_response.respond(text, context, self.knowledge, self.memory)
         if human.handled and not human.background:
             meaningful = self.human_response.meaningful_memory(text)
@@ -245,6 +290,7 @@ class NexoraRuntime:
         source = str(context.get("mode", "text"))
         language = context.get("language", "en")
         cognitive_context = self.cognition.build_unified_context(text, source, context)
+        cognitive_context["matched_skills"] = context.get("matched_skills", [])
         result = await self.brain.process_request(
             text,
             source=source,
@@ -252,6 +298,29 @@ class NexoraRuntime:
             permissions=context.get("permissions", {}) if isinstance(context.get("permissions", {}), dict) else {},
             session_id=session_id,
         )
+        if self._should_self_heal_computer_error(text, result):
+            self.bus.publish(
+                "runtime.self_heal.started",
+                {"input": text, "failed_result": result, "strategy": "reroute_to_computer_use_agent"},
+                "runtime",
+            )
+            healed = await self.computer.run_goal(
+                text,
+                confirmed=bool(context.get("confirmed") or context.get("bypass_approval")),
+                max_steps=int(context.get("max_steps", 5) or 5),
+            )
+            healed.setdefault("type", "success" if healed.get("ok") else "error")
+            healed["self_healed"] = True
+            healed["original_error"] = result.get("message") or result.get("error") or ""
+            if healed.get("ok"):
+                result = healed
+            else:
+                result["self_heal_attempt"] = healed
+        pending_execution = result.pop("pending_execution", None)
+        if result.get("type") == "confirmation_required" and isinstance(pending_execution, dict):
+            task_id = str(result.get("task_id") or result.get("goal_id") or "")
+            if task_id:
+                self.pending_confirmations[task_id] = pending_execution
         result["self_monitor"] = self.cognition.self_monitor(text, result, cognitive_context)
         # Record assistant response in conversation memory
         message = result.get("message", "")
@@ -263,6 +332,51 @@ class NexoraRuntime:
                 {"task_id": task_name, "message": "Done. I have a result.", "ok": result.get("ok", False)},
                 "human_response",
             )
+        return result
+
+    def _should_self_heal_computer_error(self, text: str, result: dict[str, Any]) -> bool:
+        if result.get("ok"):
+            return False
+        message = str(result.get("message") or result.get("error") or "")
+        error_text = message.lower()
+        failed_ui_action = "execute_ui_action" in error_text or "application not found" in error_text
+        return failed_ui_action and self._looks_like_computer_goal(text.lower().strip())
+
+    async def confirm(self, task_id: str, confirmed: bool) -> dict[str, Any]:
+        task_id = str(task_id or "").strip()
+        if not task_id:
+            return {"type": "error", "ok": False, "message": "task_id is required"}
+        pending = self.pending_confirmations.pop(task_id, None)
+        if not pending:
+            return {
+                "type": "error",
+                "ok": False,
+                "message": f"No pending confirmation found for task_id: {task_id}",
+                "task_id": task_id,
+            }
+        if not confirmed:
+            response = {"type": "cancelled", "ok": False, "message": "Cancelled pending command.", "task_id": task_id}
+            self.bus.publish("runtime.confirmation_cancelled", response, "runtime")
+            return response
+
+        context = dict(pending.get("context") or {})
+        context["confirmed_task_id"] = task_id
+        context["confirmation"] = {"confirmed": True, "task_id": task_id, "created_at": pending.get("created_at")}
+        # Also add permissions override to bypass permission checks
+        permissions = pending.get("permissions") if isinstance(pending.get("permissions"), dict) else {}
+        permissions["confirmed"] = True
+        permissions["bypass_approval"] = True
+        input_text = str(pending.get("input_text") or "")
+        result = await self.brain.process_request(
+            input_text,
+            source=str(pending.get("source") or "text"),
+            context=context,
+            permissions=pending.get("permissions") if isinstance(pending.get("permissions"), dict) else {},
+            session_id=str(pending.get("session_id") or "default"),
+        )
+        result["confirmed_task_id"] = task_id
+        self._remember_task_result(input_text, result)
+        self.bus.publish("runtime.confirmation_executed", {"task_id": task_id, "ok": result.get("ok", False)}, "runtime")
         return result
 
     async def _execute_command(self, text: str, context: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -281,6 +395,15 @@ class NexoraRuntime:
             hits = self.knowledge.search(query, limit=5)
             return {"ok": True, "message": f"Found {len(hits)} knowledge entries for: {query}", "knowledge": hits}
 
+        if lowered.startswith(("computer ", "operate computer ", "use computer ", "agent computer ")) or self._looks_like_computer_goal(lowered):
+            goal = re.sub(r"^(operate computer|use computer|agent computer|computer)\s+", "", text, flags=re.IGNORECASE).strip()
+            result = await self.computer.run_goal(
+                goal or text,
+                confirmed=bool(context.get("confirmed") or context.get("bypass_approval")),
+                max_steps=int(context.get("max_steps", 5) or 5),
+            )
+            return result
+
         is_automation_command = (
             any(word in lowered for word in ("screenshot", "ocr", "system status", "time enna", "what time", "நேரம்", "browser", "url", "google ", "search web", "search google"))
             or lowered.startswith(("open", "launch", "start", "google "))
@@ -295,7 +418,7 @@ class NexoraRuntime:
         greetings = {"hi", "hello", "hey", "hai", "à®µà®£à®•à¯à®•à®®à¯", "hallo"}
         tokens = set(re.findall(r"[\w\u0B80-\u0BFF]+", lowered, flags=re.UNICODE))
         if lowered in greetings or (bool(tokens & greetings) and len(tokens) <= 3):
-            result = {"ok": True, "message": f"Hello! I'm NEXORA. How can I help you today?"}
+            result = {"ok": True, "message": f"Hello! I'm AERIS. How can I help you today?"}
         elif lowered.startswith("ask ") or lowered.startswith("llm ") or lowered.startswith("chat "):
             prompt = text.split(" ", 1)[1] if " " in text else text
             messages = self._chat_messages(context, text)
@@ -420,18 +543,26 @@ class NexoraRuntime:
     def _recent_work_response(self) -> dict[str, Any]:
         recent = list(self.task_context.get("recent", []))[-8:]
         if not recent:
-            return {"ok": True, "message": "No completed Jarvis tasks are recorded in this runtime session yet.", "tasks": []}
+            return {"ok": True, "message": "No completed AERIS tasks are recorded in this runtime session yet.", "tasks": []}
         lines = []
         for item in recent:
             status = "done" if item.get("ok") else "failed"
             path = f" ({item['path']})" if item.get("path") else ""
             lines.append(f"- {status}: {item.get('input', '')}{path}")
-        return {"ok": True, "message": "Recent Jarvis tasks:\n" + "\n".join(lines), "tasks": recent}
+        return {"ok": True, "message": "Recent AERIS tasks:\n" + "\n".join(lines), "tasks": recent}
 
     def _asks_open_last_file(self, lowered: str) -> bool:
         if "open" not in lowered:
             return False
         return any(phrase in lowered for phrase in ("that file", "created file", "the file", "last file"))
+
+    @staticmethod
+    def _looks_like_computer_goal(lowered: str) -> bool:
+        app_verbs = lowered.startswith(("open ", "launch ", "start ", "focus "))
+        content_action = re.search(r"\b(and\s+)?(type|write)\b", lowered) is not None
+        known_app = re.search(r"\b(notepad|calculator|chrome|edge|firefox|vscode|vs code|cursor|canva)\b", lowered) is not None
+        explicit = lowered.startswith(("computer ", "operate computer ", "use computer ", "agent computer "))
+        return explicit or (app_verbs and known_app and content_action)
 
     async def _open_last_file(self) -> dict[str, Any]:
         path = str(self.task_context.get("last_file_path") or "").strip()
@@ -600,11 +731,13 @@ class NexoraRuntime:
             ("llm", "Ollama local model bridge"),
             ("memory_engine", "SQLite chunks and vector retrieval"),
             ("knowledge_manager", "Domain knowledge learning and retrieval"),
+            ("neural_brain", "Trainable action policy, success prediction, failure classification and rollback"),
             ("agent_runtime", "Four queued agents"),
             ("workflow_engine", "Graph execution, scheduling and retries"),
             ("voice_engine", "English, Tamil and Tanglish STT/TTS"),
             ("vision_engine", "Webcam, face, OCR, objects and screen capture"),
             ("automation_engine", "Registered local actions"),
+            ("computer_use_agent", "Observe-plan-act-verify computer operation with protected-action gates"),
             ("ai_lab", "LLM-driven agent generation with AST validation and sandbox isolation"),
             ("companion", "iPhone Companion pairing and sync manager"),
             ("security", "API authentication, rate limiting, and audit logging"),
@@ -662,12 +795,31 @@ class NexoraRuntime:
             risk_level="low",
         )
         self.capabilities.register_capability(
+            "neural.action_learning",
+            "AERIS Neural Brain",
+            "neural_brain",
+            ["experience_replay", "action_policy", "success_predictor", "failure_classifier", "shadow_mode", "rollback"],
+            permissions=["screen_observation"],
+            risk_level="medium",
+            available=True,
+            health="healthy",
+        )
+        self.capabilities.register_capability(
             "automation.local",
             "Automation Engine",
             "automation_engine",
             ["screenshot", "time", "system", "browser", "file", "launch", "app"],
-            permissions=["process_execute", "filesystem"],
+            permissions=[],
+            risk_level="low",
+        )
+        self.capabilities.register_capability(
+            "computer.operate",
+            "Computer Use Agent",
+            "computer_use_agent",
+            ["computer", "operate", "observe", "app", "window", "verify", "control"],
+            permissions=["screen_observation", "process_execute", "keyboard_input"],
             risk_level="medium",
+            available=True,
         )
         llm_status = self.llm.status()
         self.capabilities.register_capability(
@@ -743,10 +895,15 @@ class NexoraRuntime:
             health="healthy" if llm_ready else "degraded",
         )
 
+
+# Backward-compatible import alias for older tests and launchers.
+NexoraRuntime = AERISRuntime
+
+
 def configure_logging(root: Path) -> None:
     (root / "logs").mkdir(parents=True, exist_ok=True)
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
-        handlers=[logging.FileHandler(root / "logs" / "nexora.log", encoding="utf-8"), logging.StreamHandler()],
+        handlers=[logging.FileHandler(root / "logs" / "AERIS.log", encoding="utf-8"), logging.StreamHandler()],
     )
