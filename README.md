@@ -10,7 +10,13 @@ Use a Python 3.10 virtual environment on Windows and Node.js. The default suite 
 
 ```powershell
 python -m pip install -r nexora_os/requirements.txt -r nexora_os/requirements-dev.txt
+python nexora_os/scripts/setup-python-wasi.py
 python -m pytest nexora_os/tests -q -rs
+cd nexora_os/cloud
+npm ci
+npm run check
+npm test
+cd ../..
 cd nexora_os/frontend
 npm ci
 npm run build
@@ -19,3 +25,15 @@ npm run build
 ## Evaluation and limits
 
 AERIS_TEST_HARDWARE=1 allows camera access, temporary desktop capture, speech output and control toggles. Only enable it on a device you control. Optional weights, personal state and generated media are excluded. Cloud resources require separate configuration.
+
+The WASI setup script verifies the Python archive against a pinned SHA-256 digest. Set `AERIS_OFFICE_TEST=1` on Windows with desktop Word, PowerPoint and Excel installed to exercise PDF conversion. Live keyboard and pointer tests require a dedicated interactive session.
+
+For interactive testing, close other applications and leave the keyboard and mouse idle while running `python nexora_os/scripts/check-live.py --mode interactive`. This launches temporary Windows fixtures. The optional `AERIS_TEST_NATIVE_DOCUMENT=1` check uses Excel and a local browser. Build the frontend first. Set `AERIS_DRAFT_TEST=1`, `AERIS_NATIVE_MODEL_TEST=1` and `AERIS_PORTAL_TEST=1` only with local model inference configured.
+
+### Optional mobile companion
+
+The [packaging script](nexora_os/cloud/companion/build.mjs) uses additional licensed assets. Before packaging, supply the following under `nexora_os/` and check the licenses for your intended use.
+
+- `frontend/public/` needs `aeris-man.glb` and `aeris-mira.vrm`.
+- `backend/vision/assets/` needs MediaPipe's `face_landmarker.task` and `gesture_recognizer.task`.
+- `models/speech/indic-tamil/` needs the Indic Tiny TTS Tamil configuration and license files plus the text encoder, flow decoder and vocoder ONNX files under `onnx/`.

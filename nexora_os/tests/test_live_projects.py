@@ -151,7 +151,11 @@ def test_reusable_plan_revalidated(api,monkeypatch):
 
 def test_dynamic_launch_restricted():
     assert live_skills.plan("open Microsoft Word")[0].kind=="installed"
-    assert presence.needs_confirmation(live_skills.plan("open Microsoft Word"),"the local dashboard")
+    launch=live_skills.plan("open Microsoft Word")
+    # Match the single-app policy exercised in test_frame_questions.
+    assert not presence.needs_confirmation(launch,"the local dashboard")
+    assert presence.needs_confirmation(launch,"a paired browser")
+    assert presence.needs_confirmation(launch+[presence.Step("close_window","close editor")],"the local dashboard")
     assert live_skills.plan("switch to Chrome then maximize Chrome")[1].kind=="named_window"
     for unsafe in ("open cmd.exe","open uninstall game","launch foo.exe /s","launch C:/x"):
         assert not live_skills.plan(unsafe)

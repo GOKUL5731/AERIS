@@ -136,6 +136,10 @@ def handle(command, data, remote, approve, stop):
                             "download https://huggingface.co/", "download https://hf.co/"))
             or key in {"installation status", "list installable apps", "entertainment model status"}):
         return None
+    if key.startswith("install ") and key.endswith(" plugin"):
+        from backend.mcp import parse as plugin_command
+        if plugin_command(key):
+            return None  # The plugin handler validates the manifest and asks for approval.
     if remote:
         return "Use the Windows dashboard to manage installations."
     if key in {"install status", "installation status"}:

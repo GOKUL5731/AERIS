@@ -2026,7 +2026,15 @@ def routes(remote=False, desktop_handler=None, registered=False, publish=None,fi
                 return summary
             if not remote and addressed and re.fullmatch(r"(?:file|windows) explorer",task_intent.request_line(command),re.I):
                 return run_steps(body,[Step("open","file explorer")],False)
-            intent=task_intent.parse(command,result_context=bool(body.result_ref)) if not remote else None
+            from backend.ide.site_revision import parse as parse_site_revision
+            scoped_edit=body.site_ref and parse_site_revision(body.text,True)
+            intent=task_intent.parse(command,result_context=bool(body.result_ref)) if not remote and not scoped_edit else None
+            if intent and intent.kind=="folder":
+                # A Downloads listing needs a selection token for follow-up comparisons.
+                # Explicit folder navigation still goes to Explorer.
+                from backend import download_inbox
+                if download_inbox.parse(command):
+                    intent=None
             if intent:
                 # Only the immediate choice from a spoken search can continue
                 # without another wake word. Navigation still needs approval.
@@ -2650,7 +2658,8 @@ def routes(remote=False, desktop_handler=None, registered=False, publish=None,fi
                 raise HTTPException(422,str(exc))
         if body.browser_ref and remote:
             raise HTTPException(403,"Browser sources are available only on this PC.")
-        if not (body.choice or body.document):
+        from backend.ide.site_revision import parse as parse_site_revision
+        if not (body.choice or body.document or (body.site_ref and parse_site_revision(body.text,True))):
             from backend import embedded_browser
             question=re.fullmatch(r"ask (?:these|the browser) sources[,: ]+(.+)",command,re.I)
             from backend.source_agreement import QUESTION

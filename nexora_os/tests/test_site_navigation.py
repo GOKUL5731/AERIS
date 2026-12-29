@@ -137,6 +137,7 @@ def test_portal_question_cannot_move_to_remote(monkeypatch):
 
 def test_verified_memory_after_restart(monkeypatch,tmp_path):
     import subprocess, sys
+    from pathlib import Path
     from backend import portal_memory
     visits=[]
     def visit(job):
@@ -155,7 +156,7 @@ from pathlib import Path
 from backend import presence, portal_memory
 presence.DATA=Path(sys.argv[1])
 assert portal_memory.records()["northwind student portal"]["origins"]==["https://northwind.edu/"]*2
-''',str(tmp_path)],check=True,timeout=15)
+''',str(tmp_path)],cwd=Path(__file__).resolve().parents[1],check=True,timeout=15)
     sites._cache.clear()
     monkeypatch.setattr(sites,"search",lambda q:pytest.fail("Unexpected search"))
     monkeypatch.setattr(sites,"product_page",lambda u:(u,'<title>Northwind</title><a href="/new">Student Login</a>'))

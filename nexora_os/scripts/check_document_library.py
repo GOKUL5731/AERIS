@@ -101,6 +101,8 @@ def serve():
             live_watch.enabled = lambda: True
             monitor = live_watch.Monitor()
             threading.Thread(target=build_watch.run, args=(monitor, None, presence.check_stop,.25), daemon=True).start()
+        # Queue the browser's connection even while Uvicorn is starting.
+        sock.listen(128)
         print(port, flush=True)
         uvicorn.Server(uvicorn.Config(app, log_level="error")).run(sockets=[sock])
 
