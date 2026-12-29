@@ -1,7 +1,7 @@
 # Local AERIS migration
 
 AERIS runs at http://127.0.0.1:8000. Start it with the repository-root
-`AERIS.bat`. Execution journals, memories, goals and desktop control stay on the
+`Launch Aeris.cmd dashboard`. Execution journals, memories, goals and desktop control stay on the
 PC. Cloudflare credentials are not needed for this path.
 
 The existing Ollama installation starts when needed; no models are downloaded.

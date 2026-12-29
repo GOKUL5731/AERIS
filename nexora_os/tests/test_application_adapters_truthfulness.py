@@ -6,7 +6,8 @@ from backend.computer.app_adapters.cursor import CursorAdapter
 
 
 @pytest.mark.parametrize("adapter_type", [CursorAdapter, CodexAdapter, AntigravityAdapter])
-def test_adapter_does_not_claim_missing_application_is_installed(monkeypatch, adapter_type):
+def test_adapter_does_not_claim_missing_application_is_installed(monkeypatch, adapter_type, tmp_path):
+    monkeypatch.setenv("APPDATA",str(tmp_path))
     monkeypatch.setattr("shutil.which", lambda _: None)
     adapter = adapter_type()
     monkeypatch.setattr(adapter, "_running", lambda: [])

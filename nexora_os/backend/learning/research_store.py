@@ -31,6 +31,9 @@ class ResearchStore:
         )""")
         self._db.commit()
 
+    def close(self):
+        self._db.close()
+
     def create(self, question: str, *, required_capability: str = "", owner_approved: bool = False) -> dict[str, Any]:
         now = time.time()
         goal_id = f"research_{uuid.uuid4().hex[:16]}"
@@ -53,6 +56,8 @@ class ResearchStore:
         sources.append({"url": url, "title": str(source.get("title") or ""),
                         "license": str(source.get("license") or "UNREVIEWED"),
                         "reviewed": bool(source.get("reviewed", False)), "untrusted": True})
+        if source.get("excerpt"):
+            sources[-1]["excerpt"] = str(source["excerpt"])[:1700]
         now = time.time()
         self._db.execute("UPDATE research_goals SET sources=?, updated_at=? WHERE id=?", (json.dumps(sources), now, goal_id))
         self._db.commit()

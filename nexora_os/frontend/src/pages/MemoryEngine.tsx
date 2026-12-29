@@ -47,7 +47,6 @@ export default function MemoryEngine() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-headline-md font-headline-md text-on-surface font-semibold">Memory Engine</h1>
-            <span className="text-label-xs font-label-xs bg-surface-container-high text-primary/90 px-2 py-0.5 rounded font-mono">MEM v3.2</span>
           </div>
           <p className="text-body-sm font-body-sm text-on-surface-variant">Cognitive memory store across all types</p>
         </div>

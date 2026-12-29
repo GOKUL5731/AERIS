@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import AerisOrb from '../components/AerisOrb';
 import { useChat } from '../hooks/useChat';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { useQuery } from '@tanstack/react-query';
@@ -285,7 +286,15 @@ export default function Dialog() {
   }, [transcript, interimTranscript, isListening]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const pane=bottomRef.current?.parentElement
+    if(!pane)return
+    const frame=requestAnimationFrame(()=>{
+      const last=pane.querySelectorAll<HTMLElement>('.chat-entry').item(messages.length-1)
+      if(last&&last.offsetHeight>pane.clientHeight){
+        pane.scrollTop+=last.getBoundingClientRect().top-pane.getBoundingClientRect().top-8
+      }else pane.scrollTop=pane.scrollHeight
+    })
+    return ()=>cancelAnimationFrame(frame)
   }, [messages]);
 
   const sendText = async (textToSend: string) => {
@@ -379,18 +388,23 @@ export default function Dialog() {
   };
 
   return (
-    <main className="flex-1 flex flex-col h-[calc(100dvh-3.5rem)] pt-3 sm:pt-6 px-3 sm:px-8 relative overflow-hidden">
-      <div className="w-full max-w-5xl mx-auto flex flex-col flex-1 pb-40 sm:pb-36 overflow-y-auto gap-5 sm:gap-8">
+    <section aria-label="Chat" className="workspace-chat">
+      <div className="chat-title">
+        <h1>Chat</h1>
+        <AerisOrb phase={tts.isSpeaking ? 'Speaking' : isListening ? 'Listening' : isLoading ? 'Thinking' : 'Ready'} />
+        <button type="button" onClick={()=>bottomRef.current?.parentElement?.scrollTo({top:bottomRef.current.parentElement.scrollHeight})}>Latest ↓</button>
+      </div>
+      <div className="chat-history">
         {messages.map(msg => (
           msg.sender === 'user' ? (
-            <div key={msg.id} className="flex flex-col items-end gap-1.5">
-              <div className="max-w-[86vw] sm:max-w-2xl bg-surface-container-high/80 rounded-2xl rounded-tr-sm px-4 sm:px-5 py-3 sm:py-3.5 shadow-sm border border-outline-variant/20">
+            <div key={msg.id} className="chat-entry flex flex-col items-end gap-1.5">
+              <div className="max-w-[90%] bg-surface-container-high/80 rounded-2xl rounded-tr-sm px-4 sm:px-5 py-3 sm:py-3.5 shadow-sm border border-outline-variant/20">
                 <p className="text-on-surface text-[14px] leading-relaxed whitespace-pre-wrap">{msg.text}</p>
               </div>
               <span className="font-label-xs text-xs text-outline pr-1">{msg.timestamp}</span>
             </div>
           ) : (
-            <div key={msg.id} className="flex flex-col items-start gap-3">
+            <div key={msg.id} className="chat-entry flex flex-col items-start gap-3">
               <div className="flex items-center gap-2">
                 <div className="w-5 h-5 rounded-full bg-primary/20 flex items-center justify-center">
                   <span className="w-2 h-2 rounded-full bg-primary"></span>
@@ -398,13 +412,13 @@ export default function Dialog() {
                 <span className="font-headline-sm text-xs font-semibold text-primary uppercase tracking-wider">AERIS</span>
                 <span className="font-label-xs text-xs text-outline">• {msg.timestamp}</span>
               </div>
-              <div className="w-full bg-surface-container/50 border border-outline-variant/20 rounded-2xl p-4 sm:p-6 flex flex-col gap-4">
+              <div className="chat-answer">
                 <MarkdownReply text={msg.text} />
                 
                 <button
                   onClick={() => tts.speak(speechText(msg.text))}
                   disabled={!tts.isSupported}
-                  className="self-start text-xs text-outline hover:text-primary disabled:opacity-40 transition-colors"
+                  className="self-start text-xs text-outline hover:text-primary disabled:opacity-40 transition-colors px-2 py-2 min-h-9"
                 >
                   Speak this reply
                 </button>
@@ -422,7 +436,7 @@ export default function Dialog() {
       </div>
 
       {/* Input Area */}
-      <div className="absolute bottom-3 sm:bottom-5 left-0 right-0 px-3 sm:px-8 flex justify-center">
+      <div className="chat-controls">
         <div className="w-full max-w-5xl bg-surface-container-lowest border border-outline-variant/30 rounded-2xl p-2 shadow-lg flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-1">
             <span className="text-[11px] font-mono text-primary truncate">
@@ -531,6 +545,6 @@ export default function Dialog() {
           </div>
         </div>
       </div>
-    </main>
+    </section>
   );
 }

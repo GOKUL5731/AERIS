@@ -11,7 +11,7 @@ import { CognitionStatus, AERISApi, ProcessResult, StatusPayload, wsEventsUrl } 
 type AgentRow = { name: string; status: string; tools?: string[] };
 type WorkflowRow = { name: string; enabled: boolean; last_status?: string; step_count?: number };
 type MemoryItem = { summary?: string; content?: string };
-type BusEvent = { topic: string; payload: unknown; sequence: number };
+type BusEvent = { receivedAt?: number; topic: string; payload: unknown; sequence: number };
 type ModuleRow = { name: string; status: string; detail?: string };
 export type GCoreState =
   | "OFFLINE"
@@ -245,6 +245,9 @@ export function AERISProvider({ children }: { children: React.ReactNode }) {
         try {
           const data = JSON.parse(event.data);
           
+          if (data.type === "event" && data.topic && Number.isFinite(data.sequence)) {
+            data.events = [{topic:data.topic,payload:data.payload,sequence:data.sequence,receivedAt:Date.now()}];
+          }
           if (data.status) {
             setStatus(data.status);
             setVoiceState(data.status.voice_state ?? "idle");

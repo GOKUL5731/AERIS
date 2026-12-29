@@ -21,7 +21,6 @@ export default function KnowledgeGraph() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-headline-md font-headline-md text-on-surface font-semibold">Knowledge Graph</h1>
-            <span className="text-label-xs font-label-xs bg-surface-container-high text-primary/90 px-2 py-0.5 rounded font-mono">KG v2.0</span>
           </div>
           <p className="text-body-sm font-body-sm text-on-surface-variant">Semantic concept store with linked relationships</p>
         </div>

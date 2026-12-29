@@ -21,5 +21,6 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    rollupOptions: { input: ['index.html', 'companion.html', 'movie-guest.html', 'guide.html'] },
   },
 })

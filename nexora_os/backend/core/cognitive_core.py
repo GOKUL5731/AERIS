@@ -241,12 +241,12 @@ class CognitiveCoreRuntime:
             spec = self._build_agent_spec(text)
             created = self.agent_registry.create_agent(spec)
             agent_result = self.agent_registry.run_agent(created["agent_id"], {"project": "current project"})
-            return {"status": "ok", "mode": "agent_create", "result": {"created": created, "execution": agent_result}}
+            return {"status": "ok" if agent_result.get("ok") else "failed", "mode": "agent_create", "result": {"created": created, "execution": agent_result}}
         if intent == "workflow.run":
             workflow = self.workflow_engine.create_from_text(text)
             registered = self.workflow_engine.register_workflow(workflow)
             executed = self.workflow_engine.execute_workflow(workflow.workflow_id, {"text": text})
-            return {"status": "ok", "mode": "workflow", "result": {"registered": registered, "execution": executed}}
+            return {"status": "ok" if executed.get("ok") else "failed", "mode": "workflow", "result": {"registered": registered, "execution": executed}}
         if str(understood.get("intent", "")).startswith("vision"):
             vision_result = self.vision.analyze_current_view(
                 intent_hint=str(understood.get("intent", "")),

@@ -70,9 +70,9 @@ export const api = {
     fetchApi<{turns: any[], session_id: string}>(`/memory/conversations?session_id=${encodeURIComponent(session_id)}&limit=${limit}`),
 
   // Workflows
-  getWorkflows: () => fetchApi<{workflows: Workflow[], total: number}>('/workflows'),
-  createWorkflow: (text: string) => 
-    fetchApi<any>('/workflows', { method: 'POST', body: JSON.stringify({ text }) }),
+  getWorkflows: () => fetchApi<{workflows: Workflow[], total: number, conditions: string[]}>('/workflows'),
+  createWorkflow: (text: string, name:string, preview=false, previous?:string) =>
+    fetchApi<{workflow:Workflow;reply?:string}>('/workflows', { method: 'POST', body: JSON.stringify({ text, name, preview, previous }) }),
   getTasks: (limit: number = 50) => fetchApi<any>(`/tasks?limit=${limit}`),
   getAutomations: () => fetchApi<any>('/automations'),
   createAutomation: (prompt: string, schedule: string = 'manual') =>

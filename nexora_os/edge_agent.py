@@ -1907,10 +1907,11 @@ def _visual_action_step(command: str, target: str = "", native_handle: int | Non
     rank_target = profile.get("application_id", inspect_target)
     rank_control = control_identity(selected) if profile.get("application_id") else selected["name"]
     try:
-        methods = journal.rank_methods(rank_target, rank_control, ["pointer", "invoke"])
-        if selected.get("preferred_method") in methods:
-            methods.remove(selected["preferred_method"])
-            methods.insert(0, selected["preferred_method"])
+        # The planner breaks ties. Observed outcomes outrank a new suggestion.
+        available = ["pointer", "invoke"]
+        if selected.get("preferred_method") == "invoke":
+            available.reverse()
+        methods = journal.rank_methods(rank_target, rank_control, available)
         if any(word in command.casefold() for word in ("mouse", "pointer", "cursor")):
             methods = ["pointer"]
         for method in methods:
@@ -1925,11 +1926,12 @@ def _visual_action_step(command: str, target: str = "", native_handle: int | Non
                     observed_bounds={key: selected[key] for key in ("left", "top", "right", "bottom")}
                         if all(key in selected for key in ("left", "top", "right", "bottom")) else None)
             except Exception as exc:
-                outcome = {"ok": False, "input_sent": False, "verification": {
+                # An exception can occur after activation, during verification.
+                outcome = {"ok": False, "input_sent": None, "verification": {
                     "verified": False, "reason": str(exc)}}
             journal.record_method(rank_target, rank_control, method, verified(outcome), time.monotonic() - started)
             attempts.append({"method": method, **outcome})
-            if verified(outcome) or outcome.get("input_sent"):
+            if verified(outcome) or outcome.get("input_sent") is not False:
                 break
         if verified(outcome) and model_grounding and model_grounding.get('status') == 'PROPOSED':
             try:

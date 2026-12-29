@@ -1,0 +1,105 @@
+"""Run the actual app twice, with a disposable database and a fresh session."""
+from pathlib import Path
+import json
+import shutil
+from urllib.request import Request, build_opener, ProxyHandler
+from urllib.error import HTTPError
+
+ROOT=Path(__file__).resolve().parent
+
+
+# INSERT SERVER HELPER
+
+
+def call(session,method="GET",body=None,expected=200,path="/api/records",origin=None):
+    base,key=session
+    headers={"Authorization":"Bearer "+key,"Content-Type":"application/json","Origin":origin or base}
+    req=Request(base+path,None if body is None else json.dumps(body).encode(),headers,method=method)
+    try:
+        response=build_opener(ProxyHandler({})).open(req,timeout=4)
+    except HTTPError as error:
+        response=error
+    with response:
+        allowed = expected if isinstance(expected, tuple) else (expected,)
+        assert response.status in allowed,(method,path,response.status,expected)
+        assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
+        raw=response.read()
+        return json.loads(raw) if path=="/api/records" else raw
+
+
+def verify_slots(session, first):
+    from concurrent.futures import ThreadPoolExecutor
+    def slot(code, start="10:30", end="11:30", day="2032-02-29", resource="room  A"):
+        return {"values":[code,"Sam",resource,day,start,end]+first["values"][6:], "status":"Confirmed"}
+    for invalid in (slot("B","12:00"),slot("B","9:00"),slot("B",day="2031-02-29")):
+        call(session,"POST",invalid,422)
+    call(session,"POST",slot("B"),409)
+    for valid in (slot("C","11:00"),slot("D",resource="Room B"),slot("E",day="2032-03-01")):
+        call(session,"POST",valid,201)
+        saved=call(session)["records"][0]
+        call(session,"PUT",{**saved,**slot("F")},409)
+        call(session,"DELETE",saved)
+    first["status"]="Cancelled"
+    call(session,"PUT",first)
+    def attempt(code):
+        result=call(session,"POST",slot(code),(201,409))
+        if isinstance(result,dict):
+            return result["id"]
+        assert result.startswith("Already booked")
+        return None
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        ids=list(pool.map(attempt,["M","N","O","P"]))
+    assert sum(bool(i) for i in ids)==1
+    winner,cancelled=call(session)["records"]
+    assert winner["id"] in ids and cancelled["status"]=="Cancelled"
+    call(session,"PUT",{**cancelled,"status":"Confirmed"},409)
+    call(session,"DELETE",winner)
+    call(session,"PUT",{**cancelled,"status":"Confirmed"})
+
+
+def verify():
+    with tempfile.TemporaryDirectory() as location:
+        folder=Path(location)
+        for name in ("app.py","main.js","style.css","index.html","schema.sql","project.json"):
+            shutil.copyfile(ROOT/name,folder/name)
+        with running(folder) as session:
+            for path in ("/","/main.js","/style.css"):
+                assert call(session,path=path)==(folder/(path[1:] or "index.html")).read_bytes()
+            call((session[0],"invalid"),expected=401)
+            call(session,origin="https://example.invalid",expected=403)
+            call(session,path="/records.sqlite3",expected=404)
+            start=call(session)
+            assert start["records"]==[]
+            spec=start["project"]
+            data={"values":["A001","Example"]+[""]*(len(spec["fields"])-2),"status":spec["states"][0]}
+            booking = spec.get("kind")=="booking"
+            if booking:
+                data["values"][2:6]=["Room A","2032-02-29","10:00","11:00"]
+            call(session,"POST",{},422)
+            call(session,"POST",{**data,"status":"unknown"},422)
+            call(session,"POST",data,201)
+            call(session,"POST",data,409)
+            row=call(session)["records"][0]
+            assert row["values"]==data["values"]
+            row["status"]=spec["states"][1]
+            call(session,"PUT",row)
+            call(session,"PUT",row,409)
+            call(session,"DELETE",row,409)
+        with running(folder) as second:
+            call((second[0],session[1]),expected=401)
+            persisted=call(second)["records"][0]
+            assert persisted["status"]==row["status"] and persisted["revision"]==2
+            if booking:
+                verify_slots(second,persisted)
+                persisted=call(second)["records"][0]
+            call(second,"DELETE",persisted)
+            assert not call(second)["records"]
+    print(json.dumps({"ok":True,"verified":["assets","session","origin","private files","validation",
+        "create","duplicates","edit","stale edits","restart","persistence","delete"] + (["overlap","adjacent","cancel","reactivation","concurrent writers","dates"] if booking else [])}))
+
+
+if __name__=="__main__":
+    if not __debug__:
+        raise SystemExit("Run checks with assertions enabled")
+    verify()
+

@@ -73,3 +73,25 @@ backups/
 # OS
 .DS_Store
 Thumbs.db
+
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.db*
+*.sqlite*
+*.log
+*.pyc
+__pycache__/
+.venv*/
+venv/
+node_modules/
+build/
+dist/
+target/
+.next/
+.dart_tool/
+local.properties
+google-services.json
+extension.config.json

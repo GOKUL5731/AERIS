@@ -8,6 +8,11 @@ from enum import Enum
 from typing import Any
 
 
+def is_connection_check(text: str) -> bool:
+    greeting = " ".join(text.casefold().split()).strip(" .!?,")
+    return bool(re.fullmatch(r"(?:(?:hey |hi )?(?:aeris|mira|kai)[, ]+)?(?:test(?:ing)?(?: one two(?: three)?)?|ping|are you (?:there|online|responding)|can you (?:hear|read) me)", greeting))
+
+
 class Intent(str, Enum):
     GENERAL_CHAT = "GENERAL_CHAT"
     QUESTION = "QUESTION"
@@ -66,6 +71,11 @@ class HumanResponseEngine:
 
     def __init__(self) -> None:
         self._sessions: dict[str, dict[str, Any]] = {}
+
+    @classmethod
+    def is_greeting(cls, lowered: str) -> bool:
+        greeting = re.sub(r"[, ]+(?:there|aeris|mira|kai)$", "", lowered.strip(" .!?,"))
+        return greeting in cls._GREETINGS or greeting == "hallo"
 
     def classify(self, text: str) -> Intent:
         lowered = self._normalize(text)
@@ -174,8 +184,10 @@ class HumanResponseEngine:
         knowledge: Any | None,
         memory: Any | None,
     ) -> str:
-        tokens = set(re.findall(r"[\w\u0B80-\u0BFF]+", lowered, flags=re.UNICODE))
-        if lowered in self._GREETINGS or (bool(tokens & self._GREETINGS) and len(tokens) <= 3):
+        greeting = lowered.strip(" .!?,")
+        if is_connection_check(greeting):
+            return "I received your message. I'm here."
+        if self.is_greeting(lowered):
             return "Hi. I'm here and ready."
         if lowered in {"how are you", "how are you?", "how are you doing", "how are you doing?"}:
             return "I'm running normally and ready to help."

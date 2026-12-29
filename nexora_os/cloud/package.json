@@ -17,6 +17,11 @@
     "wrangler": "latest"
   },
   "dependencies": {
-    "jose": "^6.2.12"
+    "@block65/webcrypto-web-push": "2.0.0",
+    "decimal.js": "10.6.0",
+    "jose": "^6.2.12",
+    "jsqr": "1.4.0",
+    "onnxruntime-web": "1.31.1",
+    "papaparse": "5.7.2"
   }
 }

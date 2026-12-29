@@ -370,7 +370,26 @@ class PlannerAgent(BaseAgent):
   ],
   "summary": "<one sentence summary of the plan>"
 }
+Use at most eight steps and refer only to earlier step IDs.
 Output JSON only. No extra text."""
+
+    @staticmethod
+    def valid_plan(plan):
+        if not isinstance(plan,list) or not 1<=len(plan)<=8:
+            return False
+        seen=set()
+        for step in plan:
+            if not isinstance(step,dict) or not all(
+                isinstance(step.get(k),str) and step[k].strip() and len(step[k])<=limit
+                for k,limit in (("id",64),("action",100),("description",600))
+            ):
+                return False
+            dependencies=step.get("dependencies")
+            if (step["id"] in seen or not isinstance(dependencies,list) or len(dependencies)>8 or
+                    any(not isinstance(dep,str) or dep not in seen for dep in dependencies)):
+                return False
+            seen.add(step["id"])
+        return True
 
     async def execute(self, task: dict[str, Any], context: list[dict[str, Any]]) -> dict[str, Any]:
         from ..staging.llm import OllamaClient
@@ -394,11 +413,13 @@ Output JSON only. No extra text."""
                     parsed = _json.loads(json_match.group())
                     plan = parsed.get("plan", [])
                     summary = parsed.get("summary", f"Plan ready for: {goal}")
-                    if plan:
+                    if self.valid_plan(plan):
                         self.memory.store(goal, "episodic", ["planner", "goal"])
                         return {
                             "ok": True,
-                            "message": summary,
+                            "message": f"Plan ready for {goal}",
+                            "summary": str(summary)[:600],
+                            "verification_required": True,
                             "plan": plan,
                             "context_count": len(context),
                             "llm_powered": True,

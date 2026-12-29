@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import time
+import re
+from pathlib import Path
 import uuid
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 from ..core import DebugLogger, EventBus
 
@@ -26,32 +28,70 @@ class AgentSpec:
 
 
 class RuntimeAgent:
-    def __init__(self, agent_id: str, spec: AgentSpec) -> None:
+    def __init__(self, agent_id: str, spec: AgentSpec, worker: Callable | None = None) -> None:
+        self._worker = worker
         self.agent_id = agent_id
         self.spec = spec
         self.created_at = time.time()
         self.health_state = "ready"
         self.executions = 0
+        self.snapshots = {}
 
     def run(self, payload: dict[str, Any]) -> dict[str, Any]:
         self.executions += 1
+        if self._worker:
+            # Workers are bound by the host when it creates an agent. A model or
+            # serialized definition cannot choose an import path or a callable.
+            try:
+                outcome = self._worker(payload)
+                self.health_state = "ready" if outcome.get("ok") else "failed"
+                return {**outcome, "agent_id":self.agent_id}
+            except Exception:
+                self.health_state = "failed"
+                raise
+        if self.spec.model == "aeris-local-report":
+            from ..live_reports import report
+            return {"ok":True, "agent_id":self.agent_id, "action":"local.report",
+                    "summary":report(self.spec.tools,payload)}
         objective = self.spec.objective.lower()
-        if "monitor" in objective and "project" in objective:
+        if "monitor" in objective and "project" in objective and "project.monitor" in self.spec.capabilities:
             project = str(payload.get("project", "current project"))
-            return {
-                "ok": True,
-                "agent_id": self.agent_id,
-                "action": "project.monitor",
-                "project": project,
-                "summary": f"Monitoring enabled for {project}.",
-            }
-        return {
-            "ok": True,
-            "agent_id": self.agent_id,
-            "action": "general.execute",
-            "summary": f"Agent {self.spec.name} executed objective.",
-            "payload": payload,
-        }
+            if "filesystem.read" not in self.spec.tools or "read" not in self.spec.permissions:
+                return {"ok":False,"error":"Project read access was not granted."}
+            if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9 _-]{0,100}", project):
+                return {"ok":False,"error":"Select a project name, not a path."}
+            base = (Path.home() / "Aeris Projects").resolve()
+            root = base if project=="current project" else (base/project).resolve()
+            if not root.is_relative_to(base):
+                return {"ok":False,"error":"Project outside the allowed workspace."}
+            previous=self.snapshots.get(project)
+            try:
+                files={}
+                if root.is_dir():
+                    for file in root.iterdir():
+                        if file.is_symlink() or file.resolve().parent!=root:
+                            continue
+                        item=file.stat()
+                        files[file.name]=(item.st_size,item.st_mtime_ns)
+                        if len(files)>=500:
+                            break
+                added,removed,changed=0,0,0
+                if previous is not None:
+                    added=len(files.keys()-previous.keys())
+                    removed=len(previous.keys()-files.keys())
+                    changed=sum(files[k]!=previous[k] for k in files.keys() & previous.keys())
+                self.snapshots[project]=files
+                state="sampled" if root.is_dir() else "waiting_for_folder"
+                summary=(f"Checked {len(files)} entries in {project}." if state=="sampled"
+                         else f"No folder named {project} found in Aeris Projects.")
+                return {"ok":True,"agent_id":self.agent_id,"action":"project.monitor",
+                        "project":project,"state":state,"entries":len(files),
+                        "delta":{"added":added,"removed":removed,"changed":changed},
+                        "first_sample":previous is None,"summary":summary}
+            except OSError as exc:
+                return {"ok":False,"error":type(exc).__name__,"action":"project.monitor"}
+        return {"ok":False,"agent_id":self.agent_id,"action":"general.execute",
+                "error":"No tool implementation is registered for this objective."}
 
     def health(self) -> dict[str, Any]:
         return {
@@ -74,10 +114,10 @@ class AgentRegistry:
         self.log.started()
         self.bus.publish("agent_registry.started", {}, source="agent_registry")
 
-    def create_agent(self, spec: AgentSpec) -> dict[str, Any]:
+    def create_agent(self, spec: AgentSpec, *, worker: Callable | None = None) -> dict[str, Any]:
         self._validate_spec(spec)
         agent_id = f"agent-{uuid.uuid4().hex[:10]}"
-        runtime = RuntimeAgent(agent_id, spec)
+        runtime = RuntimeAgent(agent_id, spec, worker)
         self._agents[agent_id] = runtime
         payload = {
             "agent_id": agent_id,

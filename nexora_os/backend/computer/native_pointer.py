@@ -18,6 +18,23 @@ class Input(ctypes.Structure):
     _fields_ = [('type', wintypes.DWORD), ('payload', InputUnion)]
 
 
+def click_once(down, up, api=None):
+    """Queue one press/release pair. Never reissue a partially delivered press."""
+    api = api or ctypes.windll.user32
+    batch = (Input * 2)()
+    batch[0].mi.dwFlags = down
+    batch[1].mi.dwFlags = up
+    size = ctypes.sizeof(Input)
+    sent = api.SendInput(2, batch, size)
+    if sent == 2:
+        return
+    if sent == 1:
+        release = (Input * 1)(batch[1])
+        if api.SendInput(1, release, size) != 1:
+            raise InterruptedError("Windows did not confirm the mouse release.")
+    raise InterruptedError("Incomplete pointer input.")
+
+
 class NativePointer:
     def __init__(self, api=None):
         self.api = api or ctypes.windll.user32

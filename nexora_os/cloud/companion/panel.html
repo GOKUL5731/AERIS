@@ -1,0 +1,401 @@
+const pc=$('#pc'),resultBox=$('#pcStatus'),controls=$('#controls'),stats=$('#stats')
+let pollTimer,tab='',monitorId=0,working=false
+const pages={
+ Overview:[],Runs:[],Browsers:[],
+ Network:['Check my PC network','Fix my PC network','Enable Windows firewall'],
+ Apps:['Calculator','Notepad','Paint','File Explorer','Edge','Chrome','VS Code','Task Manager'],
+ Media:['Volume down','Volume up','Play or pause','Toggle mute','Previous track','Next track'],
+ Tasks:['List tasks','List reminders','Daily briefing','Firewall status']
+}
+function renderBody(){
+ if(avatar)avatar.show($('#stage'),person.value,'stand',true,busy,voiceLevel,voicePhase,voiceMood)
+}
+function hideBody(){
+ avatar?.close();avatar=null;$('#stage').hidden=true;$('.orb').hidden=false
+ $('#avatar').textContent='3D view'
+ animate()
+}
+$('#avatar').onclick=async()=>{
+ if(!key)return promptKey()
+ if(avatar)return hideBody()
+ state('Loading 3D view…')
+ try{
+  const module=await import('/body.js')
+  if(!key)return
+  avatar=module
+  cancelAnimationFrame(frame);$('.orb').hidden=true;$('#stage').hidden=false
+  $('#avatar').textContent='Orb';renderBody();state()
+ }catch{hideBody();state('Could not load 3D. Check the PC connection and reload.')}
+}
+function metric(title,value,percent){
+ const box=document.createElement('div'),label=document.createElement('small'),amount=document.createElement('strong')
+ label.textContent=title;amount.textContent=value;box.append(label,amount)
+ if(typeof percent==='number'){
+  const bar=document.createElement('progress');bar.max=100;bar.value=percent;bar.setAttribute('aria-label',title);box.append(bar)
+ }
+ stats.append(box)
+}
+async function monitor(){
+ clearTimeout(pollTimer)
+ if(!pc.open||tab!=='Overview'||document.hidden)return
+ const id=++monitorId
+ try{
+  const m=await request('/monitor','',{})
+  if(id!==monitorId)return
+  stats.replaceChildren()
+  metric('CPU',m.cpu+'%',m.cpu);metric('Memory',m.ram+'%',m.ram)
+  if(m.network){
+   const rate=n=>n>=1048576?(n/1048576).toFixed(1)+' MiB/s':(n/1024).toFixed(1)+' KiB/s'
+   metric('Receiving',rate(m.network.received));metric('Sending',rate(m.network.sent))
+  }
+  for(const [i,g] of (m.graphics||[]).entries()){
+   const label=m.graphics.length>1?'GPU '+(i+1):'GPU'
+   metric(label+(g.temp==null?'':' · '+g.temp+' °C'),g.busy==null?'Unavailable':g.busy+'%',g.busy)
+   metric('Video memory',g.total?(g.used/1024).toFixed(1)+' / '+(g.total/1024).toFixed(1)+' GiB':'Unavailable',g.total?100*g.used/g.total:null)
+  }
+  metric('System drive',m.disk+'%',m.disk);metric('Free space',m.free+' GiB')
+  metric('Uptime',Math.floor(m.uptime/3600)+'h '+Math.floor(m.uptime%3600/60)+'m')
+  metric(m.charging?'Charging':'Battery',m.battery===null?'AC power':m.battery+'%')
+  resultBox.textContent='Updated '+new Date().toLocaleTimeString()+' · Refreshes every 10 seconds'
+ }catch(err){
+  if(id!==monitorId)return
+  stats.replaceChildren();resultBox.textContent=err.message
+  if(err.status===401)disconnect()
+ }
+ if(id===monitorId)pollTimer=setTimeout(monitor,10000)
+}
+let viewId='',viewTimer
+function endView(){
+ const id=viewId
+ viewId=''
+ clearTimeout(viewTimer)
+ $('#sharedWindow').removeAttribute('src')
+ $('#sharedWindow').hidden=true
+ if(id)void request('/screen','',{id,action:'stop'}).catch(()=>{})
+}
+function screenPanel(message=''){
+ controls.replaceChildren()
+ const b=document.createElement('button')
+ b.textContent=viewId?'Stop viewing':'Request window'
+ b.onclick=()=>{
+  if(viewId){endView();screenPanel('Sharing stopped.');return}
+  viewId=crypto.randomUUID().replace(/-/g,'')
+  screenPanel('Requesting permission…')
+  void screenFrame(viewId,'start')
+ }
+ controls.append(b)
+ resultBox.textContent=message||'View one Windows window through Cloudflare for up to five minutes. Choose the window on your PC. No remote input is sent.'
+}
+async function screenFrame(id,action){
+ if(!id||id!==viewId||document.hidden||!pc.open||tab!=='Screen')return
+ const controller=new AbortController()
+ const timeout=setTimeout(()=>controller.abort(),7000)
+ try{
+  const data=await request('/screen','',{id,action},controller.signal)
+  if(viewId!==id||!pc.open||tab!=='Screen'||document.hidden)return
+  const image=$('#sharedWindow')
+  if(data.state==='live'&&typeof data.jpeg==='string'&&data.jpeg.length<=327680){
+   image.src='data:image/jpeg;base64,'+data.jpeg
+   image.hidden=false
+   resultBox.textContent='Live · '+data.remaining+'s remaining · Updated '+new Date().toLocaleTimeString()
+  }else{
+   image.hidden=true;image.removeAttribute('src')
+   if(data.state==='waiting'){
+    resultBox.textContent='Code '+data.code+' · Right-click the Aeris tray icon on Windows. Choose “Share a window” with this code, then select the window and confirm.'
+   }else if(data.state==='paused'){
+    resultBox.textContent='Paused · Bring the selected window to the front on your PC. Some apps block capture.'
+   }else{
+    endView()
+    screenPanel(data.state==='busy'?'Another window session is active.':'Window sharing ended. You can request again.')
+    return
+   }
+  }
+  viewTimer=setTimeout(()=>screenFrame(id,'frame'),data.state==='waiting'?2000:1100)
+ }catch(err){
+  if(viewId!==id)return
+  endView()
+  screenPanel(err.name==='AbortError'?'PC response timed out. Request again.':err.message)
+  if(err.status===401)disconnect()
+ }finally{clearTimeout(timeout)}
+}
+function suspendView(){
+ if(!viewId)return
+ endView()
+ if(pc.open&&tab==='Screen')screenPanel('Sharing stopped when you left Aeris.')
+}
+window.addEventListener('pagehide',suspendView)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendView()})
+function page(name){
+ endView()
+ monitorId++;clearTimeout(pollTimer);tab=name;stats.replaceChildren();controls.replaceChildren()
+ for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-pressed',String(b.textContent===name))
+ if(name==='Screen'){screenPanel();return}
+ if(name==='Runs'){resultBox.textContent='Checking automation history…';heartbeat();return}
+ if(name==='Browsers'){resultBox.textContent='Checking linked devices…';heartbeat();return}
+ if(name==='Overview'){resultBox.textContent='Checking your PC…';monitor();return}
+ resultBox.textContent=working?'Waiting for your PC…':'Choose a command. Approve it on the PC if prompted.'
+ for(const command of pages[name]){
+  const b=document.createElement('button');b.textContent=command;b.disabled=working
+  b.onclick=async()=>{
+   if(working)return
+   working=true;page(name)
+   try{
+    const text=name==='Apps'?'Open '+command:command
+    const answer=await request('/turn','',{text,person:person.value,language:$('#lang').value,register:$('#tone').value})
+    if(pc.open&&tab===name)resultBox.textContent=answer.reply
+   }catch(err){
+    if(err.status===401)disconnect()
+    else if(pc.open&&tab===name)resultBox.textContent=err.message
+   }finally{
+    working=false
+    for(const btn of controls.children)btn.disabled=false
+   }
+  }
+  controls.append(b)
+ }
+}
+for(const b of document.querySelectorAll('.tabs button'))b.onclick=()=>page(b.textContent)
+$('#computer').onclick=()=>{if(!key)return promptKey();pc.showModal();page('Overview')}
+pc.onclose=()=>{endView();monitorId++;clearTimeout(pollTimer);stats.replaceChildren();resultBox.textContent=''}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){monitor();heartbeat()}})
+let sessionCheck=0
+async function restore(){
+ clearTimeout(retryTimer)
+ const before=seqPair,check=++sessionCheck
+ try{
+  const result=await request('/session','',{})
+  if(before===seqPair&&check===sessionCheck&&result.paired){
+   const changed=offline!==!!result.cloud
+   key=true;setOffline(!!result.cloud)
+   if(!changed&&!voicePhase&&!busy)state()
+   if(!offline)heartbeat()
+   if(location.search==='?reminders=1'){history.replaceState(null,'',location.pathname);openReminders()}
+   else if(location.search==='?briefing=1'){history.replaceState(null,'',location.pathname);$('#openBriefing').click()}
+   else void refreshReminderNotice()
+  }
+ }catch(err){
+  if(before!==seqPair||check!==sessionCheck)return
+  if(err.status===401){if(key)disconnect();return}
+  state('PC offline · Retrying…')
+  retryTimer=setTimeout(restore,15000)
+ }
+}
+const scan=location.hash.match(/^#pair=([\w-]{32})$/)
+if(location.hash)history.replaceState(null,'',location.pathname)
+if(scan){promptKey();keyInput.value=scan[1];register()}else restore()
+const share=$('#share'),alerts=$('#notifyRuns'),notice=$('#runNotice')
+const ruleNames={downloads:'Download',pdf:'PDF summary',tables:'Spreadsheet report',daily:'Daily report',weekly:'Weekly report'}
+const statuses={pending:'Waiting',running:'Running',done:'Done',failed:'Failed',cancelled:'Cancelled',interrupted:'Interrupted'}
+let knownRuns=null
+function clearAlerts(){notice.hidden=true;knownRuns=null}
+function displayRuns(snapshot,show){
+ if(!snapshot){clearAlerts();if(show){controls.replaceChildren();resultBox.textContent='On Windows, right-click Aeris and enable “Share automation status with paired devices”.'}return}
+ const completed=snapshot.events.filter(e=>['done','failed','interrupted'].includes(e.status))
+ const ids=completed.map(e=>[e.rule,e.time,e.status].join('/'))
+ if(knownRuns&&alerts.checked&&ids.some(id=>!knownRuns.has(id))&&!show&&completed.length){
+  const entry=completed[ids.findIndex(id=>!knownRuns.has(id))]
+  notice.textContent=ruleNames[entry.rule]+' · '+statuses[entry.status]+' — View runs'
+  notice.hidden=false
+ }
+ knownRuns=new Set(ids)
+ if(!show)return
+ notice.hidden=true;controls.replaceChildren()
+ for(const entry of snapshot.events){
+  const row=document.createElement('div'),details=document.createElement('div'),date=document.createElement('small'),status=document.createElement('span')
+  row.className='run';row.dataset.status=entry.status
+  details.textContent=ruleNames[entry.rule]
+  date.textContent=new Date(entry.time*1000).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+  status.textContent=statuses[entry.status];details.append(date);row.append(details,status);controls.append(row)
+ }
+ const rules=snapshot.active.map(k=>ruleNames[k]).join(', ')
+ resultBox.textContent=(snapshot.enabled?'Enabled':'Paused')+' · '+(rules||'No active rules')+(snapshot.events.length?'':' · No runs yet')
+}
+notice.onclick=()=>{pc.showModal();page('Runs')}
+alerts.onchange=()=>{clearAlerts();if(alerts.checked)heartbeat()}
+async function heartbeat(target,action){
+ if(!key||document.hidden)return
+ if(offline){restore();return}
+ const list=pc.open&&tab==='Browsers'
+ const runs=pc.open&&tab==='Runs',history=runs||alerts.checked
+ try{
+  const data=await request('/devices','',{list,share:share.checked,target,action,history})
+  if(!key)return
+  if(history)displayRuns(data.history,runs&&pc.open&&tab==='Runs')
+  if(data.action&&share.checked){
+   if(data.action==='orb')hideBody()
+   else{
+    person.value=data.action==='kai'?'man':'woman'
+    if(!avatar)await $('#avatar').onclick()
+    else renderBody()
+    state()
+   }
+  }
+  if(!list||!pc.open||tab!=='Browsers')return
+  controls.replaceChildren()
+  for(const d of data.devices){
+   const row=document.createElement('div');row.className='peer'
+   row.textContent=d.name+' · '+d.id.slice(0,6)+' · '+(d.self?'This device':d.online?'Online':'Offline')
+   controls.append(row)
+   if(!d.self&&d.online&&d.shared)for(const mode of ['Orb','Mira','Kai']){
+    const b=document.createElement('button');b.textContent='Show '+mode
+    b.onclick=()=>heartbeat(d.id,mode.toLowerCase())
+    controls.append(b)
+   }
+  }
+  resultBox.textContent=action?'Sent. The other browser will check for updates within 20 seconds.':'View controls appear when the other browser allows them in settings.'
+ }catch(err){
+  if(err.status===503)restore()
+  if(err.status===401)disconnect()
+  else if(pc.open&&((runs&&tab==='Runs')||(list&&tab==='Browsers'))){controls.replaceChildren();resultBox.textContent=err.message}
+ }
+}
+share.onchange=()=>heartbeat()
+setInterval(()=>heartbeat(),20000)
+
+const reminderBox=$('#cloudReminders'),reminderStatus=$('#reminderStatus'),reminderForm=$('#reminderForm')
+const pushButton=$('#pushReminders'),reminderRows=$('#reminderRows')
+let reminderTimer,reminderVisit=0,pushRegistration,publicKey,subscribed=false
+const cloudReminders=data=>request('/cloud/reminders','',data)
+const reminderNotice=$('#reminderNotice')
+let dueTimer,dueGeneration=0
+function clearReminderNotice(){
+ dueGeneration++
+ clearTimeout(dueTimer)
+ reminderNotice.hidden=true
+ reminderNotice.textContent=''
+}
+async function refreshReminderNotice(){
+ if(!key||document.hidden||reminderBox.open)return
+ const token=++dueGeneration
+ clearTimeout(dueTimer)
+ try{
+  const data=await cloudReminders({action:'summary'})
+  if(token!==dueGeneration||!key||reminderBox.open)return
+  reminderNotice.hidden=!data.count
+  reminderNotice.textContent=data.count===1?'1 reminder due':data.count+' reminders due'
+  if(data.next)dueTimer=setTimeout(refreshReminderNotice,Math.min(2147483647,Math.max(500,data.next-data.now+300)))
+ }catch{
+  if(token===dueGeneration&&key)dueTimer=setTimeout(refreshReminderNotice,60000)
+ }
+}
+reminderNotice.onclick=openReminders
+function drawReminders(data,message=''){
+ const items=data.items
+ subscribed=data.enabled
+ pushButton.textContent=subscribed?'Turn off notifications':'Enable notifications'
+ reminderStatus.textContent=message||(items.length?'Times shown in your device’s time zone.':'No reminders scheduled.')
+ reminderRows.replaceChildren()
+ for(const item of items){
+  const row=document.createElement('article'),title=document.createElement('strong'),detail=document.createElement('div')
+  title.textContent=item.title
+  const due=item.due<=data.now
+  detail.textContent='#'+item.id+' · '+new Date(item.due).toLocaleString()+(due?' · Due':'')
+  const button=(label,action)=>{
+   const b=document.createElement('button')
+   b.textContent=label;b.onclick=()=>changeReminder({action,id:item.id})
+   return b
+  }
+  row.append(title,detail,button(due?'Done':'Cancel','cancel'))
+  if(due)row.append(button('Snooze 10 min','snooze'))
+  reminderRows.append(row)
+ }
+ clearTimeout(reminderTimer)
+ const upcoming=items.find(r=>r.due>data.now)
+ if(upcoming)reminderTimer=setTimeout(()=>changeReminder({action:'list'}),Math.min(2147483647,upcoming.due-data.now+500))
+}
+let changingReminder=false
+async function changeReminder(data){
+ if(changingReminder||!reminderBox.open)return
+ const visit=reminderVisit
+ changingReminder=true
+ clearTimeout(reminderTimer)
+ for(const b of reminderBox.querySelectorAll('form button,article button,form input'))b.disabled=true
+ try{
+  const receipt=data.action==='list'?null:await taskReceipt(JSON.stringify(data),true)
+  const result=await cloudReminders({...data,requestId:receipt?.id})
+  if(receipt&&result.requestId===receipt.id)sessionStorage.removeItem(receipt.name)
+  if(visit!==reminderVisit)return
+  if(data.action==='add')reminderForm.reset()
+  drawReminders(result,result.duplicate?'Request already handled. Check the current list.':data.action==='add'?'Reminder saved in Aeris Cloud.':'')
+ }catch(err){
+  if(visit===reminderVisit)reminderStatus.textContent=err.message||'Check your list before retrying.'
+ }finally{
+  if(visit===reminderVisit){
+   changingReminder=false
+   for(const b of reminderBox.querySelectorAll('form button,article button,form input'))b.disabled=false
+  }
+ }
+}
+reminderForm.onsubmit=e=>{
+ e.preventDefault()
+ const due=new Date($('#reminderDue').value).getTime()
+ const title=$('#reminderTitle').value.trim()
+ if(!title||!(due>Date.now())){reminderStatus.textContent='Enter a reminder and a future time.';return}
+ void changeReminder({action:'add',title,due})
+}
+async function preparePush(visit){
+ if(!navigator.serviceWorker||!window.PushManager||!window.Notification){
+  $('#pushHint').textContent='For iPhone notifications, open Aeris from the Home Screen on iOS 16.4 or later.'
+  return
+ }
+ try{
+  await navigator.serviceWorker.register('/reminder-worker.js')
+  const [registration,keys]=await Promise.all([navigator.serviceWorker.ready,cloudReminders({action:'key'})])
+  if(visit!==reminderVisit)return
+  pushRegistration=registration
+  const encoded=keys.publicKey.replaceAll('-','+').replaceAll('_','/')
+  publicKey=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
+  pushButton.disabled=false
+ }catch{if(visit===reminderVisit)$('#pushHint').textContent='Notifications are unavailable. You can still check your reminders here.'}
+}
+pushButton.onclick=async()=>{
+ const visit=reminderVisit
+ pushButton.disabled=true
+ try{
+  let data
+  if(subscribed){
+   data=await cloudReminders({action:'unsubscribe'})
+   const sub=await pushRegistration.pushManager.getSubscription()
+   if(sub)await sub.unsubscribe()
+  }else{
+   const sub=await pushRegistration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:publicKey})
+   if(visit!==reminderVisit||!key)return
+   data=await cloudReminders({action:'subscribe',subscription:sub.toJSON()})
+  }
+  if(visit===reminderVisit)drawReminders(data,data.enabled?'Notifications enabled.':'Notifications disabled.')
+ }catch(err){
+  if(visit===reminderVisit)reminderStatus.textContent=err.name==='NotAllowedError'?'Allow notifications in your device settings.':err.message
+ }finally{if(visit===reminderVisit)pushButton.disabled=false}
+}
+function openReminders(){
+ if(!key)return promptKey()
+ if(reminderBox.open)return
+ $('#options').close()
+ clearReminderNotice()
+ reminderBox.showModal()
+ reminderStatus.textContent='Loading reminders…'
+ pushButton.disabled=true
+ const visit=++reminderVisit
+ void changeReminder({action:'list'}).then(()=>{if(visit===reminderVisit)void preparePush(visit)})
+}
+$('#openReminders').onclick=openReminders
+reminderBox.onclose=()=>{
+ reminderVisit++;changingReminder=false;clearTimeout(reminderTimer)
+ reminderRows.replaceChildren();reminderForm.reset()
+ void refreshReminderNotice()
+ for(const field of reminderBox.querySelectorAll('form input,form button'))field.disabled=false
+}
+navigator.serviceWorker?.addEventListener('message',event=>{
+ if(event.data==='aeris-briefing'&&key){
+  if(briefDialog.open)void loadBriefing()
+  else $('#openBriefing').click()
+ }
+ if(event.data==='aeris-reminders'&&key){
+  if(reminderBox.open)void changeReminder({action:'list'})
+  else openReminders()
+ }
+})
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&reminderBox.open)void changeReminder({action:'list'})
+ else if(!document.hidden)void refreshReminderNotice()
+})

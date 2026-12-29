@@ -1,0 +1,1484 @@
+<!doctype html>
+<html lang="en" data-theme="ember">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#0b0909">
+<meta name="apple-mobile-web-app-title" content="Aeris">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=ember">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="48x48" href="/aeris-48.png">
+<title>Aeris</title>
+<style nonce="__nonce__">
+*{box-sizing:border-box}html{color-scheme:dark;font:16px/1.5 "Segoe UI",system-ui,sans-serif;color:#fff5ee;background:#0b0909}
+body{margin:0;height:var(--keyboard-height,100dvh);display:flex;flex-direction:column;background:radial-gradient(ellipse closest-side,#2a140a80,transparent)}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(#ff83351b .7px,transparent 1px) center/27px 27px;mask-image:radial-gradient(ellipse,#000,transparent 81%)}
+header,nav,.brand,button,form,.state,.row,footer{display:flex;align-items:center}
+header,.row{justify-content:space-between}header{padding:calc(10px + env(safe-area-inset-top)) clamp(14px,3vw,44px) 10px;z-index:1}
+.brand{font-size:18px;letter-spacing:3px;font-weight:800;gap:10px}.brand svg{width:29px;height:29px;fill:#ff7629;stroke:none}
+button,input,select{font:inherit;color:inherit;border:none;background:none;min-width:0}button{justify-content:center;gap:8px;cursor:pointer;color:#d6c2b5;padding:0 11px;min-height:40px;border-radius:13px;font-size:14px;font-weight:500}
+button:hover{background:#ffb06815;color:white}button:disabled{cursor:default;opacity:.47}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffad62;outline-offset:2px}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#pairButton{font-size:13px;color:#ffbf7a}#pairButton:before{content:"";width:6px;height:6px;border-radius:100%;border:1px solid #ff9c46}
+.paired #pairButton:before{background:#ffad4c;box-shadow:0 0 9px #ff8e25}
+main{flex:1;min-height:0;width:min(690px,calc(100% - 30px));margin:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 0 max(5dvh,env(safe-area-inset-bottom));position:relative}
+.orb{width:min(100%,56svh,510px);position:relative;aspect-ratio:1;flex:none}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+.state{gap:10px;justify-content:center;min-height:37px;text-align:center;font-size:13px;color:#d7c4b7;margin:0 0 8px}
+#messages{width:100%;overflow:auto;scrollbar-width:thin;padding:0 8px;overflow-wrap:anywhere;white-space:pre-wrap}
+#messages:empty{display:none}.chatting #messages{flex:1}.chatting .orb{width:64px}.chatting main{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+article{margin:10px 0 14px;line-height:1.52;font-size:14px}article strong{display:block;font-size:13px;color:#ffae65;margin-bottom:4px}
+.you{background:#221b17;border-radius:18px 18px 4px 18px;width:fit-content;max-width:88%;padding:10px 16px;margin-left:auto}
+form{width:100%;gap:6px}#composer{padding:9px 11px 9px 19px;background:#181414;border:1px solid #61341e;border-radius:20px}
+#composer:focus-within{border-color:#ba612c}#composer input{flex:1;outline:none}input::placeholder{color:#bfa99b}
+.primary{background:#ff994f;color:#231006;font-weight:650;min-width:40px}.primary:hover{background:#ffb46e;color:#1c0900}
+footer{margin:9px 0 0;justify-content:center;gap:8px}footer button{font-size:13px}
+dialog{background:#171312;color:inherit;border:1px solid #583721;padding:22px;border-radius:23px;width:min(406px,92vw);box-shadow:0 20px 90px #0008}
+#cloudBriefing form{display:grid;gap:9px;margin-bottom:12px}
+#cloudBriefing :is(select,input){min-width:0;width:100%;font-size:16px;box-sizing:border-box}
+#cloudBriefing button{max-width:100%}
+#briefingBody{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.5;margin:14px 0}
+#cloudBriefing [hidden]{display:none}
+dialog::backdrop{background:#050302bf;backdrop-filter:blur(9px)}h2{font-size:20px;margin:0}dialog p{color:#d0bbae;font-size:14px;margin:12px 0 18px}
+dialog input,select{border-radius:11px;background:#0f0c0b;border:1px solid #533726;padding:10px;flex:1}dialog form{align-items:stretch}label{display:flex;margin-top:16px;align-items:center;gap:20px}label span{width:95px}
+#problem{color:#ffb27e;font-size:14px}#problem:not(:empty){margin-top:14px}
+#ideas button{width:100%;justify-content:flex-start;margin-top:5px}#ideas button:hover{color:#ffb271}
+[hidden]{display:none!important}@media(max-height:540px){.orb{width:min(37dvh,100%)}footer{margin:0}main{padding-bottom:2px}.state{margin:0;min-height:26px}}
+#stage{position:relative;width:100%;flex:1;min-height:145px;max-height:64dvh;background:radial-gradient(ellipse closest-side,#71351450,transparent)}
+#stage>div{position:absolute!important;inset:0}
+.tabs button[aria-pressed=true]{background:#4b2a15;color:#ffb677}
+.chatting #stage{max-height:27dvh}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:14px 0}
+.tabs button{padding:0 3px;font-size:13px}
+#pc{width:min(490px,94vw)}
+#sharedWindow{width:100%;max-height:46dvh;object-fit:contain;border-radius:10px;margin:10px 0;background:#100e0e}
+#pc:has(#sharedWindow:not([hidden])){width:min(1150px,96vw)}
+.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
+#stats{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#stats div{border:1px solid #402b20;padding:13px;border-radius:15px;background:#110e0d}
+#stats small{color:#c4a995;display:block;font-size:13px}
+#stats strong{font-size:clamp(16px,4.6vw,22px);overflow-wrap:anywhere;font-weight:500}
+#stats progress{display:block;accent-color:#ff8433;width:100%;height:7px;margin-top:9px}
+#controls{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#controls .peer{grid-column:1/-1;padding:9px 0;color:#ddc5b1}#controls button{border:1px solid #513522;background:#211914;min-height:50px}
+#controls .run{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #ffffff13}
+.run small{display:block;font-size:12px;color:#bdada2}.run span{color:#ffc282;font-size:13px}.run[data-status=done] span{color:#92d9b1}
+.run[data-status=failed] span,.run[data-status=interrupted] span{color:#ff8f82}
+#reminderNotice,#runNotice{margin:4px auto;background:#372213;color:#ffcc9c;max-width:95%}
+#pcStatus{white-space:pre-wrap;max-height:24dvh;overflow:auto;overflow-wrap:anywhere}
+@media(max-width:460px){footer{gap:2px;flex-wrap:wrap}footer button{padding:0 8px}header{padding-inline:12px}}
+@media(max-height:540px){#stage{min-height:80px}.chatting #stage{display:none}}
+#scan{width:100%;margin:0 0 15px;min-height:46px}
+#finder{width:min(100%,36dvh);margin:0 auto 12px;position:relative}
+#finder video{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#090707;border-radius:16px}
+#finder:after{content:"";position:absolute;inset:10%;border:2px solid #ffb769;border-radius:20px;box-shadow:0 0 0 100vmax #0004;clip-path:inset(-12% round 12px)}
+#pair.scanning #connect,#pair.scanning #pairNote{display:none}
+#pair.scanning #scan{background:#38241d;color:#ffb38b}
+#options h3{margin:21px 0 6px;font-size:15px}
+#phonePdf img{display:block;max-width:100%;max-height:31dvh;margin:14px auto;border-radius:5px}
+#phonePdf a{display:block;text-align:center;color:#21130b;background:#ffb079;padding:14px;border-radius:14px;font-weight:650;text-decoration:none}
+#phonePdf [hidden]{display:none}
+#phonePdf button:not(.row button){color:#ffb079;padding:12px 8px}
+.permission{display:flex;align-items:center;justify-content:space-between;color:#dbcabd;font-size:14px}
+#options .permission button,.read{color:#ffb270;font-size:13px}
+.read{margin-top:5px;padding:0 4px}
+#mic[aria-pressed=true]{background:#6b2a1a;color:#fff}
+#mic[aria-pressed=true] svg{display:none}
+#mic[aria-pressed=true]:after{content:"";width:12px;height:12px;margin:3px;background:#ff9152;border-radius:2px}
+#composer button:not(.primary){padding:0 7px}
+#stopMedia,#resumeAudio{margin:auto;padding:0 12px;color:#ffb580}
+@media(max-width:385px){#composer{padding-left:12px;gap:2px}#composer #search{display:none}#composer input{width:100%}}
+.tools{display:flex;align-items:center;gap:12px}.tools button{min-height:36px;margin:0}
+.tools.profile-options{flex-wrap:wrap;gap:6px}.profile-options button.read{padding:0 10px;min-height:42px;border:1px solid #714632;border-radius:12px}
+#call{color:#ffbf7a;padding:0 7px}#call[aria-pressed=true]{background:#6e2018;color:#fff}
+#outbox textarea{width:100%;padding:10px;font:inherit;border-radius:12px;border:1px solid #714632;background:#130f0e}
+#outbox a{color:#ffb270;text-decoration:none;padding:10px 0;display:block}
+#outbox button:not(.row button){padding-left:0}
+@media(max-width:380px){.brand{letter-spacing:1px;font-size:14px}#pairButton{padding:0 5px}nav{gap:1px}}
+#reports .entry{display:grid;gap:4px;padding:14px 0;border-top:1px solid #513225;overflow-wrap:anywhere}
+#reports .entry small{color:#c1afa3}#reports .entry b{color:#ffb270}
+#reports .entry button{justify-self:start;padding:0;color:#ffb270}
+#reportStatus{min-height:20px}#reports{max-height:80dvh;overflow:auto}
+.tableChart{white-space:normal;margin:12px 0;font-variant-numeric:tabular-nums}
+.tableChart div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;padding:6px 0;overflow-wrap:anywhere}
+.tableChart b{color:#ffd6ac;text-align:right;max-width:40vw}
+.tableChart i{display:block;grid-column:1/-1;height:5px;border-radius:4px;background:#ff934a}
+.tableChart .negative{background:#df6571}
+.tools{flex-wrap:wrap;gap:8px}
+.agenda{margin:10px 0;white-space:normal;max-height:min(46dvh,410px);overflow:auto;overscroll-behavior:contain}
+.agenda h4{margin:10px 0 3px;font-size:12px;letter-spacing:.04em;color:var(--accent,#ffae67)}
+.agenda section{display:flex;align-items:center;gap:8px;border-bottom:1px solid #8883;padding:7px 0;flex-wrap:wrap}
+.agenda section>span{min-width:104px;flex:1;overflow-wrap:anywhere}
+.agenda small{display:block;font-size:12px;opacity:.8;margin-top:3px}
+.agenda button{font-size:13px;padding:6px 10px;min-height:40px;margin:0;border:1px solid #74472e;border-radius:10px}
+.agenda button:first-of-type{background:#331e13}
+.draft-file{display:flex;align-items:center;gap:14px;margin:12px 0;flex-wrap:wrap}
+.draft-file img{width:82px;border-radius:5px}
+.draft-file a{color:#ffbf93;padding:12px 0;text-underline-offset:4px}
+.tools .saveFormat{width:auto;max-width:118px;min-height:38px;font-size:14px;padding:5px 7px;border-radius:9px;color:#ffbf93;background:#211711;border:1px solid #593325}
+#callTools{display:flex;align-items:center;gap:9px;width:100%;justify-content:center;flex:none;margin:5px 0}
+#callTools[hidden],#selfie[hidden]{display:none}
+#callCamera{border:1px solid #874933;color:#ffd6ac;flex:none}
+#framing{font-size:13px;line-height:1.3;color:#ffd6ac;max-width:48%}
+#selfie{width:min(46vw,23dvh);height:min(35vw,17dvh);object-fit:contain;transform:scaleX(-1);border-radius:15px;background:#151010}
+.videoCall .orb,.videoCall #stage{display:none}
+#reminderForm{display:grid;gap:8px;margin-bottom:12px}#reminderForm input{width:100%}
+#reminderRows article{margin:0;padding:14px 0;border-top:1px solid #4e3930;overflow-wrap:anywhere}
+#reminderRows article strong{font-size:16px}#reminderRows article div{font-size:13px;color:#cfb7a5}
+#reminderRows button,#pushReminders{border:1px solid #583721;margin:6px 6px 0 0}#pushHint{font-size:13px}
+.artPair{display:grid;grid-template-columns:1fr 1.5fr;gap:8px;margin-top:8px}
+.artPair img{display:block;width:100%;aspect-ratio:1;border-radius:9px}
+.artPair span{font-size:12px;color:#ffc799}
+.artPair>strong,.artPair>.editArt{grid-column:1/-1}
+.editArt{display:flex;flex-wrap:wrap;gap:6px}
+.editArt button{font-size:13px;padding:7px 10px;min-height:38px}
+#printPage{display:none}
+@media print{
+ @page{margin:19mm}
+ html,body{color-scheme:light!important;background:white!important;display:block!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important}
+ body>:not(#printPage),body::before,body::after,dialog::backdrop{display:none!important}
+ #printPage:not(:empty){display:block;color:#162435;font:12pt/1.55 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
+ #printPage:not(:empty)::before{content:"AERIS    /    REPORT";display:block;color:#bc471c;letter-spacing:.08em;font:bold 10pt system-ui;border-bottom:1px solid #dae0e6;padding-bottom:10pt;margin-bottom:18pt}
+}
+@media screen{
+ html,body{width:100%;overflow:hidden;touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+ input,select,textarea,.tools .saveFormat{font-size:16px!important}
+ #composer,header,footer{flex:none}
+ #messages{min-height:0;overscroll-behavior:contain}
+ .state{max-width:100%;overflow-wrap:anywhere}
+ dialog{max-height:min(88dvh,var(--keyboard-height,88dvh));overflow:auto}
+ .chatting .orb{height:64px;align-self:center}
+ .chatting #stage{min-height:0}
+ body:not(.chatting) .orb{flex:0 1 auto;max-height:100%;min-height:0}
+ body:not(.chatting) canvas{object-fit:contain}
+}
+@media screen and (max-height:440px){
+ #stage{min-height:0}
+ .chatting main{padding-bottom:2px}
+}
+@media screen and (max-width:370px){
+ footer{gap:0}footer button{padding-inline:5px;gap:3px;font-size:12px}
+ nav button{padding-inline:5px}
+}
+</style>
+</head><body>
+<div id="printPage"></div>
+<header><div class="brand"><svg viewBox="0 0 40 40"><path d="M2 34 17 5Q20 0 23 5L38 34H30L20 13 10 34Z"/><path fill="white" d="M15 34 20 23 25 34Z"/></svg>AERIS</div>
+<nav><button id="call" aria-pressed="false">Call</button><button id="pairButton">Pair PC</button><button id="settings" aria-label="Assistant settings"><svg viewBox="0 0 24 24"><path d="M3 7h2m6 0h10M3 17h10m6 0h2"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></svg></button></nav></header>
+<main>
+<div class="orb"><canvas width="800" height="800" aria-label="Ember orb. Drag to rotate."></canvas></div>
+<div id="stage" hidden></div>
+<video id="selfie" playsinline muted hidden aria-label="Your camera preview"></video>
+<div id="callTools" hidden><button id="callCamera" aria-pressed="false">Camera on</button><span id="framing"></span></div>
+<button id="reminderNotice" hidden></button>
+<button id="runNotice" hidden></button>
+<section id="messages" aria-live="polite"></section>
+<div role="status" class="state" id="status"></div>
+<button type="button" id="resumeAudio" hidden>Resume audio</button>
+<button type="button" id="stopMedia" hidden>Cancel</button>
+<form id="composer"><input aria-label="Message" maxlength="2000" placeholder="Ask Aeris to do something…" required autocomplete="off">
+<button type="button" id="search" aria-label="Explore commands"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+<button type="button" aria-label="Dictate message" title="Dictate message" id="mic" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg></button>
+<button class="primary" id="send" aria-label="Send" disabled><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button></form>
+<footer><button id="choose"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-9 16-9 16 0"/></svg><span>Kai</span></button>
+<button id="tvRemote" aria-label="TV remote"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M8 22h8M9 2l3 3 3-3"/></svg>TV</button>
+<button id="avatar">3D view</button><button id="computer"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>Devices</button>
+<button id="newChat"><svg viewBox="0 0 24 24"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/></svg>New chat</button></footer>
+</main>
+<dialog id="pc"><div class="row"><h2>Connected devices</h2><button aria-label="Close">✕</button></div>
+<div class="tabs"><button>Overview</button><button>Network</button><button>Apps</button><button>Media</button><button>Tasks</button><button>Runs</button><button>Browsers</button><button>Screen</button></div>
+<div id="stats"></div><img id="sharedWindow" hidden alt="Window shared from your PC"><div id="controls"></div><p role="status" id="pcStatus"></p></dialog>
+<dialog id="pair"><div class="row"><h2>Pair with your PC</h2><button aria-label="Close">✕</button></div>
+<p>Right-click Aeris in the Windows tray and select <b>Pair a device</b>. Scan the QR code in that window or enter it manually.</p>
+<div id="finder" hidden><video muted playsinline autoplay></video></div>
+<button id="scan" class="primary">Scan QR code</button>
+<form id="connect"><input id="key" type="password" aria-label="Pairing key" placeholder="Private pairing key" autocomplete="off" required maxlength="64"><button class="primary">Pair</button></form>
+<div id="problem" role="alert"></div><p id="pairNote">Camera frames stay on this device. Cloudflare relays your pairing request and messages.</p>
+<button id="disconnect" hidden>Forget this browser</button></dialog>
+<dialog id="reports"><div class="row"><h2>PC saves</h2><button aria-label="Close">✕</button></div>
+<p>Text files go to Desktop → Aeris Reports. Pending text stays on Cloudflare for up to 24 hours. You can cancel before delivery starts.</p>
+<button id="reportRefresh">Refresh status</button>
+<p id="reportStatus" role="status"></p><div id="reportList"></div></dialog>
+<dialog id="phonePdf" aria-labelledby="pdfHeading">
+<div class="row"><h2 id="pdfHeading">PDF on this phone</h2><button aria-label="Close PDF">✕</button></div>
+<p>Files stay on this device. Word and PowerPoint export text only. Excel exports visible tables without charts or original styling.</p>
+<input type="file" hidden id="pdfSource" accept=".docx,.pptx,.txt,.xlsx,.csv,.tsv,.json">
+<input type="file" hidden id="pdfPhotos" multiple accept="image/jpeg,image/png,image/webp">
+<button id="pdfChoose">Choose file</button><button id="pdfImages">Choose photos</button>
+<p role="status"></p><img hidden alt="First PDF page"><a hidden download="Aeris.pdf">Download PDF</a>
+<button hidden id="pdfShare">Share PDF…</button></dialog>
+<dialog id="outbox"><div class="row"><h2>Share draft</h2><button aria-label="Close">✕</button></div>
+<textarea rows="6" aria-label="Draft"></textarea>
+<p>Review the text. Choose a recipient and send inside the app.</p>
+<button id="shareNative">Share via phone…</button><button id="copyDraft">Copy draft</button>
+<button id="printDraft">Print / Save PDF on phone</button>
+<button id="draftPdf">Download searchable PDF</button>
+<a id="wa" rel="noreferrer" target="_blank">Open WhatsApp with draft</a>
+<a href="https://www.instagram.com/direct/inbox/" rel="noreferrer" target="_blank">Open Instagram inbox</a>
+<a href="https://web.telegram.org/" rel="noreferrer" target="_blank">Open Telegram</a>
+<p id="shareState" role="status">Copy first for Instagram or Telegram.</p></dialog>
+<dialog id="cloudBriefing"><div class="row"><h2>Cloud briefing</h2><button aria-label="Close">✕</button></div>
+<p>Review this browser’s cloud tasks and reminders while your PC is off. The latest report stays in the cloud for up to seven days.</p>
+<button class="primary" id="briefNow">Prepare now</button>
+<p role="status" id="briefStatus"></p>
+<div id="briefingBody"></div>
+<button hidden id="clearBrief">Clear report</button>
+<p id="briefNext"></p>
+<form id="briefForm">
+<select id="briefDay" aria-label="Repeat briefing"><option value="daily">Daily</option><option value="weekdays">Weekdays</option>
+<option value="1">Mondays</option><option value="2">Tuesdays</option><option value="3">Wednesdays</option><option value="4">Thursdays</option><option value="5">Fridays</option><option value="6">Saturdays</option><option value="0">Sundays</option></select>
+<input type="time" value="09:00" id="briefTime" aria-label="Briefing time" required>
+<label><input type="checkbox" id="briefAlert" style="width:20px;flex:none">Notify me when ready</label>
+<small id="briefPushHint"></small>
+<small id="briefZone"></small><button class="primary">Save schedule</button>
+</form>
+<button hidden id="briefOff">Turn off schedule</button></dialog>
+<dialog id="cloudReminders"><div class="row"><h2>Cloud reminders</h2><button aria-label="Close">✕</button></div>
+<p>Saved in Aeris Cloud for this browser. Your PC can be off. Due reminders stay here for seven days.</p>
+<form id="reminderForm"><input id="reminderTitle" required maxlength="240" placeholder="What should I remember?" aria-label="Reminder title"><input type="datetime-local" required id="reminderDue" aria-label="Reminder time">
+<button class="primary">Add reminder</button></form>
+<button id="pushReminders" disabled>Enable notifications</button><p id="pushHint">Enable alerts to get notified when Aeris is closed. Reminder text stays off the lock screen.</p>
+<p id="reminderStatus" role="status"></p><div id="reminderRows"></div></dialog>
+<dialog id="options"><div class="row"><h2>Assistant</h2><button aria-label="Close">✕</button></div>
+<div class="permission">Cloud briefing<button id="openBriefing">Briefing</button></div>
+<div class="permission">Cloud reminders<button id="openReminders">Reminders</button></div>
+<div class="permission">Documents<button id="scanPages">Scan &amp; edit</button></div>
+<div class="permission">Local conversion<button id="makePhonePdf">Create PDF</button></div>
+<div class="permission">Spreadsheet on this phone<button id="localTable">Choose file</button></div>
+<input type="file" id="tableFile" hidden accept=".csv,.tsv,.json,.xlsx">
+<small id="tableInfo" role="status">Excel, CSV, TSV or JSON up to 4 MB. Calculations stay on this device. Voice input still uses the selected speech service.</small>
+<div class="permission">Shared Windows spreadsheet<button id="askTable">Ask spreadsheet</button></div>
+<div class="permission">Files sent from this phone<button id="savedReports">PC saves</button></div>
+<label><span>Process messages</span><select id="route"><option value="auto">PC, then cloud if offline</option><option value="cloud">Always cloud</option><option value="pc">PC only</option></select></label>
+<p>Cloudflare AI processes cloud messages and voice. Cloud tasks are stored separately for this browser. Call starts a live voice chat here while the page is visible. No phone number is dialed.</p>
+<label><span>Profile</span><select id="person"><option value="man">Kai</option><option value="woman">Mira</option></select></label>
+<label><span>Language</span><select id="lang"><option value="auto">Automatic</option><option value="tanglish">Tanglish</option><option value="english">English</option></select></label>
+<label><input id="speakReplies" type="checkbox" checked> Speak replies automatically</label>
+<button type="button" id="tamilPack">Download Tamil voices</button>
+<small id="tamilState" role="status">Optional on-device voices for Tamil and Tanglish cloud replies.</small>
+<small><a href="/assets/tamil/credits.txt" target="_blank" rel="noopener">Voice credits and licenses</a></small>
+<label><span>Voice volume <output id="voiceLevelLabel"></output></span><input id="voiceVolume" type="range" min="40" max="180" step="10" value="130" aria-label="Aeris voice volume"></label>
+<label><span>Tone</span><select id="tone"><option value="auto">Automatic</option><option value="friendly">Friendly</option><option value="professional">Professional</option></select></label>
+<label><input id="notifyRuns" type="checkbox"> Show automation alerts while Aeris is open</label>
+<label><input id="share" type="checkbox"> Allow linked browsers to change this Aeris view</label><h3>Permissions</h3>
+<div class="permission">Camera · QR pairing<button id="cameraSetup">Scan code</button></div>
+<div class="permission"><span>Hands-free while visible<br><small>Speech clips go to the selected service via Cloudflare. Say “Aeris” before a command.</small></span><button id="continuous" aria-pressed="false">Enable</button></div>
+<div class="permission">Microphone · Dictation<button id="audioSetup">Dictate</button></div>
+<p id="accessInfo">Camera frames stay here. Dictation sends up to 12 seconds of audio to Cloudflare for transcription in cloud mode, or through it to Windows in PC mode. Review the words before sending.</p></dialog>
+<dialog id="ideas"><div class="row"><h2>Try asking</h2><button aria-label="Close">✕</button></div>
+<button>Show cloud task history</button>
+<button>Ask spreadsheet</button><button>Save that to my PC</button><button>Check PC save status</button><button>List cloud tasks</button><button>List cloud reminders</button><button>Prepare cloud briefing now</button><button>Set a cloud reminder in 10 minutes to take a break</button><button>Draft a friendly WhatsApp message to reschedule a meeting</button><button>Vanakkam</button><button>List tasks</button><button>List reminders</button><button>System health</button><button>What is your name?</button></dialog>
+<script nonce="__nonce__" type="module">
+// Keep the app at its native scale. Scroll and drag events still reach individual controls.
+{
+  const cancel = event => event.preventDefault()
+  const capture = {capture:true,passive:false}
+  document.addEventListener('wheel', event => {
+    if (event.ctrlKey || event.metaKey) cancel(event)
+  },capture)
+  document.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && ['+','=','-','_','Add','Subtract'].includes(event.key)) cancel(event)
+  },capture)
+  document.addEventListener('touchmove', event => {
+    if (event.touches.length>1) cancel(event)
+  },capture)
+  for (const type of ['gesturestart','gesturechange']) document.addEventListener(type,cancel,capture)
+  const viewport = window.visualViewport
+  const fitKeyboard = () => {
+    if (!viewport || viewport.scale!==1) return
+    const root = document.documentElement
+    const keyboard = viewport.height < window.innerHeight-90
+    if (keyboard) root.style.setProperty('--keyboard-height',Math.round(viewport.height)+'px')
+    else root.style.removeProperty('--keyboard-height')
+  }
+  viewport?.addEventListener('resize',fitKeyboard)
+  window.addEventListener('resize',fitKeyboard)
+  fitKeyboard()
+}
+/* EMBER_RENDERER */
+const $=s=>document.querySelector(s),chat=$('#messages'),input=$('#composer input'),statusLine=$('#status')
+const canvas=$('canvas'),ctx=canvas.getContext('2d'),motion=matchMedia('(prefers-reduced-motion: reduce)')
+let time=0,angle=0,tilt=.28,target=.28,energy=0,boost=0,last=0,drag=null,frame=0,busy=false
+function draw(now){
+ if(!last||now-last>=1000/30){
+  const dt=Math.min(.08,(now-last)/1000);last=now
+  if(!motion.matches){
+   time+=dt;angle+=dt*(.46+energy*1.1+boost);boost*=.93
+   energy=Math.max(energy*.91,busy?.32:0);tilt+=(target-tilt)*.09
+  }
+  ember(ctx,time,angle,tilt,energy)
+ }
+ if(!motion.matches)frame=requestAnimationFrame(draw)
+}
+function animate(){cancelAnimationFrame(frame);last=0;draw(performance.now())}
+motion.onchange=animate;animate()
+function pulse(){if(!motion.matches){energy=1;boost=1.4}}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=e.clientX;pulse()}
+canvas.onpointermove=e=>{
+ if(motion.matches)return
+ const r=canvas.getBoundingClientRect()
+ target=.28+((e.clientY-r.top)/r.height-.5)*.92
+ if(drag!==null){angle+=(e.clientX-drag)*.015;drag=e.clientX;energy=.9}
+}
+canvas.onlostpointercapture=canvas.onpointerleave=()=>{drag=null;target=.28}
+const pair=$('#pair'),send=$('#send'),person=$('#person'),keyInput=$('#key'),problem=$('#problem')
+let key=false,turns=[],seq=0,avatar=null,retryTimer
+let pcChoice='',choiceBar=null
+function profileAside(text){
+ if(!pcChoice||cloudMode()||!choiceBar?.isConnected)return false
+ const q=text.replace(/^(?:(?:hey )?(?:kai|kia|mira|aeris|g)[, ]+)?(?:please )?/i,'')
+ return /^(?:what|why|where|when|which|who|whose|how|can you explain|tell me about|explain|enna|yen|ethana|ethanai|ep+adi|epdi|என்ன|ஏன்|எப்படி|எங்கே)(?:\s|[?'’])|\s(?:enna|ethana|ethanai|epdi|eppadi|என்ன|எப்படி|ஏன்)[.?!]*$/i.test(q)
+}
+function clearChoice(){
+ pcChoice=''
+ choiceBar?.remove()
+ choiceBar=null
+}
+function profileQuestion(node,result){
+ if(!/^chrome-[a-f0-9]{32}$/.test(result.choice)||!Array.isArray(result.choices))return
+ pcChoice=result.choice
+ const group=document.createElement('div')
+ group.className='tools profile-options'
+ group.dataset.aside=String(result.supports_aside===true)
+ group.setAttribute('role','group')
+ group.setAttribute('aria-label','Choose Chrome profile')
+ for(const value of [...result.choices,'cancel']){
+  if(value!=='cancel'&&!/^[1-9][0-9]*$/.test(value))continue
+  const button=document.createElement('button')
+  button.type='button'
+  button.className='read'
+  button.textContent=value==='cancel'?'Cancel':'Profile '+value
+  button.onclick=()=>{
+   if(busy||pcChoice!==result.choice)return
+   if(input.value){state('Finish or clear your message before choosing a profile.');return}
+   if(cloudMode()){state('Reconnect to your PC to choose a profile.');return}
+   cancelMedia()
+   input.value=value
+   $('#composer').requestSubmit()
+  }
+  group.append(button)
+ }
+ choiceBar=group
+ node.append(group)
+}
+const route=$('#route')
+let routeRevision=0
+route.value=localStorage.getItem('aeris-route')||'auto'
+let phoneTable=null,tableGeneration=0
+let tableChat=false
+let briefingFocus=null
+function briefFollow(text){
+ if(!briefingFocus||briefingFocus.until<Date.now()||route.value==='pc')return ''
+ if(briefingFocus.question&&/^(?:at |every |on |daily|weekdays|morning |evening |kaalai |maalai |[a-z]+day\b|\d|one\b|two\b|three\b|four\b|five\b|six\b|seven\b|eight\b|nine\b|ten\b|eleven\b|twelve\b)/i.test(reminderWords(text)))return briefingFocus.revision
+ if(clockQuestion?.briefing&&periodReply(text))return briefingFocus.revision
+ return /^(?:move it to |change it to |make it |reschedule it |cancel it[.!?]*$|turn it off[.!?]*$|stop it[.!?]*$|atha cancel pannu$|(?:(?:atha|adha|அதை) )?.+ (?:ku|க்கு) (?:maathu(?:nga)?|மாத்து)[.!?]*$)/i.test(reminderWords(text))?briefingFocus.revision:''
+}
+let offline=false,calling=false,cloudHistory=[],reminderFocus=''
+let drawingRef=''
+function resetDrawing(){
+ drawingRef=''
+ chat.querySelectorAll('.editArt').forEach(node=>node.remove())
+}
+function editControls(pair,token,undo){
+ const tools=document.createElement('div')
+ tools.className='editArt'
+ for(const edit of ['Mirror it','Rotate it right',...(undo?['Undo last edit']:[])]){
+  const button=document.createElement('button')
+  button.type='button';button.textContent=edit
+  button.onclick=()=>{
+   if(busy||input.value||drawingRef!==token||!key)return
+   if(cloudMode()){state('Reconnect Windows to edit this drawing.');return}
+   input.value=edit;$('#composer').requestSubmit()
+  }
+  tools.append(button)
+ }
+ pair.append(tools)
+}
+let taskFocus=null
+function taskFollowUp(raw){
+ if(!taskFocus||route.value==='pc'||Date.now()>taskFocus.until)return
+ const {items,pending,title}=taskFocus
+ if(!items.length)return
+ const text=reminderWords(raw).replace(/[.!?]+$/,'')
+ const ordinals=['first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth']
+ const numbers=['zero','one','two','three','four','five','six','seven','eight','nine','ten']
+ function select(ref){
+  ref=ref.toLowerCase().replace(/^the /,'').replace(/ (?:one|task)$/,'')
+  if(/^(it|that|this|atha|adha|athai|அதை)$/.test(ref))return items.length===1?items[0]:null
+  if(ref==='last')return items.at(-1)
+  if(ordinals.includes(ref))return items[ordinals.indexOf(ref)]
+  ref=ref.replace(/^(?:task |number |#)/,'')
+  return items.find(t=>t.id===(Number(ref)||numbers.indexOf(ref)))
+ }
+ const rename=text.match(/^(?:rename|change the name of) (.+?) to (.+)$/i)
+ const done=text.match(/^(?:finish|complete) (.+)$/i)||text.match(/^mark (.+?) (?:as )?(?:done|finished|complete)$/i)||
+   text.match(/^(atha|adha|athai|அதை) (?:complete|done) (?:pannu(?:nga)?|பண்ணு(?:ங்க)?)$/i)
+ const remind=text.match(/^remind me (?:about|of) (.+?) ((?:in|at|tomorrow|today) .+)$/i)
+ const ref=(rename||done||remind)?.[1]||(pending?text:'')
+ if(!ref)return
+ const item=select(ref)
+ if(!item){
+  if(!pending&&!/^(?:it|that|this)(?: task)?$/i.test(ref))return
+  if(pending&&!/^(?:the )?(?:first|second|third|fourth|last|number |task |#|\d|one|two|three|four|five)/i.test(ref))return
+  return {question:'Which task? Say its number.\n'+items.map(t=>'#'+t.id+' · '+t.title).join('\n'),
+   focus:{items,pending:rename?'rename':done?'complete':remind?'remind':pending,title:rename?.[2]||remind?.[2]||title}}
+ }
+ const action=rename?'rename':done?'complete':remind?'remind':pending
+ if(action==='remind'){
+  if(item.title.length>240)return {question:'Shorten the task to 240 characters before adding a reminder.'}
+  return {instruction:'Remind me '+(remind?.[2]||title)+' to '+item.title}
+ }
+ return {instruction:action+' cloud task #'+item.id+(action==='rename'?' to '+(rename?.[2]||title):''),expected:item.title}
+}
+let clockQuestion=null,clockTimer
+function resetClock(){
+ clearTimeout(clockTimer)
+ clockQuestion=null
+}
+function periodReply(text){
+ if(!clockQuestion||route.value==='pc'||Date.now()>clockQuestion.until)return ''
+ const reply=text.trim().toLowerCase().replace(/[.!?]+$/,'').replace(/^(?:in the |at |actually,? )/,'')
+ if(/^(?:a\.?\s?m|morning|kaalai|kaalaile|காலை)$/.test(reply))return 'AM'
+ if(/^(?:p\.?\s?m|evening|afternoon|night|maalai|saayankalam|மாலை|இரவு)$/.test(reply))return 'PM'
+ return ''
+}
+function reminderWords(text){
+ return text.trim().replace(/\s+/g,' ').replace(/^(?:actually|instead|sorry|please|illa|illai|இல்லை)[, ]+/i,'').replace(/^please[, ]+/i,'')
+}
+function tamilRequest(text){
+ return / (?:la|ku|க்கு|ல) .+ (?:remind|ரிமைண்ட்) (?:pannu(?:nga)?|பண்ணு(?:ங்க)?)[.!?]*$/i.test(text)
+}
+function reminderFollowUp(text){
+ if(!reminderFocus||route.value==='pc')return ''
+ text=reminderWords(text)
+ if(/ (?:ku|la|க்கு|ல) (?:maathu(?:nga)?|mathu|change pannu(?:nga)?|மாத்து(?:ங்க)?|மாற்று)[.!?]*$/i.test(text)||/^(?:atha|adha|athai|அதை) (?:cancel|கேன்சல்) (?:pannu(?:nga)?|பண்ணு(?:ங்க)?)[.!?]*$/i.test(text))return reminderFocus
+ return /^(?:please )?(?:(?:cancel|delete|complete|snooze|move|reschedule|make) (?:(?:that|this|the) (?:cloud )?reminder|it|that|this)(?:\s|[.!?]|$)|(?:number |reminder |#)[\w -]+[.!?]*$)/i.test(text)?reminderFocus:''
+}
+function cloudMode(){if(tableChat&&!phoneTable)return false;return calling||route.value==='cloud'||(route.value==='auto'&&offline)}
+function setOffline(value){
+ if(offline===value)return
+ const wasCloud=cloudMode()
+ offline=value
+ if(wasCloud!==cloudMode()&&(continuous||recording||dictationRequest||voicePhase==='Transcribing')){
+  if(continuous)setContinuous(false)
+  else cancelMedia()
+  if(!busy)state('Connection changed. Voice stopped. Check the destination before recording again.')
+ }else if(!voicePhase&&!busy)state()
+}
+route.onchange=()=>{routeRevision++;resetDrawing();resetClock();briefingFocus=null;reminderFocus="";taskFocus=null;agendaFocus=null;localStorage.setItem('aeris-route',route.value);setContinuous(false);state()}
+function state(message=''){
+ const name=person.selectedOptions[0].text
+ $('#choose span').textContent=name
+ statusLine.textContent=message||(phoneTable?"Table · On this phone":tableChat?"Shared table · Windows":"")||(name+' · '+(key?(cloudMode()?'Cloud AI'+(offline?' · PC offline':''):'Windows'+(offline?' offline':'')):'Pair your PC to chat'))
+ document.body.classList.toggle('paired',!!key)
+ $('#pairButton').textContent=key?(cloudMode()?'Cloud':'PC paired'):'Pair PC'
+ $('#callTools').hidden=!calling
+ $('#call').textContent=calling?'End call':'Call'
+ $('#call').setAttribute('aria-pressed',String(calling))
+ $('#disconnect').hidden=!key
+ send.disabled=busy||!input.value.trim()
+ input.readOnly=busy
+}
+// Keep the chat available while a Durable Object generates a report.
+async function watchBriefing(node,job,profile,answer,historyItem){
+ const until=Date.now()+190000
+ for(let delay=700;Date.now()<until;delay=Math.min(6500,delay+650)){
+  await new Promise(resolve=>setTimeout(resolve,delay))
+  if(!key||!node.isConnected)return
+  if(document.hidden)continue
+  try{
+   const result=await request('/cloud/turn','',{text:'Read cloud briefing',briefingJob:job,zone:Intl.DateTimeFormat().resolvedOptions().timeZone})
+   if(!key||!node.isConnected)return
+   if(result.briefingJob===job)continue
+   if(result.briefingJob)return
+   const tools=document.createElement('div')
+   tools.className='tools'
+   const pinned=chat.scrollHeight-chat.clientHeight-chat.scrollTop<40
+   node.replaceChildren(node.firstChild,document.createTextNode(result.reply),tools)
+   historyItem.content=result.reply.slice(0,3000)
+   answer.text=result.reply
+   addReadButton(tools,result.delivery,profile,true)
+   addShare(tools,result.reply,result.briefingReady?answer:null)
+   if(pinned)chat.scrollTop=chat.scrollHeight
+   if(result.briefingReady&&node===chat.lastChild&&automaticVoice()&&!busy&&!input.value&&!source&&!playbackRequest&&!document.hidden)
+    void readReply(result.delivery,profile,true)
+   return
+  }catch(err){if(err.status===401){disconnect();return}}
+ }
+}
+let routineFocus=null
+function routineIntent(raw){
+ const text=raw.trim().replace(/\s+/g,' ').replace(/^(?:(?:hey )?(?:kai|kia|mira|aeris|g)[, ]+)?(?:please )?/i,'').replace(/[.!?]+$/,'')
+ const run=text.match(/^(?:run|start) routine ([a-z][a-z0-9 -]{1,39})$/i)||
+  text.match(/^(?:(?:can|could|would) you )?(?:please )?(?:start|run) (?:my |the )?([a-z][a-z0-9 -]{1,39}) routine$/i)||
+  text.match(/^(?:en |ennoda )?([a-z][a-z0-9 -]{1,39}) routine (?:ah? )?(?:start|run) pannu(?:nga)?$/i)
+ if(run)return {run:true,name:run[1]}
+ const check=text.match(/^(?:check|show) routine status (?:for )?([a-z][a-z0-9 -]{1,39})$/i)
+ if(check)return {name:check[1]}
+ if(routineFocus&&routineFocus.until>Date.now()&&/^(?:did (?:it|that|the routine) (?:finish|work|run)|is it (?:done|finished)|check (?:its )?status|mudinjiducha|mudinjutha|முடிஞ்சுதா|முடிஞ்சிடுச்சா|முடிஞ்சிடிச்சா|முடிந்திருச்சா)$/i.test(text))
+  return {name:routineFocus.name}
+}
+let agendaFocus=null
+const agendaViews={today:'Show my cloud agenda for today',tomorrow:'Show my cloud agenda for tomorrow',next:'What is next on my cloud agenda?',overdue:'Show overdue cloud items',due:'What is due today?'}
+for(const day of ['today','tomorrow'])for(const period of ['morning','afternoon','evening'])
+ agendaViews[day+'-'+period]='Show my cloud agenda for '+day+' '+period
+function agendaSelection(text){
+ if(!agendaFocus||route.value==='pc'||agendaFocus.node!==chat.lastChild)return
+ const words=text.toLowerCase().trim().replace(/[.!?]+$/,'').replace(/^please /,'')
+ const period=words.match(/^(?:and |what about |how about |show me )?(?:(today|tomorrow|this) )?(morning|afternoon|evening)$/)
+ if(period){
+  const target=period[1]?period[1]==='tomorrow':agendaFocus.view.startsWith('tomorrow')
+  return {instruction:agendaViews[(target?'tomorrow-':'today-')+period[2]]}
+ }
+ const day=words.match(/^(?:and |what about |how about |show me )?(today|tomorrow|overdue|next)$/)
+ if(day)return {instruction:agendaViews[day[1]]}
+ const action=words.match(/^(complete|finish|snooze|mark) (?:the )?(?:agenda item |item )?(\d+|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)(?: one)?(?: (?:as )?done)?$/)
+ if(!action||action[1]==='mark'&&!words.endsWith(' done'))return
+ const index=Number(action[2])||'zero first second third fourth fifth sixth seventh eighth ninth tenth'.split(' ').indexOf(action[2])
+ const item=agendaFocus.items[index-1]
+ if(Date.now()>agendaFocus.until||!item)return {question:'Refresh your cloud agenda and choose a listed number.'}
+ if(action[1]==='snooze')return item.reminderId?{instruction:'Snooze cloud reminder #'+item.reminderId,agendaItem:item}:{question:'That task has no alert to snooze.'}
+ return item.taskId?{instruction:'Complete cloud task #'+item.taskId,expected:item.title,agendaItem:item}:{question:'That item is a reminder, without a linked task. You can snooze it.'}
+}
+function showAgenda(node,agenda){
+ agenda.node=node
+ const list=document.createElement('div')
+ list.className='agenda'
+ list.setAttribute('role','region')
+ list.setAttribute('aria-label','Cloud agenda')
+ let group=''
+ function button(parent,label,command){
+  const b=document.createElement('button')
+  b.type='button';b.className='read';b.textContent=label
+  b.onclick=()=>{if(node===chat.lastChild&&agendaFocus===agenda&&route.value!=='pc')tableSend(command)}
+  parent.append(b)
+ }
+ agenda.items.forEach((item,i)=>{
+  if(group!==item.group){
+   const h=document.createElement('h4')
+   h.textContent=group=item.group;list.append(h)
+  }
+  const row=document.createElement('section'),label=document.createElement('span'),detail=document.createElement('small')
+  label.textContent=(i+1)+'. '+item.title
+  detail.textContent=item.time||'Open task'
+  label.append(detail);row.append(label)
+  if(item.taskId)button(row,'Done','Complete agenda item '+(i+1))
+  if(item.reminderId)button(row,'Snooze 10m','Snooze agenda item '+(i+1))
+  list.append(row)
+ })
+ const controls=document.createElement('div')
+ controls.className='tools'
+ for(const key of ['today','tomorrow','overdue','next'])button(controls,agenda.view===key?'Refresh':key[0].toUpperCase()+key.slice(1),agendaViews[key])
+ if(agenda.view==='due'||agenda.view.includes('-'))button(controls,'Refresh',agendaViews[agenda.view])
+ node.append(list,controls)
+}
+function clearChat(){
+ wakeUntil=followUntil=0
+ agendaFocus=null
+ routineFocus=null
+ for(const link of chat.querySelectorAll('.draft-file a[href]'))URL.revokeObjectURL(link.href)
+ if($('#phonePdf').open)$('#phonePdf').close()
+ dropLocalTable()
+ tableChat=false
+ resetClock()
+ clearChoice()
+ cancelMedia()
+ resetDrawing();clearReplay();seq++;busy=false;turns=[];cloudHistory=[];briefingFocus=null;reminderFocus="";taskFocus=null;lastAnswer=saveFocus=null;stopSaveWatch();input.value='';chat.replaceChildren();document.body.classList.remove('chatting');state()
+}
+function disconnect(){
+ seqPair++
+ clearReminderNotice();$('#cloudReminders').close()
+ $('#cloudBriefing').close();$('#briefingBody').textContent=''
+ $('#reports').close();$('#reportList').replaceChildren()
+ calling=false;offline=false;$('#outbox').close();$('#outbox textarea').value=''
+ setContinuous(false)
+ clearAlerts();alerts.checked=false;share.checked=false;key=false;keyInput.value='';clearTimeout(retryTimer);hideBody();$('#pc').close();clearChat();pair.close()
+}
+function promptKey(){if(calling)setContinuous(false);cancelMedia();problem.textContent='';pair.showModal()}
+$('#pairButton').onclick=promptKey
+async function startScanner(camera=false,scanPDF=false){
+ $('#options').close()
+ cancelMedia();setContinuous(false)
+ const current=seq
+ try{
+  const {openScanner}=await import('/assets/scan/scan.js?v=phone-pdf-3')
+  if(current===seq&&!document.hidden)openScanner({camera,scanPDF})
+ }
+ catch{state('Document scanner unavailable. Reload and try again.')}
+}
+$('#scanPages').onclick=()=>startScanner()
+const briefDialog=$('#cloudBriefing'),briefZone=Intl.DateTimeFormat().resolvedOptions().timeZone
+let briefTimer,briefSeq=0
+briefDialog.onclose=()=>{++briefSeq;clearTimeout(briefTimer);$('#briefingBody').textContent=''}
+async function loadBriefing(action='list',initial=false){
+ const seq=++briefSeq,stamp=t=>new Date(t).toLocaleString()
+ clearTimeout(briefTimer)
+ const status=$('#briefStatus')
+ const controls=briefDialog.querySelectorAll('button:not([aria-label]),input,select')
+ controls.forEach(b=>b.disabled=true)
+ status.textContent='Checking Aeris Cloud…'
+ try{
+   const data=await request('/cloud/briefings','',{action,alert:$('#briefAlert').checked,zone:briefZone,repeat:$('#briefDay').value,time:$('#briefTime').value})
+   if(seq!==briefSeq)return
+   const {rule,next,latest:r,pending}=data
+   $('#briefPushHint').textContent=data.push?'Alert text stays private.':'Enable notifications in Cloud reminders for alerts.'
+   if(initial){
+     $('#briefAlert').checked=!!rule?.alert&&data.push
+     $('#briefDay').value=rule?.repeat||'daily'
+     $('#briefTime').value=rule?.time||'09:00'
+   }
+   $('#briefZone').textContent='Save in '+briefZone+' · Uses your cloud AI allowance'
+   $('#briefNext').textContent=rule?'Next run · '+stamp(next)+' on this device. Schedule zone · '+rule.zone:'Scheduling is off.'
+   $('#briefOff').hidden=!rule
+   $('#clearBrief').hidden=!r
+   status.textContent=pending?'Preparing in the cloud…':r?'Last prepared · '+stamp(r.at):'No report yet.'
+   const lines=[]
+   if(r){
+     lines.push(r.advice||r.notice)
+     if(r.tasks)lines.push('Open tasks · '+r.tasks.length+' of '+r.taskCount,...r.tasks.map(t=>'• '+t))
+     if(r.reminders)lines.push('Due and next 24 hours · '+r.reminders.length+' of '+r.reminderCount,...r.reminders.map(t=>'• '+stamp(t.due)+' — '+t.title))
+   }
+   $('#briefingBody').textContent=lines.join('\n')
+   if(pending)briefTimer=setTimeout(()=>loadBriefing(),2500)
+ }catch(e){if(seq===briefSeq)status.textContent=e.message}
+ finally{if(seq===briefSeq)controls.forEach(b=>b.disabled=false)}
+}
+$('#openBriefing').onclick=()=>{
+ $('#options').close()
+ if(!key){promptKey();return}
+ $('#briefNext').textContent='';$('#briefOff').hidden=true;$('#clearBrief').hidden=true
+ briefDialog.showModal();loadBriefing('list',true)
+}
+$('#briefNow').onclick=()=>loadBriefing('now')
+$('#briefForm').onsubmit=e=>{e.preventDefault();loadBriefing('schedule')}
+$('#briefOff').onclick=()=>loadBriefing('off')
+$('#clearBrief').onclick=()=>loadBriefing('clear')
+$('#settings').onclick=$('#choose').onclick=()=>$('#options').showModal()
+$('#search').onclick=()=>$('#ideas').showModal()
+$('#newChat').onclick=clearChat
+$('#disconnect').onclick=async()=>{
+ try{await request('/forget','',{});disconnect()}catch(err){
+  if(err.status===401)disconnect()
+  else problem.textContent='PC unavailable. Revoke this browser from the Windows tray.'
+ }
+}
+person.onchange=()=>{state();renderBody()}
+input.oninput=()=>{
+ if(voicePhase&&(continuous||source||playbackRequest||tableUtterance))cancelMedia()
+ pulse();state()
+}
+document.querySelectorAll('dialog .row button').forEach(b=>b.onclick=()=>b.closest('dialog').close())
+document.querySelectorAll('#ideas>button').forEach(b=>b.onclick=()=>{
+ $('#ideas').close();input.value=b.textContent;input.focus();state();pulse()
+})
+pair.onclose=()=>{stopScan();keyInput.value='';seqPair++}
+let seqPair=0
+async function request(path,token,data,signal){
+ if(!signal&&(path==='/turn'||path==='/cloud/turn'))return dispatchTurn(path,token,data)
+ const response=await fetch(path,{method:'POST',signal,headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json'},body:JSON.stringify(data)})
+ const result=await response.json()
+ if(!response.ok)throw Object.assign(Error(result.detail||'Check the connection.'),{
+  status:response.status,notSent:response.status===503&&response.headers.get('X-Aeris-Dispatch')==='not-sent'
+ })
+ return result
+}
+async function dispatchTurn(path,token,data){
+ // The relay waits 85 seconds for Windows. A client timeout cannot cancel
+ // a task already dispatched, even if the browser aborts the HTTP request.
+ const controller=new AbortController()
+ let timer
+ const deadline=new Promise((_,reject)=>{
+  timer=setTimeout(()=>{controller.abort();reject(Error('Response timed out.'))},95000)
+ })
+ try{
+  const result=await Promise.race([request(path,token,data,controller.signal),deadline])
+  if(typeof result?.reply!=='string'||!result.reply.trim())throw Error('Missing reply.')
+  return result
+ }catch(err){
+  if(err.notSent||err.status&&err.status<500)throw err
+  const target=path==='/turn'?'Windows':'Aeris Cloud'
+  throw Object.assign(Error('I couldn’t confirm whether '+target+' completed that request. Check '+target+' before sending it again.'),
+    {status:err.status||504,uncertain:true})
+ }finally{clearTimeout(timer)}
+}
+$('#connect').onsubmit=e=>{e.preventDefault();register()}
+async function register(){
+ stopScan()
+ const candidate=keyInput.value.trim(),id=++seqPair
+ problem.textContent='Checking the connection…'
+ try{
+  const result=await request('/pair',candidate,{})
+  if(id!==seqPair||!pair.open)return
+  if(!result.paired)throw Error('Could not verify your PC.')
+  if(turns.length)clearChat()
+  key=true;offline=false;clearTimeout(retryTimer);heartbeat();refreshReminderNotice()
+  pair.close();state();pulse();input.focus()
+ }catch(err){if(id===seqPair)problem.textContent=err.message}
+}
+function line(text,style,who){
+ const p=document.createElement('article');p.className=style
+ if(who){const name=document.createElement('strong');name.textContent=who;p.append(name)}
+ p.append(document.createTextNode(text));chat.append(p)
+}
+const pdfBox=$('#phonePdf'),pdfStatus=pdfBox.querySelector('[role=status]'),pdfSave=pdfBox.querySelector('a'),pdfView=pdfBox.querySelector('img')
+let pdfRun=0,pdfFile=null
+async function attachDraftPdf(node,reply){
+ const box=document.createElement('div')
+ box.className='draft-file'
+ box.setAttribute('role','status')
+ box.textContent='Preparing PDF on this phone…'
+ node.append(box)
+ const active=()=>box.isConnected
+ try{
+  const {phonePDF}=await import('/assets/scan/scan.js?v=phone-pdf-3')
+  if(!active())return
+  const output=await phonePDF({reply,active,draft:true})
+  if(!active())return
+  const preview=document.createElement('img'),link=document.createElement('a')
+  preview.alt='First page of the draft PDF'
+  preview.src=output.preview
+  link.download='Aeris-draft.pdf'
+  link.href=URL.createObjectURL(output.blob)
+  link.textContent='Download PDF · '+output.pages+(output.pages===1?' page':' pages')
+  box.replaceChildren(preview,link)
+  if(node===chat.lastChild)chat.scrollTop=chat.scrollHeight
+ }catch{
+  if(!active())return
+  const retry=document.createElement('button')
+  retry.textContent='Retry PDF'
+  retry.onclick=()=>{box.remove();void attachDraftPdf(node,reply)}
+  box.replaceChildren('PDF unavailable. Your draft is above.',retry)
+ }
+}
+function clearPdf(){
+ pdfRun++
+ if(pdfSave.hasAttribute('href'))URL.revokeObjectURL(pdfSave.href)
+ pdfSave.removeAttribute('href');pdfView.removeAttribute('src')
+ pdfSave.hidden=pdfView.hidden=$('#pdfShare').hidden=true
+ pdfFile=null;pdfStatus.textContent=''
+ $('#pdfChoose').disabled=$('#pdfImages').disabled=false
+}
+pdfBox.onclose=clearPdf
+pdfBox.querySelector('.row button').onclick=()=>pdfBox.close()
+async function localPdf(data){
+ clearPdf()
+ const id=pdfRun,active=()=>id===pdfRun&&pdfBox.open
+ $('#pdfChoose').disabled=$('#pdfImages').disabled=true
+ pdfStatus.textContent='Preparing PDF on this device…'
+ try{
+  const {phonePDF}=await import('/assets/scan/scan.js?v=phone-pdf-3')
+  if(!active())return
+  if(data.file&&/\.(xlsx|csv|tsv|json)$/i.test(data.file.name)){
+   const {readTables}=await import('/phone-table.js?v=ranking-1')
+   data.tables=await readTables(data.file,true)
+  }
+  const output=await phonePDF({...data,active})
+  if(!active())return
+  pdfFile=new File([output.blob],'Aeris.pdf',{type:'application/pdf'})
+  pdfSave.href=URL.createObjectURL(pdfFile)
+  pdfView.src=output.preview
+  pdfView.hidden=pdfSave.hidden=false
+  pdfStatus.textContent=output.pages+' page'+(output.pages===1?'':'s')+' ready. '+output.note
+  pdfSave.focus()
+  $('#pdfShare').hidden=!(navigator.share&&navigator.canShare?.({files:[pdfFile]}))
+ }catch(e){
+  if(active())pdfStatus.textContent='Could not finish the PDF. '+(e.message||'Try another file.')
+ }finally{if(active())$('#pdfChoose').disabled=$('#pdfImages').disabled=false}
+}
+function showPhonePdf(kind,reply){
+ cancelMedia();setContinuous(false);clearPdf()
+ $('#options').close();$('#outbox').close()
+ pdfBox.showModal()
+ if(kind==='reply'&&reply?.trim())void localPdf({reply})
+ else pdfStatus.textContent=kind==='reply'?'Ask for a reply first, or choose a file.':kind==='photos'?'Choose up to eight photos in page order.':'Choose a file to create your PDF.'
+}
+$('#makePhonePdf').onclick=()=>showPhonePdf('file')
+$('#draftPdf').onclick=()=>showPhonePdf('reply',draft.value)
+$('#pdfChoose').onclick=()=>$('#pdfSource').click()
+$('#pdfImages').onclick=()=>$('#pdfPhotos').click()
+for(const picker of [$('#pdfSource'),$('#pdfPhotos')])picker.onchange=()=>{
+ const files=Array.from(picker.files);picker.value=''
+ if(files.length)void localPdf(picker.multiple?{photos:files}:{file:files[0]})
+}
+$('#pdfShare').onclick=async()=>{
+ try{if(pdfFile)await navigator.share({files:[pdfFile]})}
+ catch(e){if(e.name!=='AbortError')pdfStatus.textContent='Use Download PDF instead.'}
+}
+function phonePdfIntent(raw){
+ const text=raw.trim().toLowerCase().replace(/^(?:(?:hey )?(?:kai|kia|mira|aeris|g)[, ]+)?(?:please )?/,'').replace(/[.!?]+$/,'').replace(/\s+/g,' ')
+ if(cloudMode()&&!tableChat&&!pcChoice&&lastAnswer?.text&&/^(?:save|export|convert|turn) (?:it|this|that|(?:your |the |this |that |your last )?(?:reply|answer|response|draft|report)) (?:as|to|into) (?:a )?pdf$/.test(text))return 'reply'
+ if(/^scan (?:my |this |the |a )?(?:document|page|receipt|paper|pages)(?: (?:as|to|into) (?:a )?pdf)?$/.test(text))return text.endsWith('pdf')?'cameraPdf':'camera'
+ if(/^(?:save|export|convert) (?:it|this|that|(?:(?:your|the|this|that|last|your last) )?(?:reply|answer|response|draft|report)) (?:as|to) (?:a )?pdf (?:on|to) (?:my |this )?(?:iphone|phone|mobile)$/.test(text)||/^(?:atha|adha|itha|idha) (?:phone|mobile) la pdf (?:ah |la )?save pannu(?:nga)?$/.test(text))return 'reply'
+ if(/^(?:convert|turn|export|save) (?:(?:my|this|these|the|a) )?(?:images?|photos?|pictures?|scans?|word|excel|powerpoint|pptx?|xlsx|docx|document|file|spreadsheet|csv)(?: files?| document| presentation| workbook)? (?:as|into|to) (?:a )?pdf(?: (?:on|to) (?:my |this )?(?:phone|iphone|mobile))?$/.test(text))return /photo|image|picture|scan/.test(text)?'photos':'file'
+}
+const draft=$('#outbox textarea')
+draft.oninput=()=>{$('#wa').href='https://wa.me/?text='+encodeURIComponent(draft.value)}
+const printPage=$('#printPage')
+function clearPrint(){printPage.textContent=''}
+window.addEventListener('afterprint',clearPrint)
+window.addEventListener('pagehide',clearPrint)
+$('#outbox').addEventListener('close',clearPrint)
+$('#printDraft').onclick=()=>{
+ if(!draft.value.trim()||typeof window.print!=='function'){
+  $('#shareState').textContent='Enter a draft and use a browser with printing support.'
+  return
+ }
+ printPage.textContent=draft.value
+ try{window.print()}catch{clearPrint();$('#shareState').textContent='Printing is unavailable in this browser.'}
+}
+$('#copyDraft').onclick=async()=>{
+ try{await navigator.clipboard.writeText(draft.value);$('#shareState').textContent='Copied. Open the app to paste and send.'}
+ catch{draft.select();$('#shareState').textContent='Select Copy from your phone’s menu.'}
+}
+$('#shareNative').hidden=!navigator.share
+$('#shareNative').onclick=async()=>{
+ try{await navigator.share({text:draft.value})}catch(err){if(err.name!=='AbortError')$('#shareState').textContent='Use Copy draft instead.'}
+}
+const reportDialog=$('#reports'),reportList=$('#reportList'),reportStatus=$('#reportStatus')
+let reportTimer,reportGeneration=0
+const reportStates={queued:'Waiting for Windows',sending:'Checking delivery',saved:'Saved and verified',
+ cancelled:'Cancelled',changed:'File changed or removed',conflict:'Name conflict · existing file preserved',
+ blocked:'Windows blocked this save',unconfirmed:'Unconfirmed · check your desktop'}
+async function loadReports(data={action:'list'}){
+ const generation=++reportGeneration
+ clearTimeout(reportTimer)
+ if(!key){promptKey();return}
+ if(!reportDialog.open)reportDialog.showModal()
+ reportStatus.textContent=data.action==='save'?'Queuing report…':'Checking…'
+ try{
+  const {reports}=await request('/cloud/reports','',data)
+  if(generation!==reportGeneration||!reportDialog.open)return
+  updateSaveMessages(reports)
+  reportList.replaceChildren()
+  reportStatus.textContent=reports.length?'Last 24 hours · '+reports.length+' of 10 saves':'No reports in the last 24 hours.'
+  for(const row of reports){
+   const entry=document.createElement('div'),title=document.createElement('b'),detail=document.createElement('small')
+   entry.className='entry'
+   title.textContent=reportStates[row.status]||'Unconfirmed'
+   detail.textContent=new Date(row.created).toLocaleString()+' · '+(saveFormats[row.format]||'Text')+' · '+(row.outputBytes||row.bytes)+' bytes · '+row.id.slice(-6)
+   entry.append(title,detail)
+   if(row.file)entry.append(document.createTextNode(row.file))
+   if(row.status==='queued'){
+    const cancel=document.createElement('button')
+    cancel.textContent='Cancel save'
+    cancel.onclick=()=>loadReports({action:'cancel',id:row.id})
+    entry.append(cancel)
+   }
+   reportList.append(entry)
+  }
+  if(reports.some(r=>['sending','queued'].includes(r.status)))
+   reportTimer=setTimeout(()=>{if(reportDialog.open&&!document.hidden)loadReports()},6000)
+ }catch(err){
+  if(generation!==reportGeneration)return
+  if(err.status===401){disconnect();return}
+  reportStatus.textContent=err.message||'Check PC saves before retrying.'
+ }
+}
+reportDialog.onclose=()=>{reportGeneration++;clearTimeout(reportTimer)}
+$('#reportRefresh').onclick=()=>loadReports()
+$('#savedReports').onclick=()=>{$('#options').close();loadReports()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&reportDialog.open)loadReports()})
+// Only explicit user turns can create a PC file. The relay fixes its name and folder.
+let lastAnswer=null,saveFocus=null
+const saveMessages=new Map()
+let saveTimer,saveDelay=4000,saveGeneration=0
+function stopSaveWatch(){
+ clearTimeout(saveTimer)
+ saveMessages.clear()
+ saveGeneration++
+}
+function updateSaveMessages(rows){
+ for(const [node,{id,profile}] of saveMessages){
+  const row=rows.find(r=>r.id===id)
+  if(!node.isConnected){saveMessages.delete(node);continue}
+  if(row?.status==='queued'||row?.status==='sending')continue
+  const message=describeSave(row),reply=message+(row?.file?'\n'+row.file:'')
+  const tools=document.createElement('div')
+  tools.className='tools'
+  node.replaceChildren(node.firstChild,document.createTextNode(reply),tools)
+  addReadButton(tools,[{text:message,mood:'warm',language:'english'}],profile,true)
+  addShare(tools,reply,null)
+  saveMessages.delete(node)
+ }
+}
+function scheduleSaveWatch(delay){
+ clearTimeout(saveTimer)
+ if(!key||document.hidden||!saveMessages.size)return
+ const generation=++saveGeneration
+ saveTimer=setTimeout(async()=>{
+  try{
+   const {reports}=await request('/cloud/reports','',{action:'list'})
+   if(generation===saveGeneration)updateSaveMessages(reports)
+  }catch(e){
+   if(generation===saveGeneration&&e.status===401){disconnect();return}
+  }
+  if(generation===saveGeneration)scheduleSaveWatch(saveDelay=Math.min(120000,saveDelay*2))
+ },delay)
+}
+document.addEventListener('visibilitychange',()=>scheduleSaveWatch(500))
+const saveFormats={txt:'Text',docx:'Word',xlsx:'Excel',pptx:'PowerPoint',pdf:'PDF'}
+function exportItem(answer,format){
+ if(format==='txt')return answer
+ answer.exports??={}
+ return answer.exports[format]??={text:answer.text}
+}
+function pcSaveIntent(raw){
+ const text=raw.trim().replace(/^please[, ]+/i,'')
+ const office=text.match(/^(?:save|export|send) (?:it|this|that|(?:your |the |this |that |your last |the last )?(?:reply|answer|draft|response|report)) (?:(?:to|on) (?:my |the )?(?:pc|computer|laptop|desktop) )?as (?:a |an )?(word|docx|excel|xlsx|spreadsheet|power ?point|pptx|slides|pdf)(?: document| file| workbook| spreadsheet| presentation| slides| deck)?(?: (?:to|on) (?:my |the )?(?:pc|computer|laptop|desktop))?[.!?]*$/i)||
+   text.match(/^(?:atha|adha|itha|idha) (word|excel|power ?point|pptx|xlsx|docx|pdf) (?:la|format la) (?:pc la )?save pannu(?:nga)?[.!?]*$/i)
+ if(office)return {action:'save',format:/^pdf$/i.test(office[1])?'pdf':/^(word|docx)$/i.test(office[1])?'docx':/^(excel|spreadsheet|xlsx)$/i.test(office[1])?'xlsx':'pptx'}
+ const note=text.match(/^save (?:a |this )?note (?:to|on) (?:my |the )?(?:pc|computer|laptop|desktop)(?:\s*[:,]\s*|\s+)([\s\S]+)$/i)
+ if(note&&note[1].trim())return {action:'note',text:note[1].trim()}
+ const cmd=text.replace(/[.!?]+$/,'').replace(/\s+/g,' ')
+ if(/^(?:save|send) (?:it|this|that|(?:(?:my|your|this|that|the|the last|your last) )?(?:reply|answer|draft|report|response)) (?:to|on) (?:my |the )?(?:pc|computer|laptop|desktop)(?: as (?:a )?text file)?$/i.test(cmd)||
+    /^(?:atha|adha|itha|idha|அதை|இதை) (?:pc|laptop|computer) (?:la|ku|ல|க்கு) (?:save|சேவ்) (?:pannu(?:nga)?|பண்ணு(?:ங்க)?)$/i.test(cmd))
+    return {action:'save'}
+ if(/^(?:did (?:it|that|the report) (?:save|reach my pc)|(?:is|was) (?:it|that|the report) saved(?: (?:to|on) my pc)?|(?:check|show)(?: me)? (?:my |the )?(?:last )?pc save(?: status)?|pc save status)$/i.test(cmd))return {action:'status'}
+ if(/^(?:cancel|stop) (?:that |the |my |this )?(?:pc )?save$/i.test(cmd))return {action:'cancel'}
+}
+const pcSaveId=()=>Date.now()+'-'+crypto.randomUUID().replaceAll('-','')
+function describeSave(row){
+ switch(row?.status){
+  case 'queued':return (row.format&&row.format!=='txt'?saveFormats[row.format]+' export. ':'')+'Waiting for Windows. The text stays in the cloud until delivery or expiry, up to 24 hours. You can cancel before delivery starts.'
+  case 'sending':return 'Windows has been sent the report. I’m waiting for file verification.'
+  case 'saved':return 'Saved and verified in Aeris Reports on your desktop.'
+  case 'cancelled':return 'That PC save was cancelled.'
+  case undefined:return 'I can’t verify that save. PC saves are listed for 24 hours.'
+  default:return (reportStates[row.status]||'I could not verify the file')+'.'
+ }
+}
+async function pcSaveTurn(intent,seqId){
+ const answer=(reply,file)=>({reply:file?reply+'\n'+file:reply,delivery:[{text:reply,mood:'warm',language:'english'}]})
+ if(route.value==='pc')return answer('PC saves use the cloud delivery queue. Switch from PC only to Automatic or Cloud to use it.')
+ let data,receipt
+ if(intent.action==='save'||intent.action==='note'){
+  const format=intent.format||'txt'
+  const item=intent.action==='note'?{text:intent.text}:lastAnswer?.text&&exportItem(lastAnswer,format)
+  if(!item)return answer('Which reply should I save? Ask me for a draft first, or say “save a note to my PC” followed by the note.')
+  if(new TextEncoder().encode(item.text).length>8000)return answer('This text is too long for one PC save. Choose a shorter reply, up to 8,000 bytes.')
+  if(!item.id||item.receipt){
+   receipt=item.receipt||await taskReceipt((format==='txt'?'pc-save:':'pc-save-'+format+':')+item.text,true)
+   if(seqId!==seq)return
+   item.receipt=receipt
+   item.id=receipt.id.slice(0,14)+receipt.id.slice(14).replaceAll('-','')
+  }
+  data={action:'save',id:item.id,text:item.text,format}
+  saveFocus=item.id
+ }else if(intent.action==='cancel'){
+  if(!saveFocus)return answer('Say “check PC save status” first, or open PC saves to choose a file. I haven’t cancelled anything.')
+  data={action:'cancel',id:saveFocus}
+ }else data={action:'list'}
+ let result
+ try{
+  result=await request('/cloud/reports','',data)
+ }catch(e){
+  if(e.status===401)throw e
+  if(seqId!==seq)return
+  if(e.status===409&&data.action==='cancel'){
+   const {reports}=await request('/cloud/reports','',{action:'list'})
+   const row=reports.find(r=>r.id===data.id)
+   return answer(describeSave(row),row?.file)
+  }
+  return answer(e.status?e.message:'I lost the connection. Say “check PC save status” before retrying.')
+ }
+ if(seqId!==seq)return
+ updateSaveMessages(result.reports)
+ const focus=data.id||saveFocus
+ const row=focus?result.reports.find(r=>r.id===focus):result.reports[0]
+ if(row&&receipt){
+  sessionStorage.removeItem(receipt.name)
+  if(lastAnswer){
+   const item=exportItem(lastAnswer,data.format)
+   if(item.receipt===receipt)delete item.receipt
+  }
+ }
+ if(!saveFocus&&row)saveFocus=row.id
+ const reply=answer(describeSave(row),row?.file)
+ if(row?.status==='queued'||row?.status==='sending')reply.watch=row.id
+ return reply
+}
+function addShare(node,reply,answer){
+ const b=document.createElement('button');b.className='read';b.textContent='Share'
+ b.onclick=()=>{cancelMedia();draft.value=reply;draft.oninput();$('#shareState').textContent='Copy first for Instagram or Telegram.';$('#outbox').showModal()}
+ const save=document.createElement('button')
+ save.className='read';save.textContent='Save to PC'
+ if(!answer){node.append(b);return}
+ const format=document.createElement('select')
+ format.className='saveFormat'
+ format.setAttribute('aria-label','PC file format')
+ for(const [value,label] of Object.entries(saveFormats))format.add(new Option(label,value))
+ save.onclick=()=>{
+  const item=exportItem(answer,format.value)
+  cancelMedia()
+  if(route.value==='pc'){state('Switch to Automatic or Cloud for PC saves.');return}
+  if(!item.id){
+   if(!confirm('Save this reply as a new '+saveFormats[format.value]+' file in Desktop → Aeris Reports? Cloudflare holds the text until delivery or expiry in 24 hours.'))return
+   item.id=pcSaveId()
+  }
+  saveFocus=item.id
+  loadReports({action:'save',id:item.id,text:reply,format:format.value})
+ }
+ node.append(b,format,save)
+}
+async function taskReceipt(text,force=false){
+ const words=reminderWords(text).replace(/^(?:(?:hey )?(?:kai|mira|aeris)[, ]+)?(?:(?:can|could|would) you )?(?:please )?/i,'')
+ if(!force&&!tamilRequest(words)&&!/^(?:remind me|(?:set|add|create|cancel|snooze|delete|complete) (?:a )?(?:cloud )?reminder)\b/i.test(words)&&!/^(?:add|create|save|complete|finish|mark done|mark|rename|change the name of) (?:(?:a|the) )?(?:cloud )?task\b/i.test(words))return
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
+ const name='aeris-task-'+btoa(String.fromCharCode(...new Uint8Array(bytes)))
+ let id=sessionStorage.getItem(name)
+ if(id&&Number(id.slice(0,13))<Date.now()-86400000){
+  sessionStorage.removeItem(name)
+  throw Error('Previous request expired. Check your cloud list before repeating it.')
+ }
+ if(!id){
+  id=Date.now()+'-'+crypto.randomUUID()
+  sessionStorage.setItem(name,id)
+ }
+ return {name,id}
+}
+function pcNetworkRequest(text){
+ const words=text.trim().toLowerCase().replace(/\s+/g,' ').replace(/[.!?]+$/,'').replace(/^(?:(?:hey )?(?:aeris|mira|kai|kia|g)[, ]+)?(?:please )?/,'').replace(/wi[ -]?fi/g,'wifi')
+ return /^(?:fix|repair|troubleshoot) (?:(?:my |the )?(?:pc |computer |laptop )?)(?:network|internet|wifi|dns)(?: connection| connectivity| issues?| problems?)?(?: on (?:my |the )?(?:pc|laptop|computer))?$/.test(words)
+   || /^(?:enable windows firewall|turn on windows firewall|enable firewall on my pc|check my pc network|check network security on my pc|check my pc network security)$/.test(words)
+   || /^(?:(?:check|review|audit|test|diagnose|troubleshoot|run)(?: my| the| a)? )?(?:network security|network safety|wifi security|internet security|security audit|network audit|network health|dns|network expert)(?: check| review| audit| status)?$/.test(words)
+   || /^(?:is (?:my |this )?(?:wifi|network|internet connection) (?:safe|secure)|(?:my )?wifi (?:connected but no internet|safe ah|security check pannu))$/.test(words)
+}
+function tableSend(text){
+ if(busy||input.value.trim())return
+ input.value=text
+ $('#composer').requestSubmit()
+}
+function activityButton(parent,label,command){
+ const button=document.createElement('button')
+ button.type='button'
+ button.className='read'
+ button.textContent=label
+ button.onclick=()=>{
+  if(route.value==='pc'){state('Choose Auto or Cloud for cloud task history.');return}
+  if(tableChat){state('Close table questions first.');return}
+  tableSend(command)
+ }
+ parent.append(button)
+}
+function showTaskActivity(node,rows){
+ const list=document.createElement('div')
+ list.className='agenda'
+ list.setAttribute('role','region')
+ list.setAttribute('aria-label','Cloud task history')
+ const title=document.createElement('h4')
+ title.textContent='Last 24 hours · Local time'
+ list.append(title)
+ const clock=new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+ let index=0
+ function more(){
+  const end=Math.min(index+8,rows.length)
+  for(;index<end;index++){
+   const item=rows[index]
+   const row=document.createElement('section'),label=document.createElement('span'),when=document.createElement('small')
+   label.textContent='#'+item.id+' · '+item.label
+   when.textContent=clock.format(item.at)
+   label.append(when)
+   row.append(label)
+   activityButton(row,'Check #'+item.id,'Check cloud task #'+item.id)
+   list.append(row)
+  }
+  if(index<rows.length){
+   const button=document.createElement('button')
+   button.textContent='Show more changes'
+   button.onclick=()=>{button.remove();more()}
+   list.append(button)
+  }
+ }
+ more()
+ const note=document.createElement('small')
+ note.textContent='These are list changes. Marking a task complete does not run it on Windows.'
+ node.append(list,note)
+}
+function dropLocalTable(){
+ tableGeneration++
+ phoneTable=null
+ chat.querySelectorAll('[data-local-table]').forEach(node=>node.remove())
+}
+$('#localTable').onclick=()=>{
+ if(!key){$('#options').close();promptKey();return}
+ if(input.value.trim()||busy){$('#tableInfo').textContent='Finish your message first.';return}
+ cancelMedia()
+ $('#tableFile').click()
+}
+$('#tableFile').onchange=async event=>{
+ const file=event.target.files[0]
+ event.target.value=''
+ if(!file)return
+ const generation=++tableGeneration
+ const info=$('#tableInfo')
+ info.textContent='Reading on this device…'
+ try{
+  const {openTable}=await import('/phone-table.js?v=ranking-1')
+  const ask=await openTable(file)
+  if(generation!==tableGeneration||!key)return
+  if(busy||input.value.trim())throw Error('Finish your message before choosing a file.')
+  dropLocalTable()
+  phoneTable=ask
+  $('#options').close()
+  info.textContent='File opened locally. Voice input still uses the selected speech service.'
+  tableSend('Ask spreadsheet')
+ }catch(err){
+  if(generation===tableGeneration)info.textContent=err.message||'Cannot read this file.'
+ }
+}
+function drawGroups(parent,bars){
+ const chart=document.createElement('div')
+ chart.className='tableChart'
+ for(const {title,width,number,negative} of bars){
+  const item=document.createElement('div'),label=document.createElement('span'),value=document.createElement('b'),fill=document.createElement('i')
+  label.textContent=title
+  value.textContent=number
+  fill.style.width=width+'%'
+  if(negative)fill.className='negative'
+  item.append(label,value,fill)
+  chart.append(item)
+ }
+ parent.append(chart)
+}
+$('#askTable').onclick=()=>{
+ $('#options').close()
+ if(input.value.trim()||busy){state('Finish your message before asking about a spreadsheet.');return}
+ dropLocalTable()
+ tableSend('Ask spreadsheet')
+}
+function tableButtons(node,labels){
+ const add=(title,command)=>{
+  const button=document.createElement('button')
+  button.className='read';button.type='button';button.textContent=title
+  button.onclick=()=>{if(tableChat&&node.parentNode===chat.lastChild)tableSend(command)}
+  node.append(button)
+ }
+ if(labels?.length)labels.forEach((label,i)=>add(label,'Use sheet number '+(i+1)))
+ else for(const action of ['List sheets','List columns','Count rows','Compare options'])add(action,action)
+ add('Exit table','Exit table')
+}
+$('#composer').onsubmit=async e=>{
+ e.preventDefault()
+ const text=input.value.trim()
+ const initialRoute=route.value,revision=routeRevision
+ const spoken=autoSubmit, addressedByVoice=spoken&&voiceAddressed;autoSubmit=false;voiceAddressed=false
+ if(!text||busy)return
+ if(!key){promptKey();return}
+ const local=videoAnswer(text)
+ const aside=profileAside(text)?pcChoice:''
+ const pdfIntent=!local&&!aside&&phonePdfIntent(text)
+ if(pdfIntent){
+  input.value=''
+  if(pdfIntent.startsWith('camera')){
+   await startScanner(true,pdfIntent==='cameraPdf')
+   return
+  }
+  showPhonePdf(pdfIntent,tableChat?null:lastAnswer?.text)
+  return
+ }
+ cancelMedia(spoken)
+ clearReplay()
+ // Unlock the output during the send gesture, before the network round trip.
+ if(automaticVoice()&&!document.hidden)primeVoice()
+ const id=++seq,name=person.selectedOptions[0].text,requestPerson=person.value
+ busy=true;renderBody();state('Waiting for '+name+'…')
+ try{
+  if(local||aside){
+   if(!local&&choiceBar.dataset.aside!=='true')throw Error('Update Aeris on Windows to ask questions during profile selection.')
+   const result=local?{reply:local,aside:true,delivery:[{text:local,mood:'warm',language:'english'}]}:await request('/turn','',{text,choice:aside,choice_question:true,conversation_only:true,
+    person:requestPerson,language:$('#lang').value,register:$('#tone').value})
+   if(id!==seq||!local&&pcChoice!==aside)return
+   if(!result.aside)throw Error('Could not answer that question. Try asking again.')
+   line(text,'you');line(result.reply,'reply',name+(local?' · Camera':''))
+   const speechCloud=!!local&&cloudMode()
+   if(result.delivery?.length&&!result.silent)addReadButton(chat.lastChild,result.delivery,requestPerson,speechCloud)
+   if(choiceBar&&!cloudMode())chat.lastChild.append(choiceBar)
+   document.body.classList.add('chatting')
+   chat.scrollTop=chat.scrollHeight;input.value='';state();pulse()
+   if(automaticVoice()&&result.delivery?.length&&!result.silent&&!document.hidden){
+    busy=false
+    void readReply(result.delivery,requestPerson,speechCloud)
+   }else resumeInterrupted()
+   return
+  }
+  const sharedRequest=/^(?:(?:hey )?(?:kai|kia|mira|aeris|g)[, ]+)?(?:please )?(?:ask|show|read|open)\s+(?:(?:my|the)\s+)?shared\s+report\b/i.test(text)
+  const routine=routineIntent(text)
+  routineFocus=null
+  if(routine){
+   if(spoken&&routine.run&&!/^Aeris, /i.test(text)){input.value='';state('Say Aeris before the routine request.');return}
+   if(spoken)input.value=''
+   if(cloudMode())throw Error('This routine needs Windows online. Choose PC before running it.')
+   clearChoice()
+   lastAnswer=null
+   const status='Check routine status for '+routine.name
+   const instruction=routine.run?(spoken?'Aeris, ':'')+'Run routine '+routine.name:status
+   let result
+   const language=$('#lang').value==='auto'&&/pannu|mudinj|முடிஞ்/i.test(text)?'tanglish':$('#lang').value
+   try{result=await request('/turn','',{text:instruction,history:[],conversation_only:spoken,person:requestPerson,language,register:$('#tone').value})}
+   catch(err){
+    if(id!==seq)return
+    if(!routine.run||err.status===401||err.status===403||err.status===503)throw err
+    result={reply:'I lost contact with Windows. Check status before trying again.'}
+   }
+   if(id!==seq)return
+   routineFocus={name:routine.name,until:Date.now()+120000}
+   line(result.reply,'reply',name+' · Windows routine')
+   const tools=document.createElement('div'),check=document.createElement('button')
+   tools.className='tools'
+   check.textContent='Check status'
+   check.onclick=()=>{if(!busy&&!input.value){input.value=status;input.form.requestSubmit()}}
+   tools.append(check)
+   if(result.delivery?.length&&!result.silent)addReadButton(tools,result.delivery,requestPerson,false)
+   chat.lastChild.append(tools)
+   document.body.classList.add('chatting')
+   chat.scrollTop=chat.scrollHeight
+   input.value=''
+   state()
+   if(spoken&&continuous)followUntil=Date.now()+30000
+   if(automaticVoice()&&result.delivery?.length&&!result.silent&&!document.hidden){
+    busy=false
+    void readReply(result.delivery,requestPerson,false)
+   }else resumeInterrupted()
+   return
+  }
+  if(sharedRequest){
+   clearChoice()
+   lastAnswer=null
+   if(spoken)throw Error('Type your shared report question on this device.')
+   const result=await request('/turn','',{text,history:[],conversation_only:false})
+   if(id!==seq)return
+   line(result.reply,'reply',name+' · PC report')
+   const entry=chat.lastChild
+   if(result.shared_report){
+    const tools=document.createElement('div')
+    tools.className='tools'
+    const ask=document.createElement('button'),close=document.createElement('button')
+    ask.textContent='Ask report'
+    ask.onclick=()=>{if(!busy&&!input.value){input.value='Ask shared report ';input.focus()}}
+    close.textContent='Clear report'
+    close.onclick=()=>entry.remove()
+    tools.append(ask,close)
+    entry.append(tools)
+    setTimeout(()=>entry.remove(),Math.min(900,Math.max(0,Number(result.report_seconds)||0))*1000)
+   }
+   document.body.classList.add('chatting')
+   chat.scrollTop=chat.scrollHeight
+   input.value=''
+   state()
+   return
+  }
+  const tableStart=text.match(/^(?:ask|query|use) (?:my |the |shared )?(?:spreadsheet|excel file|windows table)(?:[,: ]+(.+)|[.!?]*)$/i)
+  if(tableChat&&/^(?:exit|close|leave|stop)(?: the)? (?:spreadsheet|table|table questions)[.!?]*$/i.test(text)){
+   dropLocalTable()
+   tableChat=false
+   input.value=''
+   line('Table questions closed.','reply',name)
+   state()
+   return
+  }
+  if(tableStart){tableChat=true;clearChoice();resetClock();briefingFocus=null;reminderFocus='';taskFocus=null;lastAnswer=null}
+  const tableTurn=tableChat
+  const pcSave=tableTurn?null:pcSaveIntent(text)
+  const period=periodReply(text)
+  const agendaAction=period||tableTurn?null:agendaSelection(text)
+  const task=period?null:agendaAction||taskFollowUp(text)
+  const instruction=period?clockQuestion.prefix+' '+period+clockQuestion.suffix:task?.instruction||text
+  const briefRef=briefFollow(text)
+  const follow=briefRef?'':reminderFollowUp(instruction)
+  const tamil=tamilRequest(reminderWords(text))
+  let cloud=!!briefRef||!!pcSave||!!task||!!period||!!follow||cloudMode()||(route.value!=='pc'&&(/\bcloud (?:task|reminder|briefing|agenda)/i.test(text)||tamil&&/^cloud /i.test(reminderWords(text))))
+  if(tableTurn)cloud=false
+  const network=!tableTurn&&!task&&!pcSave&&!pcChoice&&pcNetworkRequest(instruction)
+  if(network){
+   if(calling||route.value==='cloud')throw Error('Use Auto or PC mode outside a cloud call for Windows network checks.')
+   cloud=false
+   state('Waiting for approval on your Windows PC…')
+  }
+  const choice=cloud?undefined:pcChoice||undefined
+  const editDrawing=drawingRef&&!choice&&!tableTurn&&!task&&!pcSave&&/^(?:(?:kai|mira|aeris)[, ]+)?(?:please )?(?:undo\b|go back to the previous drawing|(?:mirror|flip|rotate|turn|make|change|colou?r|paint|recolou?r) (?:it|this|that|the (?:drawing|picture|image|bike|bicycle|cycle|frame|flower|petals|roof))\b|[a-z]+ (?:colou?r )?(?:pannu|pannunga|la maathu|ah maathu)\b)/i.test(text)
+  if(editDrawing&&cloud)throw Error('Reconnect Windows and use PC mode to edit your last drawing.')
+  const drawing=editDrawing?drawingRef:undefined
+  if(!cloud)clearChoice()
+  let receipt
+  const sendTurn=async()=>{
+   if(cloud)receipt=await taskReceipt(task?JSON.stringify([instruction,task.expected,task.agendaItem]):follow?follow+" "+instruction:instruction,!!task||!!follow||!!period)
+   if(id!==seq)throw Error('Cancelled.')
+   if(revision!==routeRevision)throw Error('Processing setting changed. Review your message and send it again.')
+   return request(cloud?'/cloud/turn':'/turn','',{text:instruction,choice,drawing_ref:cloud?undefined:drawing,fromTask:!!task&&/^remind me /i.test(instruction),expectedTask:task?.expected,agendaItem:task?.agendaItem,reminderFocus:follow||undefined,briefingFocus:briefRef||undefined,briefingQuestion:briefRef?briefingFocus?.question:undefined,requestId:receipt?.id,zone:cloud?Intl.DateTimeFormat().resolvedOptions().timeZone:undefined,conversation_only:spoken,wake_detected:!cloud&&addressedByVoice||undefined,person:person.value,language:$('#lang').value,register:$('#tone').value,history:agendaAction||network?[]:cloud?cloudHistory:turns})
+  }
+  let result
+  if(phoneTable){
+   try{result=phoneTable(tableStart?tableStart[1]||'List sheets':text)}
+   catch(err){result={reply:err.message||'Cannot calculate that answer.'}}
+  }
+  else if(tableTurn){
+   try{
+    result=await request('/table','',{text:tableStart?tableStart[1]||'List sheets':text})
+   }catch(err){
+    if(err.status===401)throw err
+    result={reply:err.status===503?'The PC is offline. Reconnect Windows or exit table questions.':err.message||'Could not reach Windows.',silent:true}
+   }
+  }
+  else if(pcSave){
+   clearChoice()
+   result=await pcSaveTurn(pcSave,id)
+   if(id!==seq)return
+  }
+  else if(task?.question)result={reply:task.question,taskFocus:task.focus,delivery:[{text:task.question.slice(0,500),mood:'warm',language:'english'}]}
+  else try{result=await sendTurn();if(network)setOffline(false)}catch(err){
+   if(network&&err.status===503&&!err.uncertain){
+    setOffline(true)
+    throw Error(err.notSent?'Windows is offline. Reconnect the PC and resend. Nothing was queued.':'PC disconnected. Check Windows before retrying.')
+   }
+   // Only a relay rejection before dispatch is safe to route elsewhere.
+   if(id!==seq||choice||drawing||cloud||initialRoute!=='auto'||route.value!=='auto'||revision!==routeRevision||!err.notSent)throw err
+   setOffline(true);cloud=true;result=await sendTurn()
+  }
+  if(receipt&&result.requestId===receipt.id)sessionStorage.removeItem(receipt.name)
+  if(id!==seq)return
+  resetClock()
+  if(cloud&&result.clarify){
+   clockQuestion={...result.clarify,until:Date.now()+120000}
+   clockTimer=setTimeout(resetClock,120000)
+  }
+  taskFocus=cloud&&result.taskFocus?{...result.taskFocus,until:Date.now()+120000}:null
+  briefingFocus=cloud&&result.briefingFocus?{revision:result.briefingFocus,question:result.briefingQuestion,until:Date.now()+120000}:null
+  reminderFocus=cloud&&result.reminderFocus||''
+  if(cloud&&(follow||period||tamil||/remind/i.test(text)))void refreshReminderNotice()
+  if(agendaFocus)chat.lastChild?.querySelectorAll('.agenda button,.agenda+.tools button').forEach(b=>b.disabled=true)
+  const previousView=agendaFocus?.view
+  agendaFocus=cloud&&result.agenda?{...result.agenda,until:Date.now()+120000}:null
+  line(text,'you');line(agendaFocus?.summary||result.reply,'reply',name+(phoneTable?' · On this phone':tableTurn?' · Table':cloud?' · Cloud':''))
+  if(agendaFocus)showAgenda(chat.lastChild,agendaFocus)
+  if(cloud&&Array.isArray(result.taskActivity))showTaskActivity(chat.lastChild,result.taskActivity)
+  if(!cloud&&drawing&&result.drawing_ref===drawing){
+   drawingRef=drawing
+  }else resetDrawing()
+  if(!cloud&&!tableTurn&&result.drawing){
+   const {output,reference,source}=result.drawing
+   const valid=value=>typeof value==='string'&&/^data:image\/(?:jpeg|png);base64,/.test(value)
+   if(valid(output)&&valid(reference)){
+    const pair=document.createElement('div'),label=document.createElement('strong')
+    pair.className='artPair';label.textContent=source;pair.append(label)
+    for(const [caption,src] of [[result.drawing.revised?'Previous drawing':'Construction plan',reference],['Final drawing',output]]){
+     const group=document.createElement('span'),picture=document.createElement('img')
+     picture.src=src;picture.alt=caption
+     group.append(picture,caption);pair.append(group)
+    }
+    if(/^[a-f0-9]{32}$/.test(result.drawing.token||'')){
+     drawingRef=result.drawing.token
+     editControls(pair,drawingRef,result.drawing.undo)
+    }
+    chat.lastChild.append(pair)
+   }
+  }
+  if(phoneTable){
+   chat.lastChild.dataset.localTable='1'
+   chat.lastChild.previousElementSibling.dataset.localTable='1'
+   if(result.bars?.length)drawGroups(chat.lastChild,result.bars)
+  }
+  if(result.watch){
+   saveMessages.set(chat.lastChild,{id:result.watch,profile:requestPerson})
+   scheduleSaveWatch(saveDelay=4000)
+  }
+  if(!cloud)profileQuestion(chat.lastChild,result)
+  if(cloud&&result.pdfDraft===true&&!pcSave&&!tableTurn)void attachDraftPdf(chat.lastChild,result.reply)
+  const tools=document.createElement('div');tools.className='tools';chat.lastChild.append(tools)
+  if(result.delivery?.length&&!result.silent)addReadButton(tools,result.delivery,requestPerson,cloud)
+  if(cloud&&(result.cloudTask||result.taskFocus||result.taskActivity)){
+   activityButton(tools,'Task history','Show cloud task history')
+   if(result.taskActivity)activityButton(tools,'Open tasks','List cloud tasks')
+  }
+  if(phoneTable){
+   const read=document.createElement('button')
+   read.className='read'
+   read.textContent='Read on device'
+   read.onclick=()=>{
+    if(!busy&&!readTableOnDevice(result))state('No matching on-device voice. The answer is shown above.')
+   }
+   tools.append(read)
+  }
+  if(network){
+   lastAnswer=null
+   if(result.network_options==='audit'||result.input_kind==='diagnostics'&&result.verified){
+    const again=document.createElement('button')
+    again.className='read';again.textContent='Check PC network'
+    again.onclick=()=>tableSend('Check my PC network')
+    tools.append(again)
+   }
+  }
+  else if(agendaAction&&!agendaFocus&&previousView){
+   const refresh=document.createElement('button')
+   refresh.className='read';refresh.textContent='Refresh agenda'
+   refresh.onclick=()=>{if(route.value!=='pc')tableSend(agendaViews[previousView])}
+   tools.append(refresh)
+   void refreshReminderNotice()
+   lastAnswer=null
+  }
+  else if(tableTurn)tableButtons(tools,result.choices)
+  else{
+   if(!pcSave)lastAnswer={text:result.briefingJob?'':result.reply}
+   addShare(tools,result.reply,pcSave?null:lastAnswer)
+  }
+  const history=[...(cloud?cloudHistory:turns),{role:'user',content:text},{role:'assistant',content:result.reply.slice(0,3000)}].slice(-4)
+  if(cloud&&result.briefingJob){
+   const node=chat.lastChild
+   node.querySelector('.tools')?.replaceChildren()
+   node.setAttribute('aria-live','polite')
+   result.silent=true
+   void watchBriefing(node,result.briefingJob,requestPerson,lastAnswer,history.at(-1))
+  }
+  if(!tableTurn&&!pcSave&&!agendaAction&&!agendaFocus){
+   if(cloud){if(!result.private&&!result.cloudTask&&!result.taskFocus)cloudHistory=history}
+   else if(!result.private&&!network)turns=history
+  }
+  document.body.classList.add('chatting');chat.scrollTop=chat.scrollHeight;input.value='';state();pulse()
+  if(spoken&&continuous)followUntil=Date.now()+(clockQuestion||briefingFocus?.question||taskFocus?.pending?120000:result.choice?90000:30000)
+  if(phoneTable&&automaticVoice()&&!document.hidden&&!input.value){
+   busy=false
+   readTableOnDevice(result)
+  }else if(automaticVoice()&&result.delivery?.length&&!result.silent&&!document.hidden&&!input.value){
+    busy=false
+    void readReply(result.delivery,requestPerson,cloud)
+  }else resumeInterrupted()
+ }catch(err){
+  if(id!==seq)return
+  if(err.uncertain){
+   // Keep this visible even when a heartbeat or voice update changes status.
+   line(err.message,'reply dispatch-warning','Delivery unconfirmed')
+   document.body.classList.add('chatting')
+   chat.scrollTop=chat.scrollHeight
+  }
+  if(spoken&&pausedClips.length&&temporaryVoiceError(err)&&input.value.trim()===text){
+   const draft=input.value
+   input.value=''
+   if(resumeInterrupted()){
+    if(!err.uncertain){
+     line(text,'you')
+     line('No answer received. '+(err.message||'Check your connection.'),'reply','Voice')
+    }
+    chat.scrollTop=chat.scrollHeight
+    return
+   }
+   input.value=draft
+  }
+  pausedClips=[]
+  if(err.status===401)disconnect();else if(err.status===503)restore()
+  if(calling)setContinuous(false)
+  state(err.message||'Check your connection.')
+ }finally{if(id===seq){busy=false;renderBody();state(statusLine.textContent)}}
+}
+state()
+/* MEDIA */
+$('#tvRemote').onclick=async()=>{
+ if(!key){promptKey();return}
+ try{
+  const {openTV}=await import('/tv-remote.js')
+  if(recording?.hands&&!recording.monitor)cancelMedia()
+  openTV((text,signal)=>request('/turn','',{text},signal),true,document.querySelector('script[nonce]').nonce)
+ }catch{problem.textContent='Could not open the remote. Reopen Aeris with an internet connection.'}
+}
+/* DEVICE_PANEL */
+</script></body></html>

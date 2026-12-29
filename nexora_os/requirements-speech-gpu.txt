@@ -1,0 +1,3 @@
+# Windows x64, Python 3.10. Install into venv/aeris-speech-gpu only.
+# Keep the host's CPU ONNX Runtime separate.
+onnxruntime-gpu==1.23.2 --hash=sha256:deba091e15357355aa836fd64c6c4ac97dd0c4609c38b08a69675073ea46b321

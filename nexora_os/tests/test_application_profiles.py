@@ -85,8 +85,9 @@ def test_profile_endpoint_does_not_create_or_invent_profiles(tmp_path, monkeypat
     assert response.json()["capabilities_verified"] is False
 
 
-def test_visual_executor_reuses_observed_application_method_after_document_change(tmp_path, monkeypatch):
-    from nexora_os import edge_agent, visible_controls
+@pytest.mark.parametrize("uncertain",[False,True])
+def test_visual_executor_reuses_observed_application_method_after_document_change(tmp_path, monkeypatch,uncertain):
+    from nexora_os import edge_agent, visible_controls, screen_planner
     from types import SimpleNamespace
     window, inspection = sample()
     window.update(native_handle=123, title="WidgetLab - first document", pid=7)
@@ -97,14 +98,23 @@ def test_visual_executor_reuses_observed_application_method_after_document_chang
     monkeypatch.setattr(edge_agent, "window_snapshot", lambda *args: window)
     monkeypatch.setattr(edge_agent, "_safe_perceive_window", lambda *args, **kwargs: ({"ok": True, "fingerprint": "frame"}, None))
     monkeypatch.setattr(edge_agent, "visible_controls_with_bounds", lambda *args: inspection)
+    async def propose(*args,**kwargs):
+        return {"status":"PROPOSED","control":dict(inspection["controls"][1],preferred_method="pointer",score=1000)}
+    monkeypatch.setattr(screen_planner,"propose_control",propose)
+    monkeypatch.setattr(screen_planner,"remember_control",lambda *args:None)
     methods = []
     def activate(*args, **kwargs):
         method = kwargs["method"]
         methods.append(method)
+        if uncertain:
+            raise RuntimeError("Verification timed out after input")
         return {"ok": method == "invoke", "input_sent": method == "invoke",
                 "verification": {"verified": method == "invoke"}}
     monkeypatch.setattr(visible_controls, "VisibleControls", lambda **kwargs: SimpleNamespace(activate=activate))
     first = edge_agent.visual_autonomous_action("click Tools", "WidgetLab")
+    if uncertain:
+        assert not first["ok"] and first["input_sent"] is None and methods==["pointer"]
+        return
     window["title"] = "WidgetLab - different document"
     second = edge_agent.visual_autonomous_action("click Tools", "WidgetLab")
     assert first["ok"] and second["ok"]

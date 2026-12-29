@@ -1,0 +1,26 @@
+# INSERT SERVICE
+
+
+def serve():
+    ROOT = Path(__file__).resolve().parent
+    args = argparse.ArgumentParser()
+    args.add_argument("--test", action="store_true")
+    args.add_argument("--no-browser", action="store_true")
+    opts = args.parse_args()
+    db_path = ROOT / ("test.sqlite3" if opts.test else "records.sqlite3")
+    assets = {name: (ROOT/name).read_bytes() for name in
+              ("schema.sql", "project.json", "main.js", "index.html", "style.css")}
+    with create_server(db_path, assets) as server:
+        url = server.origin+"/#"+server.ticket
+        print(url, flush=True)
+        if not opts.test and not opts.no_browser:
+            threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    serve()
+

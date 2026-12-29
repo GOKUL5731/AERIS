@@ -558,7 +558,10 @@ class AutomationEngine:
                     return {"ok": False, "message": "Please specify a filename"}
                 filename = words[idx].rstrip(".,!?")
                 content = " ".join(words[idx + 1:]) if idx + 1 < len(words) else "Created by AERIS automation"
-                with open(filename, "w", encoding="utf-8") as f:
+                if " with content " in command:
+                    target, content = command.split(" with content ", 1)
+                    filename = target.split("file ", 1)[1].strip().strip('"')
+                with open(filename, "x", encoding="utf-8") as f:
                     f.write(content)
                 return {"ok": True, "message": f"Created file: {filename}"}
             return {"ok": False, "message": "Could not parse file command"}
@@ -603,7 +606,8 @@ class AutomationEngine:
             url = self._extract_url(command)
             if not url:
                 return {"ok": False, "message": "Please specify a URL"}
-            webbrowser.open(url)
+            if not webbrowser.open(url):
+                return {"ok": False, "message": "Browser launch failed"}
             return {"ok": True, "message": f"Opened browser to: {url}"}
         except Exception as exc:
             return {"ok": False, "message": f"Failed to open browser: {exc}"}

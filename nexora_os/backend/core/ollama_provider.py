@@ -82,7 +82,7 @@ class OllamaProvider:
         )
         self._urlopen = urlopen or urllib.request.build_opener(urllib.request.ProxyHandler({})).open
         self._run_cmd = run_cmd or subprocess.run
-        self._state = CachedState(host=self.host, compute="cpu", vram="0 B", context=4096)
+        self._state = CachedState(host=self.host, compute="unknown", vram="unknown", context=4096)
         self._last_attempt = 0.0
         self._force_next = True
 
@@ -111,6 +111,7 @@ class OllamaProvider:
         self._force_next = False
         self._state.metrics.last_refresh_at = time.time()
 
+        self._state.compute = self._state.vram = "unknown"
         server_online, server_error = self._server_online()
         if not server_online:
             self._state.server = UNAVAILABLE
@@ -141,7 +142,8 @@ class OllamaProvider:
         models: list[dict[str, Any]] = []
         names_from_tags = {str(item.get("name", "")) for item in tag_models if item.get("name")}
         names_from_manifests = set(manifest_by_name)
-        all_names = sorted(names_from_tags | names_from_manifests)
+        from ..model_budget import story_only
+        all_names = sorted(n for n in names_from_tags | names_from_manifests if not story_only(n))
 
         for name in all_names:
             source = next((item for item in tag_models if item.get("name") == name), {})
@@ -171,6 +173,18 @@ class OllamaProvider:
         self._state.models = models
         self._state.registry = DEGRADED if corrupt else (ONLINE if models else MISSING)
         self._state.selected_model = selected
+        if selected:
+            try:
+                from ..gpu_runtime import placement
+                with self._urlopen(f"{self.host}/api/ps", timeout=1) as response:
+                    loaded = json.loads(response.read().decode("utf-8"))["models"]
+                self._state.compute = "idle"
+                for row in loaded:
+                    if row.get("name") == selected:
+                        self._state.compute, self._state.vram = placement(row)
+                        break
+            except Exception:
+                self._state.compute = "unknown"
         self._state.fallback_model = selected if selected and selected != self.preferred_model else ""
         self._state.diagnostics = [
             *[item for item in manifest_diagnostics if item.get("status") != READY],
@@ -339,6 +353,8 @@ class OllamaProvider:
         parts = rel.parts
         if len(parts) >= 3:
             registry, namespace, *model_parts = parts
+            if registry.casefold() in {"hf.co", "huggingface.co"} and len(model_parts) >= 2:
+                return "/".join(parts[:-1]) + ":" + parts[-1]
             if len(model_parts) >= 2:
                 model = "/".join(model_parts[:-1]) + ":" + model_parts[-1]
             else:

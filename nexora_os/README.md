@@ -1,8 +1,8 @@
 # AERIS Cognitive OS
 
-The active UI runs on this PC. Use `AERIS.bat` from the repository root; it starts `backend.server:app` on `127.0.0.1:8000` and serves the active `frontend/src/App.tsx` application. The previous `aeris-cloud` Worker has been retired. `NEXORA_ONE_CLICK.cmd` and `backend/api/app.py` are legacy native-app paths on port 7474.
+The active UI runs on this PC. Use `Launch Aeris.cmd dashboard` from the repository root; it starts `backend.server:app` on `127.0.0.1:8000` and serves the active `frontend/src/App.tsx` application. Use Launch Aeris.cmd cloud for the paired Cloudflare companion.
 
-For the optional remote deployment and connector credentials, see [aeris-security-rollout.md](docs/aeris-security-rollout.md).
+For the paired mobile companion see [Cloudflare pairing](docs/cloud-usage-guide.md).
 
 The current launcher uses existing installations only. It does not install Python
 or Node packages or download models. It starts an existing Ollama installation
@@ -11,7 +11,7 @@ Local mode does not
 require Cloudflare credentials. See [multi-provider recovery](docs/MULTI_PROVIDER_RECOVERY.md)
 for the implemented goal protocol, validation evidence, and remaining release gates.
 
-Local UI: `http://127.0.0.1:8000`. `AERIS.bat` starts in local-only mode: remote
+Local UI: `http://127.0.0.1:8000`. `Launch Aeris.cmd dashboard` starts in local-only mode: remote
 providers and the Cloudflare connector are disabled by default; providers explicitly
 enabled through verified local setup are permitted. Local desktop
 execution remains available. Read-only setup diagnostics:
@@ -28,7 +28,7 @@ opening the browser. On Windows the server may run in a child process, so the
 readiness check validates the version response and process ancestry rather than
 assuming the launcher PID is the server PID. Startup failure or timeout does not open the UI;
 shutdown cleanup is limited to the child process that launcher created.
-`AERIS.bat` invokes the existing project virtual-environment Python directly.
+`Launch Aeris.cmd dashboard` invokes the existing project virtual-environment Python directly.
 
 This is the consolidated NEXORA platform. The official Command Center UI is the only frontend, and all backend modules live under `nexora_os/backend`.
 
@@ -58,28 +58,16 @@ nexora_os/
 
 ## Run
 
-Double-click from Windows Explorer to run as a Windows desktop application:
+Double-click the Aeris desktop shortcut or Launch Aeris.cmd for the floating companion. For other modes run the same launcher with one argument from PowerShell.
 
-```text
-NEXORA_ONE_CLICK.cmd
-```
+    & ".\Launch Aeris.cmd" panel
+    & ".\Launch Aeris.cmd" dashboard
+    & ".\Launch Aeris.cmd" cloud
+    & ".\Launch Aeris.cmd" check
 
-That launcher starts Ollama when available, detects the local Ollama model, prepares frontend/backend dependencies, starts the backend locally, and opens NEXORA in a native desktop window. It does not open an external browser. If Ollama has no local model, it offers to download `llama3.2:1b`.
+The cloud mode starts an outbound one-hour pairing session. The check mode verifies the installation. For desktop startup errors see %LOCALAPPDATA%\Aeris\desktop.log.
 
-To build a packaged Windows app folder, run:
-
-```text
-BUILD_WINDOWS_EXE.cmd
-```
-
-Manual run:
-
-```powershell
-cd C:\Users\gokul\Downloads\nexora_v3_complete
-python -m nexora_os.backend.api.app --serve-ui --port 7474
-```
-
-Open `http://127.0.0.1:7474`.
+See [Aeris Live](docs/AERIS_LIVE.md) for setup and supported commands.
 
 ## Development
 

@@ -1,8 +1,0 @@
-{
-  "privacy_mode": "LOCAL_PREFERRED",
-  "zero_cost_only": true,
-  "allow_paid_usage": false,
-  "auto_acquire": "ASK_ALWAYS",
-  "cloud_data_policy": "Cloud providers require configured credentials and policy allowance.",
-  "secret_policy": "Secrets must not be logged, embedded, or sent to model prompts."
-}

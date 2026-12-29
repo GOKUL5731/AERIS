@@ -1,3 +1,6 @@
+winrt-Windows.Media.Playback==3.2.1; sys_platform == 'win32'
+winrt-Windows.Media.Core==3.2.1; sys_platform == 'win32'
+winrt-Windows.Foundation.Numerics==3.2.1; sys_platform == 'win32'
 pytest>=8.0
 pytest-asyncio>=0.23
 requests>=2.31

@@ -33,3 +33,11 @@ def test_embedding_model_is_not_assigned_to_conversation() -> None:
 
     assert CognitiveModelSystem._select_local_model("GENERAL", models) is None
     assert CognitiveModelSystem._select_local_model("EMBEDDING", models)["name"] == "qwen3-embedding:0.6b"
+
+
+def test_compact_fallback_only_for_images():
+    models = [ready("qwen3.5:2b")]
+    for role in ("VISION", "OCR"):
+        assert CognitiveModelSystem._select_local_model(role, models) == models[0]
+    for role in ("COMPUTER_USE", "FAST", "GENERAL"):
+        assert CognitiveModelSystem._select_local_model(role, models) is None

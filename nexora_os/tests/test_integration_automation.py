@@ -146,9 +146,8 @@ class TestAutomationIntegration:
             test_file = self.root / "logs" / "test_automation.txt"
             result = await engine.execute(f"create file {test_file} with content test")
             
-            # Clean up
-            if test_file.exists():
-                test_file.unlink()
+            assert test_file.read_text(encoding="utf-8") == "test"
+            test_file.unlink()
             
             if result.get("ok"):
                 self.log_result("File Create Action", True, f"File created successfully")

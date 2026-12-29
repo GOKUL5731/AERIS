@@ -56,7 +56,28 @@ def stop_owned_backend(process):
 
 def port_available(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as connection:
-        return connection.connect_ex(("127.0.0.1", port)) != 0
+        # On Windows a refused loopback connect can cost two seconds.
+        # An exclusive bind checks the actual address without contacting a service.
+        if hasattr(socket,"SO_EXCLUSIVEADDRUSE"):
+            connection.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+        try:
+            connection.bind(("127.0.0.1",port))
+        except OSError:
+            return False
+        return True
+
+def start_local_model():
+    if os.environ.get("AERIS_START_OLLAMA", "true").lower() in {"1", "true", "yes"}:
+        executable = shutil.which("ollama")
+        if executable and port_available(11434):
+            try:
+                subprocess.Popen([executable, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            except OSError as exc:
+                print(f"Optional Ollama startup failed ({type(exc).__name__}). Continuing with the dashboard.")
+        elif not executable:
+            print("Optional Ollama runtime was not found; other configured providers remain available.")
+
 
 def main():
     print("=============================================")
@@ -69,13 +90,7 @@ def main():
     print("=============================================")
 
     print("\n[1/3] Using configured model providers...")
-    if os.environ.get("AERIS_START_OLLAMA", "true").lower() in {"1", "true", "yes"}:
-        executable = shutil.which("ollama")
-        if executable and port_available(11434):
-            subprocess.Popen([executable, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        elif not executable:
-            print("Optional Ollama runtime was not found; other configured providers remain available.")
+    start_local_model()
 
     port = 8000
     if not port_available(port):

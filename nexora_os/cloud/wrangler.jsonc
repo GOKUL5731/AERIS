@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "aeris-cloud",
-  "account_id": "a203e2da11445fcb2d0a2d88cfdc6000",
+  "account_id": "REPLACE_WITH_YOUR_RESOURCE_ID",
   "preview_urls": false,
   "main": "./src/index.ts",
   "compatibility_date": "2026-09-27",
@@ -27,14 +27,14 @@
     {
       "binding": "DB",
       "database_name": "aeris-prod",
-      "database_id": "5d16511b-1273-4a1a-9a9c-6ac56524de79",
+      "database_id": "REPLACE_WITH_YOUR_RESOURCE_ID",
       "migrations_dir": "./migrations"
     }
   ],
   "kv_namespaces": [
     {
       "binding": "CACHE",
-      "id": "0867bd71916b488c95436c397b119cb6"
+      "id": "REPLACE_WITH_YOUR_RESOURCE_ID"
     }
   ],
   "durable_objects": {

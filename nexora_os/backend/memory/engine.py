@@ -255,6 +255,8 @@ class MemoryEngine:
         finally:
             self._pool.return_connection(conn)
         
+        if self._cache is not None:
+            self._cache.clear()
         result = {"ok": True, "ids": ids, "chunks": len(ids)}
         self.bus.publish("memory.stored", result, "memory_engine")
         self._sync()
@@ -271,7 +273,7 @@ class MemoryEngine:
         conn = self._pool.get_connection()
         try:
             rows = conn.execute("SELECT * FROM memories ORDER BY created_at DESC LIMIT 500").fetchall()
-            if not query.strip():
+            if not rows or not query.strip():
                 selected = [(1.0, row) for row in rows[:limit]]
             else:
                 query_vector = self._embed(query)

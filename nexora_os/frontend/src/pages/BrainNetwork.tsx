@@ -1,4 +1,5 @@
 import { Component, type ReactNode, useEffect, useMemo, useState } from 'react'
+import {NeuralRegion,Synapses} from '../components/NeuralRegion'
 import { Canvas, useThree } from '@react-three/fiber'
 import { Html, OrbitControls } from '@react-three/drei'
 import { Minus, Plus, RotateCcw } from 'lucide-react'
@@ -27,9 +28,9 @@ const modules = [
 
 function moduleFor(topic: string): string {
   const value = topic.toLowerCase()
-  if (/verif|result|feedback|fail|success|finished/.test(value)) return 'feedback'
+  if (/verif|result|feedback|fail|success|finished|presence.response/.test(value)) return 'feedback'
   if (/security|permission|stop|block|confirm/.test(value)) return 'safety'
-  if (/action|tool|execute|click|type/.test(value)) return 'action'
+  if (/action|tool|execut|click|type/.test(value)) return 'action'
   if (/screen|vision|observ|window|ocr|edge.connected/.test(value)) return 'perception'
   if (/memory|recall|knowledge|learn/.test(value)) return 'memory'
   if (/model|provider|infer|token/.test(value)) return 'model'
@@ -55,21 +56,15 @@ function Graph({ active, focus, zoom, onSelect, onFailure }: { active: string | 
   }, [gl, onFailure])
   return <>
     <ambientLight intensity={1.3} />
-    {modules.slice(0, -1).map((item, index) => {
-      const next = modules[index + 1]
-      return <line key={`${item.id}-${next.id}`}>
-        <bufferGeometry>
-          <bufferAttribute attach="attributes-position" args={[new Float32Array([...item.position, ...next.position]), 3]} count={2} itemSize={3} />
-        </bufferGeometry>
-        <lineBasicMaterial color="#406470" transparent opacity={0.55} />
-      </line>
-    })}
-    {modules.map((item) => <group key={item.id} position={item.position}>
+    {[[0,1],[0,2],[1,3],[2,3],[2,4],[3,4],[3,5],[4,7],[4,5],[5,6],[6,7],[1,2],[3,6],[7,2]].map(([i,j],index)=>
+      <Synapses key={index} index={index} start={modules[i].position} end={modules[j].position} active={modules[i].id===active||modules[j].id===active}/>)}
+    {modules.map((item,index) => <group key={item.id} position={item.position}>
+      <NeuralRegion index={index} active={active===item.id}/>
       <mesh onClick={() => onSelect(item.id)}>
-        <sphereGeometry args={[active === item.id ? 0.4 : 0.32, 24, 16]} />
-        <meshStandardMaterial color={active === item.id ? '#92f5df' : '#3a808a'} emissive={active === item.id ? '#247968' : '#10282b'} emissiveIntensity={active === item.id ? 0.6 : 0.15} />
+        <sphereGeometry args={[active === item.id ? 0.22 : 0.15, 24, 16]} />
+        <meshStandardMaterial color={active === item.id ? '#ffcc76' : '#b24c1b'} emissive={active === item.id ? '#bc5817' : '#331506'} emissiveIntensity={active === item.id ? 0.6 : 0.15} />
       </mesh>
-      <Html center position={[0, -0.55, 0]} style={{ pointerEvents: 'none', color: '#c7e9ea', fontSize: 12, whiteSpace: 'nowrap' }}>{item.label}</Html>
+      <Html center position={[0, -0.55, 0]} style={{ pointerEvents: 'none', color:active===item.id?'#fff6d7':'#ffddbd',fontSize:12,whiteSpace:'nowrap',background:'#100d0ced',border:'1px solid #e6954a44',borderRadius:5,padding:'3px 7px' }}>{item.label}</Html>
     </group>)}
     <OrbitControls target={[target[0], target[1], target[2]]} enablePan enableZoom minDistance={1.2} maxDistance={28} enableDamping={false} />
   </>
@@ -97,12 +92,15 @@ export default function BrainNetwork({ events, status }: { events: BrainEvent[];
   const selected = events.find((event) => event.id === selectedId)
     || (selectedModule ? [...events].reverse().find(event => moduleFor(event.topic) === selectedModule) : liveEvent)
   const module = selectedModule || (selected ? moduleFor(selected.topic) : null)
-  const recent = events.slice(-15).reverse()
+  const [filter,setFilter]=useState('')
+  const recent = events.slice().reverse().filter(event=>
+    [event.topic,event.source,event.status,event.task_id,event.goal_id,modules.find(m=>m.id===moduleFor(event.topic))?.label]
+      .join(' ').toLowerCase().includes(filter.trim().toLowerCase()))
   const fallback = <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-6">
     {modules.map(item => <button type="button" key={item.id} aria-pressed={module === item.id} className={`border p-3 text-left ${module === item.id ? 'border-primary text-primary' : 'border-outline-variant text-on-surface'}`} onClick={() => { setSelectedModule(item.id); setSelectedId(null) }}>{item.label}</button>)}
   </div>
 
-  return <section aria-label="Functional brain activity" className="border-y border-outline-variant/30 bg-[#0b1519] -mx-6 px-6 py-5">
+  return <section aria-label="Functional brain activity" className="border-y border-outline-variant/30 bg-surface-container-low mx-0 px-4 py-5">
     <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
       <h2 className="text-lg font-semibold text-on-surface">Functional network</h2>
       <span className="text-xs text-on-surface-variant">{status === 'READY' ? `${events.length} recorded events` : status}</span>
@@ -117,20 +115,24 @@ export default function BrainNetwork({ events, status }: { events: BrainEvent[];
         <button type="button" aria-label="Reset brain view" title="Reset view" onClick={() => { setZoom(0); setSelectedId(null); setSelectedModule(null) }} className="p-2 text-on-surface"><RotateCcw size={16} /></button>
       </div>
     </div>
-    {webgl && !contextLost ? <CanvasBoundary fallback={fallback}><div className="w-full h-[320px] md:h-[380px]" aria-hidden="true">
+    <p className="text-xs text-on-surface-variant my-2">{selectedId?'Event replay':selectedModule?'Selected module':liveEvent?'Latest activity':'Idle'} · {module?modules.find(item=>item.id===module)?.label:'All modules'} · 8 regions · 2,880 visual nodes</p>
+    {webgl && !contextLost ? <CanvasBoundary fallback={fallback}><div className="neuron-field w-full h-[350px] md:h-[420px]" aria-hidden="true">
       <Canvas frameloop="demand" camera={{ position: [0, 0, 12], fov: 55 }} dpr={[1, 2]}>
-        <Graph active={selected ? moduleFor(selected.topic) : null} focus={selectedModule} zoom={zoom} onSelect={(id) => { setSelectedModule(id); setSelectedId(null); setZoom(0) }} onFailure={() => setContextLost(true)} />
+        <Graph active={module} focus={selectedModule} zoom={zoom} onSelect={(id) => { setSelectedModule(id); setSelectedId(null); setZoom(0) }} onFailure={() => setContextLost(true)} />
       </Canvas>
     </div></CanvasBoundary> : fallback}
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(230px,300px)] border-t border-outline-variant/30 pt-4">
       <div className="min-w-0">
-        <p className="text-xs text-on-surface-variant mb-2">Event replay</p>
-        {recent.length ? <div className="flex gap-2 overflow-x-auto pb-2">
-          {recent.map((event) => <button key={event.id} onClick={() => { setSelectedId(event.id); setSelectedModule(null) }} className={`shrink-0 max-w-48 border px-3 py-2 text-left text-xs ${selected?.id === event.id ? 'border-primary text-primary' : 'border-outline-variant text-on-surface-variant'}`} title={event.topic}>
-            <span className="block truncate">{event.topic}</span>
-            <span className="block opacity-70">{new Date(event.created_at).toLocaleTimeString()}</span>
+        <div className="brain-filter">
+          <span>Event replay · {recent.length} of {events.length}</span>
+          <input type="search" aria-label="Filter brain activity" placeholder="Find an event or module" value={filter} onChange={event=>setFilter(event.target.value)}/>
+        </div>
+        {recent.length ? <div className="brain-events">
+          {recent.map(event=><button key={event.id} onClick={()=>{setSelectedId(event.id);setSelectedModule(null)}} aria-pressed={selected?.id===event.id} title={event.topic}>
+            <span className="truncate">{event.topic}</span>
+            <time dateTime={event.created_at}>{new Date(event.created_at).toLocaleTimeString()}</time>
           </button>)}
-        </div> : <p className="text-sm text-on-surface-variant">No recorded activity. Modules are idle.</p>}
+        </div> : <p className="text-sm text-on-surface-variant">{events.length?'No matching activity. Clear the search to see all events.':'No recorded activity. Modules are idle.'}</p>}
       </div>
       <div className="text-xs text-on-surface-variant min-w-0">
         <p className="text-on-surface font-semibold mb-2">{module ? modules.find((item) => item.id === module)?.label : 'Select a module or event'}</p>

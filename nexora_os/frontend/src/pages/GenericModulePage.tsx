@@ -354,6 +354,8 @@ export default function GenericModulePage({ title, icon, desc, targetType }: { t
                   </span>
                 ))}
               </div>
+              {plugin.permission&&<p>{plugin.permission}</p>}
+              {plugin.version&&<a href="/mcp" className="text-primary">Manage tools · v{plugin.installed||plugin.version} →</a>}
               {plugin.count != null && <p className="text-body-xs font-body-xs text-outline">{plugin.count} item(s) visible to the runtime.</p>}
             </article>
           ))}

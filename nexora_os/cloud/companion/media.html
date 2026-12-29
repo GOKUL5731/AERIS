@@ -1,0 +1,937 @@
+const camera=$('#finder video'),finder=$('#finder'),scanButton=$('#scan'),mic=$('#mic'),cancel=$('#stopMedia')
+const voiceLevel={current:0}
+let cameraId=0,scanTimer,scanDeadline,mediaId=0,audio,recording,source,plot,voicePhase='',voiceMood='warm'
+function release(stream){stream?.getTracks().forEach(track=>track.stop())}
+function stopScan(){
+ cameraId++;clearTimeout(scanTimer);clearTimeout(scanDeadline)
+ release(camera.srcObject);camera.srcObject=null
+ finder.hidden=true;pair.classList.remove('scanning')
+ scanButton.textContent='Scan QR code'
+}
+function permissionsError(err,kind){
+ if(err.name==='NotAllowedError')return 'Allow '+kind+' access in your browser’s website settings and try again.'
+ if(err.name==='NotFoundError')return 'No '+kind+' found on this device.'
+ if(err.name==='NotReadableError')return 'The '+kind+' is busy. Close other apps using it and try again.'
+ return 'Unable to start the '+kind+'. Check permissions and try again.'
+}
+async function scanCode(){
+ if(pair.classList.contains('scanning')){stopScan();problem.textContent='';return}
+ if(!navigator.mediaDevices?.getUserMedia){problem.textContent='Camera unavailable. Use the one-time code.';return}
+ const id=++cameraId
+ pair.classList.add('scanning');scanButton.textContent='Stop scanning'
+ problem.textContent='Waiting for camera access…'
+ scanDeadline=setTimeout(()=>{stopScan();problem.textContent='Scan timed out. Try again or enter the code.'},60000)
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false})
+  if(id!==cameraId||!pair.open||document.hidden){release(stream);return}
+  camera.muted=true;camera.srcObject=stream;finder.hidden=false
+  await camera.play()
+  const reader=await import('/scanner.js')
+  const buffer=document.createElement('canvas')
+  function tick(){
+   if(id!==cameraId)return
+   if(!pair.open||document.hidden){stopScan();return}
+   try{
+    const text=reader.read(camera,buffer)
+    const prefix=location.origin+'/#pair='
+    if(text?.startsWith(prefix)&&/^[\w-]{32}$/.test(text.slice(prefix.length))){
+     stopScan();keyInput.value=text.slice(prefix.length);register();return
+    }
+    problem.textContent=text?'Use the QR code shown by Aeris on your PC.':'Fit the entire QR code inside the square.'
+    scanTimer=setTimeout(tick,170)
+   }catch{stopScan();problem.textContent='Could not read the camera. Enter the code manually.'}
+  }
+  tick()
+ }catch(err){if(id===cameraId){stopScan();problem.textContent=permissionsError(err,'camera')}}
+}
+scanButton.onclick=scanCode
+$('#cameraSetup').onclick=()=>{$('#options').close();promptKey();scanCode()}
+$('#audioSetup').onclick=()=>{$('#options').close();dictate()}
+function loudness(samples){
+ let sum=0
+ for(const v of samples)sum+=v*v
+ voiceLevel.current=Math.min(1,Math.sqrt(sum/samples.length)*7)
+ energy=Math.max(energy,voiceLevel.current)
+}
+function setPhase(phase,message){
+ voicePhase=phase;renderBody();state(message)
+ cancel.hidden=!phase
+ cancel.textContent=phase==='Speaking'?'Stop speech':'Cancel'
+ const active=phase==='Listening'
+ mic.setAttribute('aria-pressed',String(active))
+ mic.setAttribute('aria-label',active?'Finish dictation':'Dictate message')
+ input.readOnly=busy||(!continuous&&(active||phase==='Starting'||phase==='Transcribing'))
+ send.disabled=input.readOnly||!input.value.trim()
+}
+function stopMic(){
+ if(!recording)return
+ clearTimeout(recording.timer)
+ clearTimeout(recording.setupTimer)
+ clearTimeout(recording.promptTimer)
+ clearInterval(recording.watch)
+ recording.detach?.()
+ release(recording.stream)
+ recording.node?.disconnect();recording.input?.disconnect()
+ for(const stage of recording.filters||[])stage.disconnect()
+ if(recording.node)recording.node.port.onmessage=null
+ recording=null
+}
+let dictationRequest=null,playbackRequest=null,playbackCursor=null,pausedClips=[]
+let lastVoice=[],heldVoice=[],voiceExpires=0
+function clearReplay(){lastVoice=[];heldVoice=[];voiceExpires=0}
+function playbackCommand(command,item){
+ const phrase=command.toLowerCase().replace(/[.!?,]+$/,'').trim()
+ if(Date.now()>voiceExpires&&!item.interrupted)clearReplay()
+ if(!item.interrupted&&!lastVoice.length&&!heldVoice.length)return false
+ if(/^(?:pause|please pause|pause speaking|hold on|wait|wait a second|konjam iru|konjam wait|pause pannu(?:nga)?|கொஞ்சம் இரு|கொஞ்சம் பொறு|இடைநிறுத்து)$/.test(phrase)&&item.interrupted){
+  heldVoice=pausedClips.splice(0)
+  state('Paused · Say resume or repeat that')
+ }else if(/^(?:stop|stop speaking|stop talking|நிறுத்து|போதும்)$/.test(phrase)){
+  pausedClips=[];clearReplay()
+ }else if(/^(?:please )?(?:resume|continue|keep going|go on|continue speaking|resume speaking|continue where you left off|continue pannu(?:nga)?|thodaru(?:nga)?|தொடரு|தொடருங்கள்|தொடரவும்|தொடர்ந்து பேசு)$/.test(phrase)&&(heldVoice.length||item.interrupted)){
+  void playClips(heldVoice.length?heldVoice.splice(0):pausedClips.splice(0))
+ }else if(/^(?:repeat|repeat that|say that again|say it again|replay|thirumba sollu(?:nga)?|திரும்ப சொல்லு|மீண்டும் சொல்லுங்கள்|மறுபடியும் சொல்லு)$/.test(phrase)&&lastVoice.length){
+  heldVoice=[];pausedClips=[]
+  void playClips(lastVoice.slice())
+ }else if(/^(?:louder|speak louder|volume up|quieter|softer|volume down|sathama pesu|சத்தமா பேசு|சத்தம் குறை)$/.test(phrase)){
+  const down=/^(?:quieter|softer|volume down|சத்தம் குறை)$/.test(phrase)
+  volumeControl.value=String(Number(volumeControl.value)+(down?-20:20))
+  volumeChanged()
+  const clips=item.interrupted?pausedClips.splice(0):lastVoice.slice()
+  if(clips.length)void playClips(clips)
+ }else return false
+ followUntil=Date.now()+30000
+ voiceExpires=Date.now()+120000
+ return true
+}
+let tableUtterance=null,tableSpeechTimeout
+function readTableOnDevice(result){
+ const synth=window.speechSynthesis
+ if(!synth||!window.SpeechSynthesisUtterance)return false
+ const values=(result.bars||[]).slice(0,4).map(row=>row.title+' '+row.number)
+ const speech=[result.spoken_summary||result.reply,...values].join('. ').replace(/[·\n]+/g,', ').slice(0,400)
+ const language=/[\u0b80-\u0bff]/.test(speech)?'ta':'en'
+ const voice=synth.getVoices().find(v=>v.localService===true&&v.lang.toLowerCase().startsWith(language))
+ if(!voice)return false
+ cancelMedia()
+ const utterance=new SpeechSynthesisUtterance(speech)
+ utterance.voice=voice
+ utterance.lang=voice.lang
+ utterance.volume=Math.min(1,Number(volumeControl.value)/100)
+ tableUtterance=utterance
+ setPhase('Speaking','Reading on this device')
+ const done=()=>{
+  if(tableUtterance!==utterance)return
+  clearTimeout(tableSpeechTimeout)
+  tableUtterance=null
+  setPhase('')
+  state()
+ }
+ utterance.onend=utterance.onerror=done
+ tableSpeechTimeout=setTimeout(()=>{if(tableUtterance===utterance)cancelMedia()},55000)
+ try{synth.speak(utterance);return true}catch{done();return false}
+}
+function cancelMedia(keepPaused=false){
+ if(tableUtterance){
+  tableUtterance=null
+  clearTimeout(tableSpeechTimeout)
+  window.speechSynthesis.cancel()
+ }
+ if(keepPaused!==true)pausedClips=[]
+ stopPlayer()
+ dictationRequest?.abort();dictationRequest=null
+ mediaId++;stopMic();cancelAnimationFrame(plot)
+ voiceLevel.current=0;voiceMood='warm'
+ if(voicePhase)setPhase('')
+}
+
+const lens=$('#callCamera'),selfie=$('#selfie'),framing=$('#framing')
+let session=null
+function stopVideo(message=''){
+ const old=session
+ session=null
+ if(old){
+  clearTimeout(old.timer);clearTimeout(old.timeout)
+  old.worker?.terminate()
+  release(old.stream)
+ }
+ selfie.srcObject=null;selfie.hidden=true
+ lens.textContent='Camera on';lens.setAttribute('aria-pressed','false')
+ framing.textContent=message
+ document.body.classList.remove('videoCall')
+}
+function startVideo(){
+ if(!calling||document.hidden)return
+ if(session){stopVideo();return}
+ if(!window.Worker||!window.OffscreenCanvas||!window.createImageBitmap){
+  stopVideo('Camera analysis unavailable in this browser.');return
+ }
+ if(!confirm('Turn on your front camera? Video stays here. Aeris checks framing, smiles and gestures. If you ask about them, the reply text goes to cloud speech for playback.'))return
+ const item=session={}
+ const active=()=>session===item
+ const fail=(message='Camera stopped. Check permissions or try again.')=>{if(active())stopVideo(message)}
+ lens.textContent='Camera off';lens.setAttribute('aria-pressed','true')
+ framing.textContent='Loading on-device vision…'
+ function startVision(retry=false){
+  if(!active())return
+  let worker
+  const current=()=>active()&&item.worker===worker
+  const failed=()=>{
+   if(!current())return
+   clearTimeout(item.timeout);clearTimeout(item.timer)
+   worker.terminate();item.worker=null
+   if(retry||item.observation){
+    fail('On-device vision stopped. Camera off. Try Camera on again.');return
+   }
+   framing.textContent='Retrying on-device vision…'
+   item.timer=setTimeout(()=>startVision(true),350)
+  }
+  try{worker=item.worker=new Worker('/assets/call/vision.js')}
+  catch{fail('Could not start on-device vision. Camera off.');return}
+  const frame=async()=>{
+   if(!current())return
+   // Cover stalled frame capture as well as a stalled inference request.
+   item.timeout=setTimeout(failed,8000)
+   try{
+    const bitmap=await createImageBitmap(selfie)
+    if(!current()){bitmap.close();return}
+    worker.postMessage({bitmap,time:performance.now()},[bitmap])
+   }catch{failed()}
+  }
+  item.timeout=setTimeout(failed,45000)
+  worker.onerror=failed
+  worker.onmessage=({data})=>{
+   if(!current())return
+   clearTimeout(item.timeout)
+   if(data.error){failed();return}
+   if(data.ready){frame();return}
+   item.observation=data;item.time=performance.now()
+   const view=data.count===0?'No face in frame':data.count>1?'Multiple faces':'Face · '+data.position
+   framing.textContent=[view,data.smile?'Smile':'',data.gesture].filter(Boolean).join(' · ')
+   item.timer=setTimeout(frame,280)
+  }
+ }
+ async function open(){
+  try{
+   let stream
+   try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'},width:{ideal:480},height:{ideal:360}},audio:false})
+   }catch(error){
+    // Some browsers briefly lose the device when switching from scan to call.
+    if(!['NotFoundError','NotReadableError','OverconstrainedError'].includes(error.name))throw error
+    await new Promise(resolve=>setTimeout(resolve,350))
+    if(!active()||document.hidden)return
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'user'}},audio:false})
+   }
+   if(!active()){release(stream);return}
+   item.stream=stream
+   stream.getVideoTracks()[0].onended=()=>fail('Camera disconnected. Try Camera on again.')
+   selfie.srcObject=stream;selfie.hidden=false
+   document.body.classList.add('videoCall')
+   await selfie.play()
+   startVision()
+  }catch{fail()}
+ }
+ void open()
+}
+lens.onclick=startVideo
+function videoAnswer(text){
+ const question=text.toLowerCase().trim().replace(/^(?:(?:hey )?(?:kai|kia|mira|aeris|g|மீரா|காய்)[, ]+)?(?:please )?/,'').replace(/[?!.]+$/,'').replace(/\s+/g,' ').replace(/ (?:right )?now$/,'')
+ if(/^(?:stop (?:the )?camera|turn (?:the )?camera off|turn off (?:the )?camera)$/.test(question)){
+  stopVideo();return 'The camera is off.'
+ }
+ const smile=/^am i smiling$/.test(question)
+ const gesture=/^(?:what(?: hand)? gesture am i (?:making|showing)|can you see my hand|what sign am i making)$/.test(question)
+ if(!smile&&!gesture&&!/^(?:(?:can|could|do|are) (?:you|u) (?:see|seeing) (?:me|my face)|am i (?:visible|in (?:the )?frame|centered)|how many faces (?:are there|can you see)|(?:naan|naa|en face|enna) (?:unakku )?(?:theriyutha|theriyudha|theriyudhaa|teriyudha)|நான் தெரியுதா)$/.test(question))return ''
+ if(!calling)return 'The phone camera is off. Start a call and tap Camera on so I can check the frame.'
+ if(!session)return 'The camera is off. Tap Camera on during this call to check framing.'
+ const view=session.observation
+ if(!view||performance.now()-session.time>1800)return 'I don’t have a clear live reading yet.'
+ if(gesture)return view.gesture?'I see a '+view.gesture+' gesture.':'I can’t identify a hand gesture right now.'
+ if(!view.count)return 'I can’t see a face in the frame right now.'
+ if(view.count>1)return 'I see at least two faces in the frame.'
+ if(smile)return view.smile?'I can see a smile.':'I don’t see a clear smile right now.'
+ return view.position==='center'?'I see one face near the center.':'I see one face near the '+view.position+' of the preview.'
+}
+
+const handsButton=$('#continuous')
+let listenAfter=0,micFailures=0,pageSuspended=false
+let continuous=localStorage.getItem('aeris-mobile-voice')==='on',autoSubmit=false,voiceAddressed=false,followUntil=0,wakeUntil=0
+function setContinuous(on){
+ micFailures=0;listenAfter=0
+ if(!on){stopVideo();clearReplay()}
+ if(!on&&calling){resetClock();briefingFocus=null;reminderFocus='';calling=false;seq++;busy=false;state()}
+ continuous=on;followUntil=0;wakeUntil=0;voiceAddressed=false
+ if(on&&!calling)localStorage.setItem('aeris-mobile-voice','on')
+ else localStorage.removeItem('aeris-mobile-voice')
+ handsButton.textContent=on?'Disable':'Enable'
+ handsButton.setAttribute('aria-pressed',String(on))
+ if(!on)cancelMedia()
+}
+setContinuous(continuous)
+$('#call').onclick=()=>{
+ if(calling){setContinuous(false);state('Call ended');return}
+ if(!key){promptKey();return}
+ if(input.value||busy){state('Finish your message before starting a call.');return}
+ if(route.value==='pc'){state('Allow cloud processing in settings to start a call.');return}
+ if(!confirm('Start a voice call with Aeris here? Your microphone clips and messages will be processed by Cloudflare AI until you end the call or leave this page.'))return
+ calling=true;setContinuous(true);state();sound();dictate(true)
+}
+handsButton.onclick=()=>{
+ if(!key){$('#options').close();promptKey();return}
+ setContinuous(!continuous)
+ if(continuous){sound();$('#options').close();if(!busy&&!input.value&&!recording)dictate(true)}
+}
+cancel.onclick=()=>{if(continuous)setContinuous(false);else cancelMedia()}
+setInterval(()=>{
+ if(Date.now()<listenAfter||!continuous||!key||busy||pageSuspended||document.hidden||recording||(voicePhase&&voicePhase!=='Retrying')||input.value||document.querySelector('dialog[open],#aeris-tv-host'))return
+ if(audio&&audio.state!=='running'){state('Tap to resume audio');return}
+ dictate(true)
+},300)
+const speakReplies=$('#speakReplies')
+speakReplies.checked=localStorage.getItem('aeris-auto-speak')!=='off'
+function automaticVoice(){return calling||speakReplies.checked}
+// Consume the saved cursor once. Never carry it over to a later conversation.
+function resumeInterrupted(){
+ const clips=pausedClips.splice(0)
+ if(!clips.length||!continuous||!automaticVoice()||document.hidden||input.value||!key)return false
+ busy=false
+ void playClips(clips)
+ return true
+}
+function primeVoice(){
+ try{sound()}catch{state('Audio unavailable. You can still read the reply.')}
+}
+speakReplies.onchange=()=>{
+ localStorage.setItem('aeris-auto-speak',speakReplies.checked?'on':'off')
+ if(speakReplies.checked)primeVoice()
+ else if(!calling&&(source||playbackRequest||tableUtterance))cancelMedia()
+}
+const resumeAudio=$('#resumeAudio')
+const captureContexts=new WeakSet()
+document.addEventListener('pointerdown',()=>{
+ if(!playbackRequest&&(continuous||automaticVoice())&&audio&&audio.state!=='running')primeVoice()
+})
+function sound(){
+ if(!audio||audio.state==='closed')audio=new AudioContext()
+ if(audio.state!=='running')audio.resume().catch(()=>{})
+ return audio
+}
+function acknowledgeWake(){
+ const now=Date.now()
+ wakeUntil=now+8000
+ followUntil=now+15000
+ state('I heard you · Getting ready…')
+ if(!automaticVoice()||audio?.state!=='running')return
+ try{
+  const tone=audio.createOscillator(),level=audio.createGain(),t=audio.currentTime
+  tone.frequency.setValueAtTime(620,t)
+  tone.frequency.exponentialRampToValueAtTime(830,t+.09)
+  level.gain.setValueAtTime(0,t)
+  level.gain.linearRampToValueAtTime(.045,t+.012)
+  level.gain.linearRampToValueAtTime(0,t+.115)
+  tone.connect(level).connect(audio.destination)
+  tone.onended=()=>{tone.disconnect();level.disconnect()}
+  tone.start(t);tone.stop(t+.12)
+  listenAfter=now+140
+ }catch{/* The text prompt still works if audio output is interrupted. */}
+}
+// Some phones interrupt the output when the microphone or audio route changes.
+// Keep the same player and offset. Never replay a turn or refetch a sentence.
+function recoverOutput(context,signal){
+ if(context.state==='running'||signal.aborted)return Promise.resolve()
+ return new Promise((resolve,reject)=>{
+  const timers=[]
+  let done=false
+  function finish(error){
+   if(done)return
+   done=true
+   for(const timer of timers)clearTimeout(timer)
+   signal.removeEventListener('abort',cancelled)
+   context.removeEventListener('statechange',check)
+   resumeAudio.hidden=true
+   resumeAudio.onclick=null
+   if(error)reject(error)
+   else resolve()
+  }
+  function cancelled(){finish()}
+  function check(){
+   if(done)return
+   if(signal.aborted||document.hidden){finish();return}
+   if(context.state==='closed'){finish(Error('Audio output closed. Tap Listen to replay.'));return}
+   if(context.state==='running'){
+    finish()
+    state(source?'Speaking':'Preparing voice…')
+   }
+  }
+  function retry(){
+   check()
+   if(!done)context.resume().then(check,check)
+  }
+  signal.addEventListener('abort',cancelled,{once:true})
+  context.addEventListener('statechange',check)
+  timers.push(setTimeout(retry,300),setTimeout(retry,900),setTimeout(()=>{
+   check()
+   if(done)return
+   if(recording?.monitor)stopMic()
+   resumeAudio.onclick=retry
+   resumeAudio.hidden=false
+   state('Audio paused by browser')
+  },1500),setTimeout(()=>finish(Error('Audio paused. Tap Listen to replay.')),20000))
+  retry()
+ })
+}
+function inputInterrupted(item,reason){
+ if(recording!==item)return
+ stopMic()
+ if(item.monitor)return
+ // Discard partial speech and require a fresh wake after a route change.
+ pausedClips=[];voiceLevel.current=0;wakeUntil=followUntil=0
+ if(item.hands&&continuous&&!document.hidden&&micFailures<3){
+  listenAfter=Date.now()+[600,1200,2400][micFailures++]
+  setPhase('Retrying',reason+' Retrying microphone ('+micFailures+'/3)…')
+  return
+ }
+ if(item.hands)setContinuous(false)
+ else cancelMedia()
+ state(reason+' '+(item.hands?'Voice stopped. Restart when the microphone is available.':'Tap the microphone to retry.'))
+}
+async function dictate(hands=false,monitor=false){
+ if(pageSuspended||document.hidden)return
+ if(!key){promptKey();return}
+ if(busy)return
+ if(recording){if(recording.node)finish();else cancelMedia();return}
+ if(!monitor)cancelMedia()
+ let id=mediaId
+ const item={monitor,cloud:cloudMode(),choice:pcChoice,focus:reminderFocus,brief:briefingFocus?.revision,samples:[],count:0,hands:hands===true,voiced:0,last:0,floor:.0008,filters:[]}
+ recording=item
+ if(!monitor)setPhase('Starting','Waiting for microphone access…')
+ try{
+  const context=sound()
+  // Permission prompts and worklet loading may stay pending indefinitely.
+  item.setupTimer=setTimeout(()=>{
+   if(recording!==item)return
+   if(item.monitor){stopMic();return}
+   if(item.hands)setContinuous(false)
+   else cancelMedia()
+   state('Microphone setup timed out. Check microphone permission and tap to retry.')
+  },15000)
+  const stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}})
+  if(id!==mediaId||document.hidden||recording!==item){release(stream);return}
+  item.stream=stream
+  const track=stream.getAudioTracks()[0]
+  const lost=()=>inputInterrupted(item,'Microphone interrupted.')
+  if(!track||track.readyState==='ended'){lost();return}
+  track.addEventListener('ended',lost)
+  track.addEventListener('mute',lost)
+  item.detach=()=>{
+   track.removeEventListener('ended',lost)
+   track.removeEventListener('mute',lost)
+   if(item.node)item.node.onprocessorerror=null
+  }
+  if(context.state!=='running'){
+   await Promise.race([context.resume().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,700))])
+   if(id!==mediaId||recording!==item)return
+  }
+  if(context.state!=='running'){
+   if(monitor){stopMic();return}
+   cancelMedia();state('Tap to resume audio');return
+  }
+
+  if(!captureContexts.has(context)){
+   await context.audioWorklet.addModule('/recorder.js')
+   captureContexts.add(context)
+  }
+  if(id!==mediaId||recording!==item)return
+  clearTimeout(item.setupTimer)
+  item.input=context.createMediaStreamSource(stream)
+  item.node=new AudioWorkletNode(context,'aeris-capture')
+  item.node.onprocessorerror=lost
+  item.node.port.onmessage=e=>{
+   if(id!==mediaId||recording!==item)return
+   if(track.readyState==='ended'||track.muted){lost();return}
+   if(!item.received&&!item.monitor)showListening()
+   item.received=(item.received||0)+1
+   if(micFailures&&Date.now()-item.opened>=3000)micFailures=0
+   item.samples.push(e.data);item.count+=e.data.length;loudness(e.data)
+   {
+    const rms=voiceLevel.current/7
+    const rate=context.sampleRate
+    // Keep interruption detection conservative during playback.
+    const voiced=rms>Math.max(item.monitor ? .012 : .00022,item.floor*2.6)
+    if(voiced){
+     if(!item.voiced)item.onset=Date.now()
+     item.voiced+=e.data.length
+     item.last=item.count
+    }else{
+     item.floor+=(rms-item.floor)*(rms<item.floor ? .36 : .04)
+     if(item.voiced<rate*.18&&item.count-item.last>rate*.2)item.voiced=0
+    }
+    if(item.monitor){
+     while(item.count>rate*.7){
+      const size=item.samples.shift().length
+      item.count-=size;item.last-=size
+     }
+     if(item.voiced>=rate*.20&&playbackCursor){
+      pausedClips=playbackCursor()
+      item.monitor=false;item.interrupted=true
+      mediaId++;id=mediaId
+      stopPlayer()
+      item.timer=setTimeout(()=>{if(recording===item)finish(true)},12000)
+      setPhase('Listening','Listening to your interruption…')
+     }
+     return
+    }
+    // Keep a rolling lead-in during standby, then give speech its own window.
+    if(item.hands&&!item.interrupted&&item.voiced===0){
+     while(item.count>rate*.65&&item.samples.length>1){
+      const size=item.samples.shift().length
+      item.count-=size;item.last-=size
+     }
+    }
+    if(item.voiced>=rate*.18&&item.count-item.last>rate*(item.hands ? .52 : .85)){finish();return}
+   }
+   if(item.count>=context.sampleRate*12)finish(true)
+  }
+  let sourceNode=item.input
+  {
+   for(let i=0;i<2;i++){
+    const stage=context.createBiquadFilter()
+    stage.type='highpass';stage.frequency.value=85;stage.Q.value=-3
+    item.filters.push(stage)
+    sourceNode.connect(stage);sourceNode=stage
+   }
+  }
+  sourceNode.connect(item.node);item.node.connect(context.destination)
+  item.opened=Date.now()
+  if(!item.hands)item.timer=setTimeout(()=>{if(recording===item)finish(true)},12000)
+  item.blocks=0
+  item.watch=setInterval(()=>{
+   if(recording!==item)return
+   if(item.blocks===(item.received||0)){lost();return}
+   item.blocks=item.received||0
+  },1800)
+  function showListening(){
+   const remaining=followUntil-Date.now()
+   const ready=item.hands&&!calling&&remaining>0
+   const standby='Listening · Say Aeris · Cancel to stop'
+   setPhase('Listening',calling?'On call · Speak naturally':ready?'Listening · Go ahead':item.hands?standby:'Listening · Tap the square to finish')
+   if(ready)item.promptTimer=setTimeout(()=>{
+    if(recording===item&&!item.voiced&&voicePhase==='Listening')state(standby)
+   },remaining)
+  }
+ }catch(err){
+  if(id!==mediaId||recording!==item)return
+  if(err.name==='NotReadableError'||err.name==='AbortError'){
+   inputInterrupted(item,err.name==='NotReadableError'?'Microphone busy.':'Microphone interrupted.')
+   return
+  }
+  if(item.monitor){stopMic();return}
+  if(item.hands)setContinuous(false);else cancelMedia()
+  state(permissionsError(err,'microphone'))
+ }
+}
+// Never treat a number from the assistant's own prompt as a choice.
+function spokenProfile(command){
+ if(!pcChoice||!choiceBar?.isConnected||cloudMode())return ''
+ const value=command.toLowerCase().replace(/[,!.?…]+/g,' ').trim().replace(/\s+/g,' ')
+ if(/^(?:cancel|never mind|nevermind)$/.test(value))return 'cancel'
+ const match=value.match(/^(?:(?:please )?(?:open|choose|select|use|pick|go with) )?(?:the )?(?:chrome )?(?:profile )?(?:number )?(\S+)(?: profile| one)?(?: open pannu(?:nga)?| ஓபன் பண்ணு(?:ங்க)?)?$/)
+ if(!match||(value.endsWith(' one')&&match[1]!=='one'&&!/^(first|second|third)$/.test(match[1])))return ''
+ const words=['one first 1st onnu mudhal முதல் ஒன்று','two second 2nd rendu rendavathu இரண்டாவது இரண்டு','three third 3rd moonu moonravathu மூன்றாவது மூன்று','four fourth 4th','five fifth 5th','six sixth 6th','seven seventh 7th','eight eighth 8th','nine ninth 9th','ten tenth 10th']
+ const number=/^[1-9]\d?$/.test(match[1])?match[1]:String(words.findIndex(group=>group.split(' ').includes(match[1]))+1)
+ return [...choiceBar.querySelectorAll('button')].some(button=>button.textContent==='Profile '+number)?number:''
+}
+// Bound both offline resampling and transport. An old recording must never
+// be uploaded or submitted after a timeout, cancellation or route change.
+async function boundedAudio(controller,work,message){
+ const {signal}=controller
+ const timer=setTimeout(()=>controller.abort(),30000)
+ let cancel
+ const cancelled=new Promise((_,reject)=>{
+  cancel=()=>reject(Object.assign(Error(message),{status:408}))
+  signal.addEventListener('abort',cancel,{once:true})
+ })
+ try{
+  return await Promise.race([cancelled,work(signal)])
+ }finally{
+  clearTimeout(timer)
+  signal.removeEventListener('abort',cancel)
+ }
+}
+async function transcribeClip(item){
+ const controller=new AbortController()
+ dictationRequest=controller
+ try{
+  return await boundedAudio(controller,signal=>encodeAndSend(item,signal,mediaId),
+    'Transcription timed out. Tap the microphone to try again.')
+ }finally{
+  if(dictationRequest===controller)dictationRequest=null
+ }
+}
+async function encodeAndSend(item,signal,id){
+ const buffer=audio.createBuffer(1,item.count,audio.sampleRate)
+ let offset=0
+ for(const block of item.samples){buffer.copyToChannel(block,0,offset);offset+=block.length}
+ const offline=new OfflineAudioContext(1,Math.min(192000,Math.floor(item.count*16000/audio.sampleRate)),16000)
+ const track=offline.createBufferSource()
+ track.buffer=buffer;track.connect(offline.destination);track.start()
+ const samples=(await offline.startRendering()).getChannelData(0)
+ if(signal.aborted||id!==mediaId)return
+ // Apply bounded gain to the full utterance before 16-bit quantization.
+ let peak=0
+ for(const v of samples)peak=Math.max(peak,Math.abs(v))
+ const gain=peak>=.0005&&item.voiced>=audio.sampleRate*.12?Math.min(48,Math.max(1,.4/peak)):1
+ const bytes=new Uint8Array(Int16Array.from(samples,v=>Math.max(-32768,Math.min(32767,Math.round(v*gain*32767)))).buffer)
+ let binary=''
+ for(let pos=0;pos<bytes.length;pos+=8192)binary+=String.fromCharCode(...bytes.subarray(pos,pos+8192))
+ if(item.cloud!==cloudMode())throw Error('Destination changed. Record again.')
+ return request(item.cloud?'/cloud/dictate':'/dictate','',{pcm:btoa(binary),language:$('#lang').value},signal)
+}
+async function finish(limit=false){
+ const id=mediaId,item=recording
+ if(!item)return
+ const track=item.stream?.getAudioTracks()[0]
+ if(!track||track.readyState==='ended'||track.muted){inputInterrupted(item,'Microphone interrupted.');return}
+ stopMic()
+ if(item.hands&&item.voiced<audio.sampleRate*.18){setPhase('');return}
+ if(item.hands&&limit===true){
+  pausedClips=[]
+  listenAfter=Date.now()+2500
+  setPhase('','Audio cut off. Please repeat in a shorter phrase.')
+  return
+ }
+ micFailures=0
+ setPhase('Transcribing',item.cloud?'Transcribing in cloud…':'Transcribing on your PC…')
+ try{
+  if(item.count<audio.sampleRate*.2)throw Error('Hold the sound a little longer and try again.')
+  const data=await transcribeClip(item)
+  if(id!==mediaId)return
+  if(item.cloud!==cloudMode())throw Error('Destination changed. Record again.')
+  if(item.hands){
+   const heard=(data.text||'').trim()
+   setPhase('')
+   if(!continuous||document.hidden||input.value||busy){pausedClips=[];return}
+   const command=heard.replace(/^(?:(?:hey|ஹே)[,.!?…\s]+)?(?:aeris|aris|mira|meera|kai|gee|g|மீரா|காய்|ஜி|ஏரிஸ்)(?:[,.!?…\s]+|$)/i,'')
+   // Decide whether the user was answering when speech began, before
+   // recording, upload and transcription consumed the follow-up window.
+   const started=item.onset||Date.now()
+   const afterWake=!!heard&&!item.interrupted&&started<wakeUntil
+   if(heard)wakeUntil=0
+   if(/^(?:stop listening|end call|hang up|கேட்பதை நிறுத்து)[.!?]*$/i.test(command)){setContinuous(false);return}
+   if((calling||heard!==command||!item.interrupted&&Date.now()<followUntil)&&playbackCommand(command,item))return
+   const routine=routineIntent(command)
+   if(!routine&&heard!==command&&!cloudMode()&&!pcChoice&&/ரூட்டின்/.test(command)&&/ர[ணன]/.test(command)){
+    const hint='I couldn’t confirm the routine name. Nothing ran. Say the name in English after “run routine”, or type it here.'
+    line(hint,'reply',person.selectedOptions[0].text+' · Windows routine')
+    document.body.classList.add('chatting')
+    chat.scrollTop=chat.scrollHeight
+    if(automaticVoice())void readReply([{text:'Please repeat the routine name in English.',language:'english',mood:'calm'}],person.value,false)
+    else pausedClips=[]
+    return
+   }
+   if(routine){
+    const named=/^(?:(?:hey|ஹே)[,.!?…\s]+)?(?:aeris|aris|mira|meera|kai|மீரா|காய்|ஏரிஸ்)[,.!?…\s]+/i.test(heard)
+    if(pcChoice||(!named&&(routine.run||item.interrupted||Date.now()>=followUntil))){
+     if(item.interrupted)void playClips(pausedClips.splice(0))
+     return
+    }
+    input.value=(named?'Aeris, ':'')+command
+    autoSubmit=true
+    $('#composer').requestSubmit()
+    return
+   }
+   if(item.interrupted){
+    const addressed=heard!==command
+    if((addressed||calling)&&/^(?:stop|pause|stop speaking|stop talking|நிறுத்து|போதும்)[.!?]*$/i.test(command)){
+     pausedClips=[];followUntil=Date.now()+30000;return
+    }
+    if(pcChoice&&!cloudMode()){
+     const current=addressed&&item.choice===pcChoice
+     const selected=current&&spokenProfile(command)
+     if(!selected&&!(current&&profileAside(command))){void playClips(pausedClips.splice(0));return}
+     if(selected)pausedClips=[]
+     input.value=selected||command.slice(0,2000);autoSubmit=true;$('#composer').requestSubmit()
+     return
+    }
+    // Status is read-only. Require a wake name for a save or cancellation
+    // during playback so the assistant's own spoken examples cannot trigger it.
+    const saveIntent=pcSaveIntent(command)
+    if(saveIntent&&(addressed||calling&&saveIntent.action==='status')||
+       addressed&&(taskFollowUp(command)||agendaSelection(command))){
+     pausedClips=[]
+     input.value=command.slice(0,2000);autoSubmit=true;$('#composer').requestSubmit()
+     return
+    }
+    if(addressed&&(/\bcloud briefings?\b/i.test(command)||item.brief&&item.brief===briefFollow(command)||periodReply(command)||item.focus&&item.focus===reminderFollowUp(command))){
+     pausedClips=[]
+     input.value=command.slice(0,2000);autoSubmit=true;$('#composer').requestSubmit()
+     return
+    }
+    if((!addressed&&!calling)||!command||!/^(?:what|where|when|why|how|who|which|can you explain|explain|tell me about|enna|epdi|eppadi|yen|என்ன|எப்படி|ஏன்)(?:\s|['’?])/i.test(command)){
+     void playClips(pausedClips.splice(0));return
+    }
+   }
+   if(!heard||(!calling&&heard===command&&started>followUntil))return
+   if(!command){acknowledgeWake();return}
+   // The transcript loses its wake prefix before the composer sees it.
+   voiceAddressed=heard!==command||afterWake
+   input.value=command.slice(0,2000);autoSubmit=true;$('#composer').requestSubmit()
+   return
+  }
+  input.value=[input.value.trim(),data.text].filter(Boolean).join(' ').slice(0,2000)
+  setPhase('',data.text?'Review your message and send':'No speech detected. Try again.')
+ }catch(err){
+  if(id!==mediaId)return
+  if(item.interrupted&&temporaryVoiceError(err)&&resumeInterrupted()){
+   line('I couldn’t hear the interruption. Please ask again.','reply','Voice')
+   return
+  }
+  if(item.hands&&temporaryVoiceError(err)){
+   listenAfter=Date.now()+1500
+   setPhase('', 'Transcription interrupted. Please repeat when listening resumes.')
+   return
+  }
+  if(item.hands)setContinuous(false)
+  setPhase('',err.message)
+ }
+}
+function temporaryVoiceError(err){
+ return err.status===408||err.status>=500||err instanceof TypeError&&navigator.onLine
+}
+mic.onclick=()=>{if(continuous)setContinuous(false);else dictate()}
+const volumeControl=$('#voiceVolume')
+volumeControl.value=localStorage.getItem('aeris-voice-volume')||'130'
+function volumeChanged(){
+ $('#voiceLevelLabel').textContent=volumeControl.value+'%'
+ localStorage.setItem('aeris-voice-volume',volumeControl.value)
+}
+volumeChanged()
+volumeControl.oninput=volumeChanged
+function stopPlayer(){
+ playbackRequest?.abort()
+ playbackRequest=null
+ playbackCursor=null
+ cancelAnimationFrame(plot)
+ if(source){source.stop();source=null}
+}
+function connectVoice(context,player,decoded,meter){
+ const data=decoded.getChannelData(0)
+ let energy=0,peak=0
+ for(const x of data){energy+=x*x;peak=Math.max(peak,Math.abs(x))}
+ const rms=Math.sqrt(energy/Math.max(data.length,1))
+ const boost=Math.min(6,.145/Math.max(.001,rms),2/Math.max(.001,peak))
+ const gain=context.createGain()
+ gain.gain.value=boost*Number(volumeControl.value)/100
+ const limiter=context.createDynamicsCompressor()
+ limiter.threshold.value=-5;limiter.knee.value=4;limiter.ratio.value=18
+ limiter.attack.value=.002;limiter.release.value=.12
+ player.connect(gain).connect(limiter).connect(meter).connect(context.destination)
+}
+async function playClips(clips,resumeAt=clips.length){
+ if(!clips.length||document.hidden)return
+ cancelMedia()
+ const id=mediaId,controller=new AbortController()
+ playbackRequest=controller
+ let context
+ async function load(clip){
+  if(clip.audio)return clip.audio
+  if(clip.tamil&&!installingTamil&&localStorage.getItem(packKey)){
+   try{
+    const pcm=await tamilJob({text:clip.line.text,mood:clip.line.mood,profile:clip.profile},controller.signal)
+    if(id!==mediaId)return null
+    const buffer=context.createBuffer(1,pcm.length,24000)
+    buffer.copyToChannel(pcm,0)
+    return buffer
+   }catch(e){
+    if(id!==mediaId)return null
+    packStatus.textContent=e.message+' Using standard cloud audio.'
+    if(e.message.includes('again in settings')){localStorage.removeItem(packKey);packLabel()}
+   }
+  }
+  if(id!==mediaId||controller.signal.aborted)return null
+  // A prefetched sentence may time out while the current one is playing.
+  // Give only that download and decode their own cancellation scope.
+  const segment=new AbortController()
+  const stop=()=>segment.abort()
+  controller.signal.addEventListener('abort',stop,{once:true})
+  try{
+   return await boundedAudio(segment,async signal=>{
+    const data=await request(clip.cloud?'/cloud/speak':'/speak','',{...clip.line,person:clip.profile},signal)
+    if(id!==mediaId||signal.aborted)return null
+    return context.decodeAudioData(Uint8Array.from(atob(data.mp3),v=>v.charCodeAt(0)).buffer)
+   },'Voice timed out. Tap Listen to try again.')
+  }finally{
+   controller.signal.removeEventListener('abort',stop)
+  }
+ }
+ try{
+  setPhase('Preparing','Preparing voice…')
+  context=sound()
+  await recoverOutput(context,controller.signal)
+  if(id!==mediaId||document.hidden)return
+  // Preserve the HTTP status even when a prefetched sentence fails early.
+  const prepareClip=clip=>load(clip).then(decoded=>({decoded}),error=>({error}))
+  let next=prepareClip(clips[0])
+  for(let i=0;i<clips.length;i++){
+   const {decoded,error}=await next
+   if(id!==mediaId)return
+   if(error){
+    if(i<resumeAt&&resumeAt<clips.length&&temporaryVoiceError(error)){
+     pausedClips=clips.slice(resumeAt)
+     if(resumeInterrupted()){
+      line('The new answer is in chat. Its audio was unavailable.','reply','Voice')
+      chat.scrollTop=chat.scrollHeight
+      return
+     }
+    }
+    throw error
+   }
+   if(!decoded)throw Error('Could not load the next sentence.')
+   await recoverOutput(context,controller.signal)
+   if(id!==mediaId||document.hidden)return
+   if(lastVoice.includes(clips[i])&&decoded.duration<40)clips[i].audio=decoded
+   if(i+1<clips.length)next=prepareClip(clips[i+1])
+   const clip=clips[i],offset=clip.offset||0
+   const player=context.createBufferSource(),meter=context.createAnalyser()
+   source=player;player.buffer=decoded;meter.fftSize=512
+   connectVoice(context,player,decoded,meter)
+   const sample=new Float32Array(meter.fftSize)
+   voiceMood=clip.line.mood;setPhase('Speaking',continuous?'Speaking · Say Aeris to interrupt':'Speaking')
+   function update(){
+    if(id!==mediaId)return
+    meter.getFloatTimeDomainData(sample);loudness(sample)
+    plot=requestAnimationFrame(update)
+   }
+   update()
+   const started=context.currentTime
+   playbackCursor=()=>{
+    const rest=clips.slice(i+1),position=offset+context.currentTime-started
+    if(decoded.duration-position>.18)rest.unshift({...clip,audio:decoded,offset:Math.max(0,position-.18)})
+    return rest
+   }
+   let finishedCleanup
+   const finished=new Promise((resolve,reject)=>{
+    let recovering=false
+    function interrupted(){
+     if(recovering||context.state==='running'||controller.signal.aborted)return
+     recovering=true
+     recoverOutput(context,controller.signal).then(()=>{
+      recovering=false
+      if(id===mediaId&&source===player&&continuous&&!recording&&!input.value&&!document.hidden)void dictate(true,true)
+     },reject)
+    }
+    context.addEventListener('statechange',interrupted)
+    controller.signal.addEventListener('abort',resolve,{once:true})
+    player.onended=resolve
+    finishedCleanup=()=>{
+     player.onended=null
+     context.removeEventListener('statechange',interrupted)
+     controller.signal.removeEventListener('abort',resolve)
+    }
+    player.start(0,offset)
+   })
+   if(continuous&&!recording&&!input.value)void dictate(true,true)
+   await finished.finally(finishedCleanup)
+   if(id!==mediaId)return
+   cancelAnimationFrame(plot);source=null
+   playbackCursor=()=>clips.slice(i+1)
+  }
+  if(id===mediaId)cancelMedia()
+ }catch(err){if(id===mediaId){if(calling)setContinuous(false);else cancelMedia();state(err.message||'Could not play speech.')}}
+}
+function readReply(lines,profile,cloud){
+ const clips=lines.flatMap(line=>cloudClips(line,profile,cloud))
+ lastVoice=clips.slice()
+ heldVoice=[]
+ voiceExpires=Date.now()+120000
+ return playClips(clips.concat(pausedClips.splice(0)),clips.length)
+}
+function addReadButton(node,lines,profile,cloud=false){
+ const b=document.createElement('button')
+ b.className='read listen';b.textContent='Listen'
+ b.onclick=()=>{
+  if(!key||busy)return
+  void readReply(lines,profile,cloud)
+ }
+ node.append(b)
+}
+function suspendMedia(){wakeUntil=followUntil=0;clearReplay();if(calling)setContinuous(false);stopScan();cancelMedia()}
+window.addEventListener('pagehide',()=>{pageSuspended=true;suspendMedia()})
+window.addEventListener('pageshow',()=>{pageSuspended=false})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendMedia()})
+document.querySelectorAll('header button,footer button,#search').forEach(button=>button.addEventListener('click',cancelMedia,true))
+
+
+
+const packButton=$('#tamilPack'),packStatus=$('#tamilState')
+const packKey='aeris-tamil-v1'
+let tamilEngine,tamilIdle,installingTamil=false
+function closeTamil(){
+ clearTimeout(tamilIdle)
+ tamilEngine?.terminate()
+ tamilEngine=null
+}
+function packLabel(){
+ packButton.textContent=localStorage.getItem(packKey)?'Remove Tamil voices':'Download Tamil voices · 106 MB'
+}
+function tamilJob(data,signal){
+ return new Promise((resolve,reject)=>{
+  signal?.throwIfAborted()
+  clearTimeout(tamilIdle)
+  const worker=tamilEngine??=new Worker('/assets/tamil/voice.js',{type:'module'})
+  const abort=()=>finish('Cancelled')
+  const timer=setTimeout(()=>finish('Tamil voice timed out.'),data.install?240000:18000)
+  function finish(error,value){
+   clearTimeout(timer)
+   signal?.removeEventListener('abort',abort)
+   worker.onmessage=worker.onerror=null
+   if(error){closeTamil();reject(Error(error))}
+   else{tamilIdle=setTimeout(closeTamil,90000);resolve(value)}
+  }
+  signal?.addEventListener('abort',abort,{once:true})
+  worker.onerror=()=>finish('Cannot load Tamil voices on this device.')
+  worker.onmessage=({data})=>{
+   if(data.progress){packStatus.textContent='Downloading file '+data.progress+' of 7';return}
+   finish(data.error,data.pcm)
+  }
+  worker.postMessage(data)
+ })
+}
+if(packButton){
+ packLabel()
+ packButton.onclick=async()=>{
+  packButton.disabled=true
+  installingTamil=true
+  try{
+   if(localStorage.getItem(packKey)){
+    cancelMedia()
+    closeTamil()
+    await caches.delete(packKey)
+    localStorage.removeItem(packKey)
+    packStatus.textContent='Tamil voices removed.'
+   }else{
+    packStatus.textContent='Preparing Mira and Kai…'
+    await tamilJob({install:true})
+    localStorage.setItem(packKey,'1')
+    packStatus.textContent='Ready for Tamil and Tanglish cloud replies.'
+   }
+  }catch(e){
+   packStatus.textContent=e.message+' Please retry.'
+   if(!localStorage.getItem(packKey))await caches.delete(packKey).catch(()=>{})
+  }finally{packButton.disabled=installingTamil=false;packLabel()}
+ }
+}
+function cloudClips(line,profile,cloud){
+ const normal=[{line,profile,cloud}]
+ if(!cloud||installingTamil||!localStorage.getItem(packKey))return normal
+ const tamil=/[\u0b80-\u0bff]/.test(line.text)||$('#lang').value==='tanglish'||
+  /\b(vanakkam|naan|unga|enna|nalla|irukku|irukkeenga|seri|pannu|epdi|eppadi|ungalukku|sollunga|neenga|illa|panren)\b/i.test(line.text)
+ if(!tamil)return normal
+ const parts=[]
+ for(const word of line.text.trim().split(/\s+/)){
+  if(!parts.length||parts.at(-1).length+word.length>=78)parts.push(word)
+  else parts[parts.length-1]+=' '+word
+ }
+ return parts.map(text=>({line:{...line,text},profile,cloud,tamil:true}))
+}

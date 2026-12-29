@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import platform
+import time
+import threading
 import shutil
 import subprocess
 from typing import Any
@@ -36,18 +38,20 @@ def hardware_snapshot() -> dict[str, Any]:
 
 
 def _nvidia_snapshot() -> dict[str, Any]:
-    if not shutil.which("nvidia-smi"):
+    executable = shutil.which("nvidia-smi")
+    if not executable:
         return {"available": False, "provider": "nvidia", "reason": "nvidia-smi not found"}
     try:
         completed = subprocess.run(
             [
-                "nvidia-smi",
+                executable,
                 "--query-gpu=name,memory.total,memory.free,utilization.gpu",
                 "--format=csv,noheader,nounits",
             ],
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=3,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         if completed.returncode != 0:
             return {"available": False, "provider": "nvidia", "reason": completed.stderr.strip()}
@@ -63,6 +67,30 @@ def _nvidia_snapshot() -> dict[str, Any]:
         return {"available": bool(gpus), "provider": "nvidia", "devices": gpus}
     except Exception as exc:
         return {"available": False, "provider": "nvidia", "reason": str(exc)}
+
+
+_sample_lock = threading.Lock()
+_gpu_reading = None
+_next_sample = 0.0
+
+
+def gpu_metrics():
+    """Share one driver sample across dashboard polls. Never expose command errors."""
+    global _gpu_reading, _next_sample
+    with _sample_lock:
+        if _gpu_reading is None or time.monotonic() >= _next_sample:
+            devices = _nvidia_snapshot().get("devices", [])
+            gpu = max(devices, key=lambda item: item["memory_total_mb"], default=None)
+            _gpu_reading = {
+                "available": bool(gpu),
+                "name": gpu["name"] if gpu else None,
+                "utilization": gpu["utilization_percent"] if gpu else None,
+                "memory_total_mib": gpu["memory_total_mb"] if gpu else None,
+                "memory_free_mib": gpu["memory_free_mb"] if gpu else None,
+                "sampled_at": time.time(),
+            }
+            _next_sample = time.monotonic() + (5 if gpu else 30)
+        return dict(_gpu_reading)
 
 
 def _recommended_policy(total_ram_bytes: int, gpu: dict[str, Any]) -> dict[str, Any]:

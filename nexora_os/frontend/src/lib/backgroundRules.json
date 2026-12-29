@@ -1,0 +1,84 @@
+[
+  {
+    "id": "pdf",
+    "title": "Summarize new PDF downloads locally",
+    "command": "Whenever I download a PDF, summarize it and save the summary.",
+    "steps": [
+      "Detect new .pdf file",
+      "Extract text",
+      "Summarize with citations",
+      "Check source",
+      "Save and verify",
+      "Notify"
+    ]
+  },
+  {
+    "id": "word",
+    "title": "Summarize new Word downloads (.docx) locally",
+    "command": "Summarize new Word downloads",
+    "steps": [
+      "Detect new .docx file",
+      "Extract text",
+      "Summarize with citations",
+      "Check source",
+      "Save and verify",
+      "Notify"
+    ]
+  },
+  {
+    "id": "powerpoint",
+    "title": "Summarize new PowerPoint downloads (.pptx) locally",
+    "command": "Summarize new PowerPoint downloads",
+    "steps": [
+      "Detect new .pptx file",
+      "Extract text",
+      "Summarize with citations",
+      "Check source",
+      "Save and verify",
+      "Notify"
+    ]
+  },
+  {
+    "id": "tables",
+    "title": "Analyze new Downloads tables and save local HTML reports",
+    "command": "Analyze new spreadsheets",
+    "steps": [
+      "Detect spreadsheet",
+      "Analyze table",
+      "Save and verify",
+      "Notify"
+    ]
+  },
+  {
+    "id": "downloads",
+    "title": "Notify about new files in Downloads",
+    "command": "Monitor my downloads folder",
+    "steps": [
+      "Detect new file",
+      "Wait for stable download",
+      "Notify"
+    ]
+  },
+  {
+    "id": "daily",
+    "title": "Write a daily performance report",
+    "command": "Generate a daily performance report",
+    "steps": [
+      "Daily",
+      "Read performance",
+      "Save and verify",
+      "Notify"
+    ]
+  },
+  {
+    "id": "weekly",
+    "title": "Write a weekly system report",
+    "command": "Generate a weekly system report",
+    "steps": [
+      "Weekly",
+      "Read PC health",
+      "Save and verify",
+      "Notify"
+    ]
+  }
+]

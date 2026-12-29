@@ -102,7 +102,7 @@ class TestVoiceIntegration:
             
             # Check if STT is available (may not be configured)
             stt_available = health.get("stt_available", False)
-            self.log_result("STT Availability", True, f"STT available: {stt_available}")
+            self.log_result("STT Availability", stt_available, f"STT available: {stt_available}")
             return True
         except Exception as e:
             self.log_result("STT Availability", False, str(e))

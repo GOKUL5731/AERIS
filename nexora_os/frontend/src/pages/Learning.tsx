@@ -62,7 +62,6 @@ export default function Learning() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-headline-md font-headline-md text-on-surface font-semibold">Learning & Mastery</h1>
-            <span className="text-label-xs font-label-xs bg-surface-container-high text-tertiary/90 px-2 py-0.5 rounded font-mono">LEARN v1.0</span>
           </div>
           <p className="text-body-sm font-body-sm text-on-surface-variant">Continuous skill acquisition and knowledge mastery tracking</p>
         </div>

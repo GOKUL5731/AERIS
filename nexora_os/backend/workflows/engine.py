@@ -69,6 +69,7 @@ class WorkflowEngine:
         self._workflows: dict[str, WorkflowDefinition] = {}
         self._runs: list[dict[str, Any]] = []
         self.node_executor: Any | None = None
+        self.check_stop = lambda: None
         self._graphs: dict[str, dict[str, Any]] = {}
         self._traces: dict[str, list[dict[str, Any]]] = {}
         if self.database:
@@ -85,21 +86,68 @@ class WorkflowEngine:
         return result
 
     async def run(self, text: str, context: dict[str, Any] | None = None) -> dict[str, Any]:
-        spec = self.get(text)
+        try:
+            plan = self._plan(text, (), [1024])
+        except ValueError as exc:
+            return {"ok": False, "name": text, "completed": [], "outputs": {}, "error": str(exc)}
+        return await self._execute_plan(text, plan, context)
+
+    def _plan(self, name, ancestors, remaining):
+        """Freeze the complete call tree before any node can have side effects."""
+        if name in ancestors:
+            raise ValueError("Workflow cycle: " + " -> ".join((*ancestors, name)))
+        if len(ancestors) >= 32:
+            raise ValueError("Nested workflows exceed 32 levels")
+        spec = self.get(name)
         if spec is None:
-            return {"ok": False, "error": f"Unknown workflow: {text}"}
+            raise ValueError(f"Unknown workflow: {name}")
         if not spec.get("enabled", True):
-            return {"ok": False, "error": "Workflow is disabled"}
+            raise ValueError(f"Workflow is disabled: {name}")
+        nodes = self._ordered_nodes(spec)
+        remaining[0] -= len(nodes)
+        if remaining[0] < 0:
+            raise ValueError("Expanded workflow exceeds 1024 steps")
+        edges = spec["graph"].get("edges", [])
+        parents = {node["id"]: [] for node in nodes}
+        for edge in edges:
+            parents[edge.get("target", edge.get("to"))].append(edge.get("source", edge.get("from")))
+        for node in nodes:
+            # Graphs without edges are sequential for existing saved recipes.
+            node["_parents"] = parents[node["id"]] if edges else None
+            data = node.get("data", {})
+            if node["type"] == "workflow_trigger":
+                child = str(data.get("name", "")).strip()
+                if not child:
+                    raise ValueError("workflow_trigger node requires a workflow name")
+                node["_child"] = (child, self._plan(child, (*ancestors, name), remaining))
+            elif node["type"] == "wait":
+                try:
+                    seconds = float(data.get("seconds", 0))
+                except (TypeError, ValueError, OverflowError):
+                    seconds = -1
+                if not 0 <= seconds <= 300:
+                    raise ValueError("Wait must be between 0 and 300 seconds")
+        return nodes
+
+    async def _execute_plan(self, text, plan, context):
         run_id = uuid.uuid4().hex
         completed, outputs, trace = [], {}, []
         error = None
-        for node in self._ordered_nodes(spec):
+        for node in plan:
             node_type = node["type"]
             data = dict(node.get("data") or {})
-            data["_context"] = {**(context or {}), "outputs": outputs.copy(), "last": outputs.get(completed[-1], {}) if completed else {}}
+            parents = node["_parents"]
+            inputs = {key: outputs[key] for key in (completed[-1:] if parents is None else parents)}
+            last = inputs[next(reversed(inputs))] if inputs else {}
+            data["_context"] = {**(context or {}), "outputs": outputs.copy(), "inputs": inputs, "last": last}
             try:
-                if node_type == "notify":
-                    output = {"ok": True, "message": str(data.get("message", "Workflow notification"))}
+                self.check_stop()
+                if node_type == "workflow_trigger":
+                    child, steps = node["_child"]
+                    output = await self._execute_plan(child, steps, context)
+                elif node_type == "notify":
+                    message = data.get("message") or last.get("message") or last.get("text") or last.get("content")
+                    output = {"ok": True, "message": str(message or "Workflow notification")}
                     self.bus.publish("workflow.notification", output, source="workflow_engine")
                 elif node_type == "trigger":
                     output = {"ok": True}
@@ -107,7 +155,11 @@ class WorkflowEngine:
                     seconds = float(data.get("seconds", 0))
                     if not 0 <= seconds <= 300:
                         raise ValueError("Wait must be between 0 and 300 seconds")
-                    await asyncio.sleep(seconds)
+                    while seconds > 0:
+                        interval = min(0.25, seconds)
+                        await asyncio.sleep(interval)
+                        self.check_stop()
+                        seconds -= interval
                     output = {"ok": True}
                 elif self.node_executor:
                     output = self.node_executor(node_type, data)
@@ -115,13 +167,14 @@ class WorkflowEngine:
                         output = await output
                 else:
                     raise ValueError(f"No executor registered for node type: {node_type}")
-                if not isinstance(output, dict) or not output.get("ok"):
+                if not isinstance(output, dict) or output.get("ok") is not True:
                     raise ValueError(str(output.get("error", "Node failed")) if isinstance(output, dict) else "Executor returned an invalid result")
+                self.check_stop()
                 outputs[node["id"]] = output
                 completed.append(node["id"])
                 trace.append({"node_id": node["id"], "node_type": node_type, "status": "completed"})
             except Exception as exc:
-                error = str(exc)
+                error = str(exc) or type(exc).__name__
                 trace.append({"node_id": node["id"], "node_type": node_type, "status": "failed", "error": error})
                 break
         self._traces[run_id] = trace
@@ -132,20 +185,28 @@ class WorkflowEngine:
         self._runs.append(result)
         return result
 
-    NODE_TYPES = {"trigger", "notify", "wait", "memory_save", "voice_input", "llm", "camera", "ocr", "agent_spawn", "browser", "workflow_trigger"}
+    NODE_TYPES = {"system_health", "list_tasks", "list_reminders", "trigger", "notify", "wait", "memory_save", "voice_input", "llm", "camera", "ocr", "agent_spawn", "browser", "workflow_trigger"}
 
     def _ordered_nodes(self, spec):
         graph = spec.get("graph", {})
-        nodes = graph.get("nodes", [])
+        if not isinstance(graph, dict) or not isinstance(graph.get("nodes"), list) or not isinstance(graph.get("edges", []), list):
+            raise ValueError("Expected a workflow with nodes and edges")
+        nodes = graph["nodes"]
+        if any(not isinstance(n, dict) or not isinstance(n.get("id"), str) or not isinstance(n.get("type"), str) for n in nodes):
+            raise ValueError("Expected a text ID and type for each node")
         if not nodes or any(not isinstance(n, dict) or not n.get("id") or n.get("type") not in self.NODE_TYPES for n in nodes):
             raise ValueError("Workflow requires nodes with unique IDs and supported types")
+        if any(not isinstance(n.get("data", {}), dict) for n in nodes):
+            raise ValueError("Workflow node data must be an object")
         indexed = {n["id"]: n for n in nodes}
         if len(indexed) != len(nodes):
             raise ValueError("Duplicate node ID")
         dependencies = {key: set() for key in indexed}
         for edge in graph.get("edges", []):
+            if not isinstance(edge, dict):
+                raise ValueError("Invalid workflow edge")
             source, target = edge.get("source", edge.get("from")), edge.get("target", edge.get("to"))
-            if source not in indexed or target not in indexed:
+            if not isinstance(source, str) or not isinstance(target, str) or source not in indexed or target not in indexed:
                 raise ValueError("Edge refers to an unknown node")
             dependencies[target].add(source)
         ordered = []
@@ -196,10 +257,17 @@ class WorkflowEngine:
     def list(self):
         return [self.get(name) for name in self._graphs]
 
+    def graphs(self):
+        """Return independent copies of saved workflow graphs for desktop clients."""
+        return self.list()
+
     def trace(self, name, run_id):
         if self.database:
             with sqlite3.connect(self.database) as db:
-                row = db.execute("SELECT body FROM aeris_workflow_traces WHERE name=? AND run_id=?", (name, run_id)).fetchone()
+                if run_id:
+                    row = db.execute("SELECT body FROM aeris_workflow_traces WHERE name=? AND run_id=?", (name, run_id)).fetchone()
+                else:
+                    row = db.execute("SELECT body FROM aeris_workflow_traces WHERE name=? ORDER BY rowid DESC LIMIT 1", (name,)).fetchone()
             return json.loads(row[0]) if row else []
         return self._traces.get(run_id, [])
 
@@ -284,8 +352,7 @@ class WorkflowEngine:
         if step.step_id == "run-tests":
             return {"ok": False, "step_id": step.step_id, "error": "No test runner registered; tests were not executed"}
         if step.step_id == "summarize":
-            context["summary"] = "No failures detected in latest test run."
-            return {"ok": True, "step_id": step.step_id, "type": "action", "summary": context["summary"]}
+            return {"ok": False, "step_id": step.step_id, "error": "No verified test results to summarize"}
         return {"ok": False, "step_id": step.step_id, "error": f"No action executor registered for {step.name}"}
 
 

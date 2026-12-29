@@ -60,3 +60,12 @@ def test_agents_api_returns_four_unique_runtime_agents():
     names = [item["name"] for item in payload["runtime_agents"]]
     assert names == ["PlannerAgent", "VoiceAgent", "VisionAgent", "WorkflowAgent"]
     assert payload["tool_agents"] == payload["runtime_agents"]
+
+
+def test_model_plan_is_bounded_and_acyclic():
+    step={"id":"one","action":"observe","description":"inspect status","dependencies":[]}
+    assert PlannerAgent.valid_plan([step])
+    assert not PlannerAgent.valid_plan([step,step])
+    assert not PlannerAgent.valid_plan([dict(step,dependencies=["one"])])
+    assert not PlannerAgent.valid_plan([dict(step,id=str(i)) for i in range(9)])
+    assert not PlannerAgent.valid_plan(["launch"])

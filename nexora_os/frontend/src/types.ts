@@ -36,6 +36,13 @@ export interface MemoryEntry {
 }
 
 export interface Workflow {
+  loop?: {apps:string[];body:string};
+  schedule?:{trigger:string; runs:{time:string;state:string;attempt:number;result:string}[]};
+  condition?: string;
+  branches?: {yes: Workflow; no: Workflow};
+  kind?: 'registered' | 'routine';
+  command?: string;
+  nodes?: {group:string; title:string; expected:string}[];
   id: string;
   name: string;
   steps: number;

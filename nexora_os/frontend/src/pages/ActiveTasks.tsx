@@ -11,7 +11,7 @@ export default function ActiveTasks() {
   const workflows = wfData?.workflows || []
   const agents = agentData?.agents || []
   
-  const activeWorkflows = workflows.filter((w: any) => w.status === 'running' || w.status === 'ready')
+  const activeWorkflows = workflows.filter((w: any) => w.status === 'running')
   const activeAgents = agents.filter((a: any) => a.status === 'running' || a.status === 'active')
   const openTasks = tasks.filter((task: any) => !['SUCCESS', 'FAILED', 'BLOCKED', 'CANCELLED'].includes(String(task.status)))
   const blockedTasks = tasks.filter((task: any) => task.status === 'BLOCKED')

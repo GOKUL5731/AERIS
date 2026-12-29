@@ -132,9 +132,9 @@ class ModelRouter:
             "ok": bool(metrics.get("ok")),
             "latency_ms": float(metrics.get("latency_ms") or 0.0),
             "tokens_per_sec": float(metrics.get("tokens_per_sec") or 0.0),
-            "quality": float(metrics.get("quality") or (1.0 if metrics.get("ok") else 0.0)),
+            "quality": float(metrics.get("quality", 1.0 if metrics.get("ok") else 0.0) or 0.0),
             "measured_at": time.time(),
-            "raw": metrics,
+            "raw": dict(metrics),
         }
         row["score"] = self._benchmark_score(row)
         self.benchmarks[key] = row

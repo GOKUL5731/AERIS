@@ -178,6 +178,9 @@ class AERISRuntime:
                 "ok": False
             }
 
+        # Strip a salutation only before an explicit launch request, so the
+        # router and permission checks see the same command as the executor.
+        text = re.sub(r"^(?:hey|hi|hello)[, ]+(?:(?:aeris|mira|kai)[, ]+)?(?=(?:open|launch|start)\s+)", "", text, flags=re.I)
         text = expand_command(text)
         session_id = str(context.get("session_id", "default"))
         language = context.get("language", "en")
@@ -227,11 +230,14 @@ class AERISRuntime:
             self._remember_task_result(text, result)
             self._schedule_speech(result, context)
             return result
-        human = self.human_response.respond(text, context, self.knowledge, self.memory)
+        if lowered_for_context.startswith("remember "):
+            human = await asyncio.to_thread(self.human_response.respond, text, context, self.knowledge, self.memory)
+        else:
+            human = self.human_response.respond(text, context, self.knowledge, self.memory)
         if human.handled and not human.background:
             meaningful = self.human_response.meaningful_memory(text)
             if meaningful:
-                self.memory.store(meaningful, "preference", ["conversation", "user_context"])
+                await asyncio.to_thread(self.memory.store, meaningful, "preference", ["conversation", "user_context"])
             response = {
                 "type": "success",
                 "ok": True,
@@ -415,9 +421,7 @@ class AERISRuntime:
             return result
 
         # Handle simple greetings and common commands directly for instant response
-        greetings = {"hi", "hello", "hey", "hai", "à®µà®£à®•à¯à®•à®®à¯", "hallo"}
-        tokens = set(re.findall(r"[\w\u0B80-\u0BFF]+", lowered, flags=re.UNICODE))
-        if lowered in greetings or (bool(tokens & greetings) and len(tokens) <= 3):
+        if HumanResponseEngine.is_greeting(lowered):
             result = {"ok": True, "message": f"Hello! I'm AERIS. How can I help you today?"}
         elif lowered.startswith("ask ") or lowered.startswith("llm ") or lowered.startswith("chat "):
             prompt = text.split(" ", 1)[1] if " " in text else text
@@ -500,7 +504,12 @@ class AERISRuntime:
             result = await global_system_control.sleep()
         else:
             # Primary path: send to LLM via chat() with full conversation context
-            relevant_memory = self.memory.search(text, limit=4)
+            # The planner already retrieved ranked memories for this request.
+            relevant_memory = context.get("relevant_memories") if context.get("request") == text else None
+            if relevant_memory is None:
+                relevant_memory = await asyncio.to_thread(self.memory.search, text, limit=4)
+            else:
+                relevant_memory = relevant_memory[:4]
             memory_context = "\n".join(m["summary"] for m in relevant_memory) if relevant_memory else ""
             system_parts = [self.llm.system_prompt]
             if memory_context:

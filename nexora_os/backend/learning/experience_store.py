@@ -60,6 +60,9 @@ class ExperienceStore:
         )
         self._db.commit()
 
+    def close(self) -> None:
+        self._db.close()
+
     def record(self, episode: ExperienceEpisode | dict[str, Any]) -> dict[str, Any]:
         payload = episode if isinstance(episode, dict) else asdict(episode)
         category = str(payload.get("category") or "AMBIGUOUS").upper()

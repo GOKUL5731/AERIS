@@ -5,7 +5,11 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 let playwright;
 try { playwright = require('playwright'); }
-catch { playwright = require(path.join(os.homedir(), '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright')); }
+catch {
+  // Aeris Windows already ships the Node driver with its Python Playwright package.
+  try { playwright = require('../venv/Lib/site-packages/playwright/driver/package'); }
+  catch { playwright = require(path.join(os.homedir(), '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright')); }
+}
 let browser, context, page, observation, fields = [], origins;
 let networkEnabled = false;
 const protectedField = /password|passcode|secret|token|otp|one.?time|verification.?code|security.?code|authentication.?code|\b2fa\b|\bmfa\b|\bpin\b|credit.?card|card.?number|cc-(number|csc|exp|name)|cvv|cvc|ssn|social.?security|bank.?account|routing.?number/i;

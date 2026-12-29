@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import Any, Awaitable, Callable
 
@@ -69,7 +70,7 @@ class CognitiveCore:
             self.goals.update_goal(goal["id"], status="PLANNING")
 
             self._stage("RETRIEVE_MEMORY", goal)
-            unified_context = self.context_manager.build_context(input_text, source, {**context, "permissions": permissions})
+            unified_context = await asyncio.to_thread(self.context_manager.build_context, input_text, source, {**context, "permissions": permissions})
             if self.knowledge:
                 unified_context["relevant_knowledge"] = self.knowledge.search(input_text, limit=5)
 
@@ -153,7 +154,7 @@ class CognitiveCore:
             )
 
             self._stage("REFLECT", goal, verification_status=verification_status)
-            reflection = self.reflection_engine.reflect(input_text, verification, plan, execution_results)
+            reflection = await asyncio.to_thread(self.reflection_engine.reflect, input_text, verification, plan, execution_results)
 
             self._stage("LEARN", goal)
             if self.knowledge and reflection.get("summary"):

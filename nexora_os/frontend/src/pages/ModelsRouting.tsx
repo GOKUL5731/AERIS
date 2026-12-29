@@ -1,3 +1,4 @@
+import LocalModelLab from './LocalModelLab'
 import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -55,7 +56,6 @@ export default function ModelsRouting() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-headline-md font-headline-md text-on-surface font-semibold">Model Routing</h1>
-            <span className="text-label-xs font-label-xs bg-surface-container-high text-primary/90 px-2 py-0.5 rounded font-mono">ROUTER v1.4</span>
           </div>
           <p className="text-body-sm font-body-sm text-on-surface-variant">Live local-first model, provider, quota, and capability routing</p>
         </div>
@@ -64,6 +64,8 @@ export default function ModelsRouting() {
           {privacy.zero_cost_only ? 'Zero Cost Active' : 'Cost Policy Check'}
         </div>
       </section>
+
+      {['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&<LocalModelLab/>}
 
       <section className="border border-outline-variant/30 bg-surface-container-low/60 rounded-lg p-4">
         <div className="flex items-center justify-between gap-3 mb-3">

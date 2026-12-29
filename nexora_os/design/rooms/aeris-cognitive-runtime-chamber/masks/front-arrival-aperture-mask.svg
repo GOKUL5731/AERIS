@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 1024 512" role="img" aria-labelledby="title desc">
-  <title id="title">Front arrival aperture mask</title>
-  <desc id="desc">Black-and-white mask for a centered front-wall door aperture, 2.6 m by 2.45 m.</desc>
-  <rect width="1024" height="512" fill="#fff"/>
-  <rect x="362" y="74" width="300" height="400" fill="#000"/>
-  <text x="34" y="48" font-family="Arial, sans-serif" font-size="28" fill="#000">front-arrival-aperture</text>
-</svg>

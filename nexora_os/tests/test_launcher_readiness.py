@@ -5,6 +5,27 @@ from pathlib import Path
 from nexora_os import launcher
 
 
+def test_local_port_probe():
+    import socket
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1",0))
+        port=listener.getsockname()[1]
+        listener.listen()
+        assert not launcher.port_available(port)
+    assert launcher.port_available(port)
+
+
+def test_optional_model_failure_does_not_break_startup(monkeypatch,capsys):
+    monkeypatch.setenv("AERIS_START_OLLAMA","true")
+    monkeypatch.setattr(launcher.shutil,"which",lambda _: "optional")
+    monkeypatch.setattr(launcher,"port_available",lambda _:True)
+    def missing(*args,**kwargs):
+        raise FileNotFoundError()
+    monkeypatch.setattr(launcher.subprocess,"Popen",missing)
+    launcher.start_local_model()
+    assert "Continuing" in capsys.readouterr().out
+
+
 class Child:
     pid = 123
     def __init__(self, code=None):
@@ -114,8 +135,47 @@ def test_owned_child_timeout_is_reaped():
 
 
 def test_batch_entry_uses_existing_project_python_and_preserves_exit_code():
-    source = (Path(__file__).resolve().parents[2] / "AERIS.bat").read_text(encoding="utf-8")
+    source = (Path(__file__).resolve().parents[2] / "Launch Aeris.cmd").read_text(encoding="utf-8")
     assert 'set "AERIS_PYTHON=%ROOT%\\venv\\Scripts\\python.exe"' in source
     assert '"%AERIS_PYTHON%" launcher.py' in source
     assert "python --version" not in source
     assert "exit /b %AERIS_EXIT_CODE%" in source
+
+
+def test_no_console_desktop_startup(tmp_path):
+    import sys
+    import os
+    script = """
+import sys
+import aeris_desktop as app
+sys.stdout = sys.stderr = None
+app.configure_desktop_output()
+assert sys.stdout.isatty() is False
+config=app.uvicorn.Config(app.desktop_app(56789),access_log=False)
+print('server logging ready')
+"""
+    subprocess.run([sys.executable,"-c",script],cwd=Path(__file__).resolve().parents[1],
+                   env={**os.environ,"LOCALAPPDATA":str(tmp_path)},check=True,timeout=30)
+    assert "server logging ready" in (tmp_path/"Aeris"/"desktop.log").read_text()
+
+
+def test_floating_frame_replaces_old_pose(tmp_path):
+    import sys
+    script = """
+from PySide6.QtGui import QImage, QColor
+from aeris_desktop import floating_image
+frame = QImage(3,1,QImage.Format_RGBA8888)
+frame.fill(QColor(0,255,0))
+frame.setPixelColor(0,0,QColor(250,240,235))
+frame.setPixelColor(1,0,QColor(36,93,88))
+standing = floating_image(frame)
+frame.setPixelColor(0,0,QColor(0,255,0))
+frame.setPixelColor(2,0,QColor(100,227,100))
+sitting = floating_image(frame)
+assert standing.pixelColor(0,0).alpha()==255
+assert sitting.pixelColor(0,0).alpha()==0
+assert sitting.pixelColor(1,0)==QColor(36,93,88)
+assert sitting.pixelColor(2,0).alpha()==128
+"""
+    subprocess.run([sys.executable, "-c", script], cwd=Path(__file__).resolve().parents[1],
+                   check=True, timeout=30)

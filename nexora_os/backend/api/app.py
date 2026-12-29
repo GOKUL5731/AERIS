@@ -20,8 +20,9 @@ from ..core.hardware import hardware_snapshot
 from ..computer import application_capabilities
 
 ROOT = Path(__file__).resolve().parents[2]
-configure_logging(ROOT)
-runtime = AERISRuntime(ROOT)
+DATA_ROOT = Path(os.getenv("AERIS_DATA_ROOT") or ROOT).resolve()
+configure_logging(DATA_ROOT)
+runtime = AERISRuntime(DATA_ROOT)
 INSTANCE_ID = f"local-{uuid.uuid4()}"
 STARTED_AT = time.time()
 app = FastAPI(title="AERIS API", version="1.0.0")
@@ -523,7 +524,7 @@ async def neural_visual_example(request: VisualTrainingExampleRequest) -> dict[s
 
 @app.post("/neural/visual-manifest")
 async def neural_visual_manifest() -> dict[str, Any]:
-    return runtime.neural_brain.export_visual_manifest(ROOT / "data" / "training" / "visual_examples.jsonl")
+    return runtime.neural_brain.export_visual_manifest(DATA_ROOT / "data" / "training" / "visual_examples.jsonl")
 
 
 @app.post("/neural/curriculum/seed")

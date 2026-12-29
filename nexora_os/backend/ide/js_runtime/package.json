@@ -1,0 +1,1 @@
+{"name":"aeris-js-runtime","private":true,"dependencies":{"quickjs-emscripten":"0.31.0","typescript":"5.9.3"}}

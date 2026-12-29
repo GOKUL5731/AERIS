@@ -36,7 +36,6 @@ def test_unimplemented_actions_do_not_claim_success(tmp_path, monkeypatch):
         ("/learning/jobs", {"domain": "python"}),
         ("/connectors/unknown/execute", {}),
         ("/companion/pair", {"device_id": "test"}),
-        ("/workflows/graph/run/test", {}),
     ):
         response = client.post(path, json=payload)
         assert response.status_code == 501, (path, response.text)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -60,8 +61,14 @@ class ProjectManager:
     
     async def create_project(self, name: str, project_type: str, template: str = "") -> dict[str, Any]:
         """Create a new project."""
+        if (not re.fullmatch(r"[\w][\w .-]{0,90}",name) or name.endswith((" ","."))
+                or Path(name).is_reserved() or name in self.projects):
+            return {"ok":False,"error":"Choose a unique project folder name."}
         project_path = self.workspace_root / name
-        project_path.mkdir(parents=True, exist_ok=True)
+        try:
+            project_path.mkdir()
+        except FileExistsError:
+            return {"ok":False,"error":"The destination already exists."}
         
         # Detect language from project type
         language_map = {
@@ -118,6 +125,7 @@ class ProjectManager:
         elif project_type in ["node", "react", "vue"]:
             (path / "src").mkdir(exist_ok=True)
             (path / "public").mkdir(exist_ok=True)
+            (path / "index.js").write_text('console.log("Hello, World!");\n',encoding="utf-8")
             (path / "package.json").write_text(
                 json.dumps({
                     "name": path.name,
@@ -126,7 +134,7 @@ class ProjectManager:
                     "main": "index.js",
                     "scripts": {
                         "start": "node index.js",
-                        "test": "echo \\"Error: no test specified\\" && exit 1"
+                        "test": "node --test"
                     },
                 }, indent=2),
                 encoding="utf-8"
@@ -186,27 +194,8 @@ class ProjectManager:
         }
     
     async def delete_project(self, name: str) -> dict[str, Any]:
-        """Delete a project."""
-        if name not in self.projects:
-            return {"ok": False, "error": f"Project '{name}' not found"}
-        
-        project = self.projects[name]
-        project_path = Path(project.path)
-        
-        # Delete project directory
-        if project_path.exists():
-            import shutil
-            shutil.rmtree(project_path)
-        
-        del self.projects[name]
-        self._save_projects()
-        
-        self.bus.publish("ide.project_deleted", {"name": name}, "project_manager")
-        
-        return {
-            "ok": True,
-            "message": f"Project '{name}' deleted successfully",
-        }
+        """Match the local IDE's non-destructive project policy."""
+        return {"ok": False, "error": "Project deletion is not enabled by the local IDE manager"}
     
     def _load_projects(self) -> None:
         """Load projects from config file."""

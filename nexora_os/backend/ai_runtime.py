@@ -194,8 +194,9 @@ class CognitiveModelSystem:
             "reason": assignment.get("reason", "No compatible model found."),
         }
 
-    def routes_for_ui(self) -> list[dict[str, Any]]:
-        snapshot = self.snapshot(refresh=False)
+    def routes_for_ui(self, snapshot: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+        if snapshot is None:
+            snapshot = self.snapshot(refresh=False)
         routes = []
         for role, assignment in snapshot["model_role_assignments"].items():
             model = assignment.get("model") or assignment.get("provider") or "unavailable"
@@ -379,6 +380,7 @@ class CognitiveModelSystem:
 
     @staticmethod
     def _select_local_model(role: str, ready: list[dict[str, Any]]) -> dict[str, Any] | None:
+        from .model_budget import COMPACT_VISION_MODEL
         if not ready:
             return None
         if role in {"IMAGE_GENERATION", "IMAGE_EDITING", "STT", "TTS", "RERANKER"}:
@@ -391,7 +393,10 @@ class CognitiveModelSystem:
             "CODING_ADVANCED": "coding",
             "COMPUTER_USE": "tool_calling",
         }.get(role, "conversation")
-        compatible = [model for model in ready if required in model.get("capabilities", [])]
+        compatible = [
+            model for model in ready if required in model.get("capabilities", [])
+            and (role in {"VISION", "OCR"} or model.get("name") != COMPACT_VISION_MODEL)
+        ]
         if not compatible:
             return None
         env_name = ROLE_ENV.get(role, "AERIS_OLLAMA_MODEL")

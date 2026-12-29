@@ -33,7 +33,7 @@ class TestPerformance:
     def test_memory_usage(self):
         """Test current memory usage"""
         try:
-            process = psutil.Process()
+            process = psutil.Process(getattr(self, "server_pid", None))
             memory_info = process.memory_info()
             memory_mb = memory_info.rss / 1024 / 1024
             
@@ -51,7 +51,7 @@ class TestPerformance:
     def test_cpu_usage(self):
         """Test current CPU usage"""
         try:
-            process = psutil.Process()
+            process = psutil.Process(getattr(self, "server_pid", None))
             cpu_percent = process.cpu_percent(interval=1)
             
             # Target: < 15%
@@ -80,7 +80,8 @@ class TestPerformance:
             for i in range(100):
                 bus.publish("test", {"data": i}, "test")
             
-            avg_latency = sum(latencies) / len(latencies) if latencies else 0
+            assert len(latencies) == 100
+            avg_latency = sum(latencies) / len(latencies)
             
             # Target: < 10ms average latency
             if avg_latency < 0.01:  # 10ms in seconds
@@ -105,11 +106,12 @@ class TestPerformance:
             bus.subscribe("test", callback)
             
             # Publish 1000 events and measure time
-            start_time = time.time()
+            start_time = time.perf_counter()
             for i in range(1000):
                 bus.publish("test", {"data": i}, "test")
-            end_time = time.time()
+            end_time = time.perf_counter()
             
+            assert len(received) == 1000
             throughput = len(received) / (end_time - start_time)
             
             # Target: > 1000 events/sec
@@ -136,7 +138,7 @@ class TestPerformance:
             
             start_time = time.time()
             task = runtime.create_task("test_task", dummy_task())
-            await asyncio.sleep(0.05)  # Wait for completion
+            assert await asyncio.wait_for(task, 1) == "done"
             end_time = time.time()
             
             completion_time = end_time - start_time
@@ -163,7 +165,7 @@ class TestPerformance:
             
             start_time = time.time()
             for i in range(100):
-                memory.store(f"Test chunk {i}", "test", ["tag"])
+                assert memory.store(f"Test chunk {i}", "test", ["tag"])["chunks"] == 1
             end_time = time.time()
             
             avg_time = (end_time - start_time) / 100
@@ -186,13 +188,14 @@ class TestPerformance:
             db_path = self.root / "databases" / "test_memory_perf.db"
             memory = MemoryEngine(db_path, bus)
             
+            assert memory.search("test", 5) == []
             # Store some data first
             for i in range(50):
                 memory.store(f"Test chunk {i} with content", "test", ["tag"])
             
             start_time = time.time()
             for i in range(100):
-                memory.search("test", 5)
+                assert len(memory.search("test", 5)) == 5
             end_time = time.time()
             
             avg_time = (end_time - start_time) / 100

@@ -26,7 +26,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Literal
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -39,6 +39,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.core import DebugLogger, Event, EventBus
+from backend.core.hardware import gpu_metrics
 from backend.agents import AgentRegistry, AgentSpec, StableAgentRuntime
 from backend.memory.conversation import ConversationMemory
 from backend.memory.cognitive import CognitiveMemory
@@ -142,7 +143,10 @@ class AgentCreateRequest(BaseModel):
     model: str = "assistant-general"
 
 class WorkflowCreateRequest(BaseModel):
-    text: str
+    name: str = Field(default="My workflow",max_length=40)
+    text: str = Field(min_length=1,max_length=850)
+    preview: bool = False
+    previous: str | None = Field(default=None,max_length=850)
 
 
 class BrowserSessionRequest(BaseModel):
@@ -193,6 +197,10 @@ def _set_emergency(active: bool) -> None:
     pending = EMERGENCY_STOP_FILE.with_suffix(".tmp")
     pending.write_text(json.dumps({"active": active, "updated_at": datetime.now(timezone.utc).isoformat()}), encoding="utf-8")
     pending.replace(EMERGENCY_STOP_FILE)
+    if active:
+        from backend import app_continuation,live_pointer
+        app_continuation.clear()
+        live_pointer.clear_pending()
     with SECURITY_AUDIT_FILE.open("a", encoding="utf-8") as audit:
         audit.write(json.dumps({"event": "emergency_stop", "active": active, "at": datetime.now(timezone.utc).isoformat()}) + "\n")
 
@@ -246,18 +254,21 @@ async def broadcast_event(event_data: dict):
                 if ws in ws_clients:
                     ws_clients.remove(ws)
 
+_ws_loop = None
+
 def on_event(event: Event):
     """EventBus subscriber: forward to WebSocket clients."""
     event_data = {
         "type": "event",
+        "sequence":event.sequence,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "topic": event.topic if hasattr(event, "topic") else str(event),
         "payload": event.payload if hasattr(event, "payload") else {},
         "source": event.source if hasattr(event, "source") else "system",
     }
     try:
-        loop = asyncio.get_running_loop()
-        loop.create_task(broadcast_event(event_data))
+        if _ws_loop and _ws_loop.is_running() and ws_clients:
+            _ws_loop.call_soon_threadsafe(lambda: asyncio.create_task(broadcast_event(event_data)))
     except RuntimeError:
         pass
 
@@ -407,7 +418,7 @@ def _computer_response_text(result: dict[str, Any]) -> str:
         reason = result["waiting_for"].get("reason", "CAPABILITY_REQUIRED")
         return f"## Blocked\n\nWaiting for a required capability: `{reason}`. No action was completed. Configure the capability, then say `retry`."
     if result.get("ok") is True and result.get("verification", {}).get("verified") is True:
-        return f"## Verified\n\n{message or 'Computer action executed and verified.'}"
+        return f"✓ Verified\n\n{message or 'Computer action executed and verified.'}"
     status = str(result.get("status") or "failed")
     observed_reason = ''
     for step in reversed(result.get('steps') or []):
@@ -427,7 +438,9 @@ def _computer_response_text(result: dict[str, Any]) -> str:
         or str(result.get("verification", {}).get("evidence", {}).get("reason") or "")
         or message
     ).strip()
-    return f"## Failed\n\n**Status:** `{status}`\n\n{detail}".strip()
+    if status.upper() == "SUCCESS":
+        status = "UNVERIFIED"
+    return f"✗ Failed\n\n**Status:** `{status}`\n\n{detail}".strip()
 
 
 def _stable_agent_rows(runtime: Any) -> list[dict[str, Any]]:
@@ -450,7 +463,8 @@ def _stable_agent_rows(runtime: Any) -> list[dict[str, Any]]:
                 health = {"name": name, "health_error": str(exc)}
         rows.append({
             "name": name,
-            "role": name,
+            "role": {"planner":"Plans tasks from requests","workflow":"Runs workflows and tracks steps",
+                     "voice":"Handles voice requests and speech"}.get(name.lower(),name),
             "status": "running" if alive else "stopped",
             "type": "stable",
             "health": health,
@@ -620,21 +634,20 @@ async def _run_computer_goal(text: str, goal_id: str | None = None, resume_run_i
         desktop = computer_connector_manager.get("desktop")
         if isinstance(desktop, EdgeDesktopConnector):
             desktop.goal_id = goal_id
-        if isinstance(agent.vision, LocalScreenObserver):
+        if isinstance(getattr(agent, "vision", None), LocalScreenObserver):
             agent.vision.goal_id = goal_id
         agent.control_check = control_check
         agent.checkpoint = checkpoint
         try:
             timeout_seconds = max(5, min(int(os.environ.get("AERIS_COMPUTER_ACTION_TIMEOUT_SECONDS", "30")), 120))
-            if resume_actions is None:
-                result = await asyncio.wait_for(
-                    agent.run_goal(text, max_steps=6, reference_image_path=reference_image_path), timeout=timeout_seconds
-                )
-            else:
-                result = await asyncio.wait_for(
-                    agent.run_goal(text, max_steps=6, resume_actions=resume_actions,
-                                   reference_image_path=reference_image_path), timeout=timeout_seconds
-                )
+            options = {}
+            if resume_actions is not None:
+                options["resume_actions"] = resume_actions
+            if reference_image_path:
+                options["reference_image_path"] = reference_image_path
+            result = await asyncio.wait_for(
+                agent.run_goal(text, max_steps=6, **options), timeout=timeout_seconds
+            )
         except asyncio.TimeoutError:
             result = {
                 "ok": False, "status": "TIMEOUT", "message": "Computer action timed out before verified completion.",
@@ -703,13 +716,14 @@ async def _run_computer_goal(text: str, goal_id: str | None = None, resume_run_i
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global stable_runtime, core_runtime, computer_agent
+    global stable_runtime, core_runtime, computer_agent, _ws_loop
+    _ws_loop=asyncio.get_running_loop()
 
     logger.event("server_started", port=8000)
     skill_registry.load()
 
     # Subscribe to all EventBus topics for WebSocket forwarding
-    bus.subscribe("*", on_event)
+    unsubscribe_events=bus.subscribe("*", on_event)
     recovered_runs = execution_goals.ledger.recover_interrupted()
     for recovered in recovered_runs:
         run = execution_goals.ledger.get(recovered['run_id'])
@@ -758,6 +772,8 @@ async def lifespan(app: FastAPI):
     yield
 
     # Shutdown
+    unsubscribe_events()
+    _ws_loop=None
     await asyncio.to_thread(browser_sessions.close_all)
     if core_runtime:
         try:
@@ -776,9 +792,12 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+from backend.presence import routes as presence_routes
+app.include_router(presence_routes(publish=bus.publish,agent_rows=lambda:registered_agents()))
+
 LOCAL_ALLOWED_ORIGINS = {f"http://{host}:{port}" for host in ("127.0.0.1", "localhost") for port in (8000, 5173, 5174, 5175)}
 LOCAL_ALLOWED_ORIGINS.update(value.strip() for value in os.environ.get("AERIS_LOCAL_ALLOWED_ORIGINS", "").split(",") if value.strip())
-SPA_ROUTES = {"/", "/dialog", "/tasks", "/brain", "/agents", "/memory", "/graph", "/learning", "/workflows",
+SPA_ROUTES = {"/", "/presence", "/dialog", "/tasks", "/brain", "/agents", "/memory", "/graph", "/learning", "/workflows",
               "/media", "/twin", "/apps", "/vision", "/voice", "/models", "/tools", "/mcp", "/plugins",
               "/improvement", "/dev", "/security", "/diagnostics", "/settings"}
 app.add_middleware(
@@ -796,7 +815,7 @@ async def emergency_stop_gate(request, call_next):
     if origin and origin not in LOCAL_ALLOWED_ORIGINS:
         return JSONResponse({"ok": False, "status": "BLOCKED", "reason": "UNTRUSTED_ORIGIN"}, status_code=403)
     if (request.method in {"POST", "PUT", "PATCH", "DELETE"}
-            and request.url.path not in {"/security/emergency-stop", "/security/emergency-stop/clear"}
+            and request.url.path not in {"/security/emergency-stop", "/security/emergency-stop/clear","/api/security/emergency-stop","/api/security/emergency-stop/clear"}
             and _emergency_active()):
         return JSONResponse({"ok": False, "status": "BLOCKED", "reason": "EMERGENCY_STOP"}, status_code=423)
     # Browser navigation and legacy JSON endpoints share some paths.
@@ -985,7 +1004,8 @@ async def _process_chat(req: ChatRequest):
                 goal = execution_goals.resolve(req.text, req.session_id, req.goal_id, req.new_goal)
             except ValueError as exc:
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
-            execute = await _run_computer_goal(req.text, goal["id"], reference_image_path=req.reference_image_path)
+            options = {"reference_image_path": req.reference_image_path} if req.reference_image_path else {}
+            execute = await _run_computer_goal(req.text, goal["id"], **options)
             return ChatResponse(session_id=req.session_id, goal_id=goal["id"],
                                 response=_computer_response_text(execute["result"]), intent="computer.action",
                                 route="computer_use_agent", execution_result=execute)
@@ -1236,6 +1256,11 @@ async def close_browser_session(session_id: str):
 @app.get("/api/agents")
 async def list_agents():
     """List all registered agents with their status."""
+    agents=registered_agents()
+    return {"agents": agents, "total": len(agents)}
+
+
+def registered_agents():
     agents = []
 
     # Dynamic agents from registry
@@ -1251,7 +1276,7 @@ async def list_agents():
     if core_runtime:
         agents.extend(_stable_agent_rows(core_runtime))
 
-    return {"agents": agents, "total": len(agents)}
+    return agents
 
 @app.post("/api/agents")
 async def create_agent(req: AgentCreateRequest):
@@ -1339,34 +1364,63 @@ async def get_conversations(session_id: str = "default", limit: int = 20):
 # ── REST: Workflows ─────────────────────────────────────────────
 
 @app.get("/api/workflows")
-async def list_workflows():
-    """List all workflows."""
-    workflows = []
+def list_workflows():
+    from backend.live_routines import CONDITIONS, library
+    workflows = library()
     for wf in workflow_engine.list_workflows():
         steps = wf.get("steps", [])
         workflows.append({
+            "kind": "registered",
             "id": wf.get("workflow_id"),
             "name": wf.get("name", "Workflow"),
             "steps": len(steps) if isinstance(steps, list) else 0,
             "status": "ready" if wf.get("enabled", True) else "disabled",
         })
-    return {"workflows": workflows, "total": len(workflows)}
+    return {"workflows": workflows, "total": len(workflows), "conditions": CONDITIONS}
+
+@app.get("/api/workflows/background")
+def background_workflows():
+    from backend.live_watch import dashboard
+    return dashboard()
 
 @app.post("/api/workflows")
-async def create_workflow(req: WorkflowCreateRequest):
-    """Create a workflow from natural language."""
+def create_workflow(req: WorkflowCreateRequest):
+    from backend import live_routines, presence
+    presence.check_stop()
     try:
-        wf = workflow_engine.create_from_text(req.text)
-        return {
-            "success": True,
-            "workflow": {
-                "id": wf.workflow_id,
-                "name": wf.name,
-                "steps": len(wf.steps),
-            },
-        }
-    except Exception as e:
-        return {"success": False, "error": str(e)}
+        step,plan=live_routines.prepare(req.name,req.text)
+    except ValueError as exc:
+        raise HTTPException(422,str(exc)) from exc
+    if req.preview:
+        return {"success":True,"workflow":dict(plan,status="draft")}
+    if req.previous is not None:
+        if not presence.desktop.acquire(False):
+            raise HTTPException(409,"Finish the current desktop request first.")
+        try:
+            source="the local dashboard"
+            if not presence.confirm(source,f"Replace routine {plan['name']} with these steps? Any schedule and run history will be cleared.\n{plan['command']}"):
+                presence.audit(source,"routine_edit","denied")
+                raise HTTPException(403,"The PC owner declined the edit.")
+            presence.check_stop()
+            with live_routines.database() as db:
+                changed=db.execute("UPDATE routines SET commands=? WHERE name=? AND commands=?",
+                                   (plan["command"],plan["name"],req.previous)).rowcount
+            if not changed:
+                raise HTTPException(409,"The original routine changed or was removed. Close the editor and refresh.")
+            presence.audit(source,"routine_edit","completed")
+            reply="Saved. Updated "+plan["name"]+"."
+        finally:
+            presence.desktop.release()
+    else:
+        reply=presence.perform([step],"the local dashboard")
+    if not reply.startswith("Saved."):
+        code=409 if "already uses" in reply else 403 if "declined" in reply else 503
+        raise HTTPException(code,reply)
+    with live_routines.database() as db:
+        saved=db.execute("SELECT commands FROM routines WHERE name=?",(plan["name"],)).fetchone()
+    if saved!=(plan["command"],):
+        raise HTTPException(409,"The saved steps changed. Refresh the workflow list before running.")
+    return {"success":True,"workflow":plan,"reply":reply}
 
 # ── REST: Knowledge ─────────────────────────────────────────────
 
@@ -1418,13 +1472,19 @@ async def learning_source_sessions():
     except Exception as exc:
         raise HTTPException(503, 'Learning sources unavailable') from exc
 
+@app.get("/api/models/local-chat")
+def local_chat_inventory():
+    from backend.live_models import dashboard
+    return dashboard()
+
+
 @app.get("/api/models")
 async def get_models():
-    """Get real model routing configuration from local/provider discovery."""
-    snapshot = ai_model_system.snapshot(refresh=False)
+    """Share one snapshot across every row and keep driver discovery off the event loop."""
+    snapshot = await asyncio.to_thread(ai_model_system.snapshot, refresh=False)
     managed_providers = await provider_manager.list_providers(refresh=False)
     return {
-        "routes": ai_model_system.routes_for_ui(),
+        "routes": ai_model_system.routes_for_ui(snapshot),
         "model_registry": snapshot["model_registry"],
         "provider_registry": managed_providers,
         "capability_registry": snapshot["capability_registry"],
@@ -1555,17 +1615,23 @@ async def get_privacy_policy():
 
 # ── REST: Connectors ────────────────────────────────────────────
 
+@app.get("/api/tasks")
+async def dashboard_tasks(limit: int = 50):
+    tasks=[]
+    for goal in execution_goals.list_goals(limit=max(1,min(100,limit))):
+        tasks.append(dict(id=goal["id"],command=goal["normalized_objective"],
+            status="SUCCESS" if goal["status"]=="COMPLETED" else goal["status"],
+            verification_status=goal["verification_status"],environment="Windows",
+            updated_at=datetime.fromtimestamp(goal["updated_at"],timezone.utc).isoformat(),
+            reason=goal["current_blocker"],required_capabilities=goal["required_capabilities"]))
+    return {"tasks":tasks}
+
+
 @app.get("/api/connectors")
 async def list_connectors():
     """List registered connectors."""
-    connectors = []
-    for name, spec in connector_manager.connectors.items():
-        connectors.append({
-            "name": name,
-            "capabilities": spec.capabilities if hasattr(spec, "capabilities") else [],
-            "permission_level": spec.permission_level if hasattr(spec, "permission_level") else "read",
-            "status": "active",
-        })
+    connectors = [dict(row,permission_level=row["default_permission"],status=row["health"])
+                  for row in connector_manager.list_connectors()]
     return {"connectors": connectors, "total": len(connectors)}
 
 # ── REST: Diagnostics ───────────────────────────────────────────
@@ -1587,7 +1653,7 @@ async def get_diagnostics():
             "errors": stats.get("error_count", 0),
         },
         "modules": _get_module_states(),
-        "metrics": _get_metrics(),
+        "metrics": {**_get_metrics(), "gpu": await asyncio.to_thread(gpu_metrics)},
         "recent_events": [
             {
                 "topic": e.topic if hasattr(e, "topic") else str(e),
@@ -1652,7 +1718,7 @@ def _get_module_states() -> List[Dict[str, Any]]:
     modules.append({"module": "models", "status": "running", "alive": model_router is not None})
     
     # Connectors
-    conn_count = len(connector_manager.connectors) if hasattr(connector_manager, "connectors") else 0
+    conn_count = len(connector_manager.list_connectors())
     modules.append({"module": "connectors", "status": f"running ({conn_count} registered)" if conn_count > 0 else "idle", "alive": True})
     
     # Vision
@@ -1763,7 +1829,7 @@ async def get_status():
         "voice_state": "idle",
         "cpu": metrics.get("cpu_percent", 0),
         "ram": metrics.get("ram_percent", 0),
-        "gpu": {"utilization": 0},
+        "gpu": await asyncio.to_thread(gpu_metrics),
         "tasks": 0,
         "memories": mem_count,
         "modules": len(_get_module_states()),
@@ -1798,7 +1864,7 @@ async def get_health():
         "snapshot": {
             "cpu_percent": metrics.get("cpu_percent", 0),
             "memory_percent": metrics.get("ram_percent", 0),
-            "gpu": {"utilization": 0, "cuda": False, "name": "N/A"},
+            "gpu": await asyncio.to_thread(gpu_metrics),
             "modules": modules_dict,
             "voice": {"status": "idle", "speaking": False},
             "event_bus": {
@@ -1863,23 +1929,35 @@ async def get_brain_status():
 async def get_local_brain_status():
     outcomes = cognitive_memory.outcome_counts()
     neural_status = neural_brain.status()
+    trace=[e for e in bus.history(limit=200) if e.topic.startswith("presence.")]
+    if trace:
+        trace=[e for e in trace if e.payload.get("task_id")==trace[-1].payload.get("task_id")]
+    stages=[e.topic.split(".",1)[1] for e in trace]
+    edges=[{"from":a,"to":b,"label":"Observed desktop request","status":"observed"} for a,b in zip(stages,stages[1:])]
+    goals=execution_goals.list_goals(1000)
+    active=[g for g in goals if g["status"] not in {"COMPLETED","CANCELLED","FAILED"}]
+    recent=cognitive_memory.recent(session_id="global",limit=1000)
+    counts={kind:sum(r.get("memory_type")==kind for r in recent) for kind in cognitive_memory.VALID_TYPES}
     return {
         "status": "PARTIAL",
         "updated_at": datetime.now(timezone.utc).isoformat(),
-        "loop": [],
-        "attention": {"selected": [], "ignored": []},
+        "loop": stages,
+        "attention": {"selected": [{"id":e.event_id,"source":e.source,"summary":e.topic,"reason":e.payload.get("status")} for e in trace[-4:]], "ignored": []},
+        "memory_counts":counts,
+        "recent_actions":len(trace),
         "global_workspace": {"current_goal": computer_agent.session.active_goal if computer_agent else None, "relevant_tools": [], "blockers": []},
         "memory": {},
         "prediction": {},
-        "executive": {},
+        "executive": {"decision":"Emergency stop active" if _emergency_active() else "Owner approval for sensitive actions","inhibition":[]},
         "self_model": {"version": "local", "identity": "AERIS local runtime", "missing_capabilities": [], "reasoning": _reasoning_snapshot()},
         "learning": {"verified_experiences": outcomes["verified"], "unverified_outcomes": outcomes["unverified"],
-                     "neural_modules": neural_status["modules"],
-                     "training_status": neural_status["training_readiness"]["status"],
+                     "neural_modules": list(neural_status["registry"]["production"]),
+                     "available_modules": neural_status["modules"],
+                     "training_status": "SHADOW_ONLY",
                      "training_readiness": neural_status["training_readiness"],
                      "visual_datasets": neural_status["visual_datasets"]},
-        "cognitive_graph": [],
-        "world_model": {"edge": {"online": False}, "counts": {"memories": 0, "open_tasks": 0}},
+        "cognitive_graph": edges,
+        "world_model": {"host": {"online": core_runtime is not None}, "counts": {"memories": len(recent), "open_tasks":len(active)}},
     }
 
 
@@ -2059,6 +2137,10 @@ class ProcessRequest(BaseModel):
 @app.post("/process")
 async def process_command(req: ProcessRequest):
     """Process a command through the cognitive pipeline."""
+    from backend.core.human_response import is_connection_check
+    if is_connection_check(req.input):
+        return {"type": "success", "message": "I received your message. I'm here.",
+                "plan": {}, "steps": [], "execution": {"status": "ok", "mode": "connection_check"}}
     if not core_runtime:
         return {"type": "error", "message": "Cognitive Core is offline."}
     try:
@@ -2393,6 +2475,10 @@ async def computer_applications(name: str = ""):
     except Exception as e:
         return {"applications": [], "error": str(e)}
 
+@app.get("/api/security/emergency-status")
+async def current_stop():
+    return {"active":_emergency_active()}
+
 @app.get("/security/status")
 async def security_status():
     return {"emergency_stop": _emergency_active(), "health": {"status": "stopped" if _emergency_active() else "ready"}}
@@ -2404,32 +2490,70 @@ async def security_audit(limit: int = 50):
     rows = SECURITY_AUDIT_FILE.read_text(encoding="utf-8").splitlines()[-max(1, min(limit, 200)):]
     return {"items": [json.loads(row) for row in rows]}
 
+@app.post("/api/security/emergency-stop")
 @app.post("/security/emergency-stop")
 async def emergency_stop(body: dict = {}):
     _set_emergency(True)
     await asyncio.to_thread(browser_sessions.close_all)
-    return {"ok": True, "emergency_stop": True}
+    return {"ok": _emergency_active(), "active":_emergency_active(), "emergency_stop": _emergency_active()}
 
+@app.post("/api/security/emergency-stop/clear")
 @app.post("/security/emergency-stop/clear")
 async def emergency_clear():
     _set_emergency(False)
-    return {"ok": True, "emergency_stop": False}
+    return {"ok": not _emergency_active(), "active":_emergency_active(), "emergency_stop": _emergency_active()}
+
+@app.post("/api/desktop/preview")
+def desktop_preview(request: Request):
+    import base64
+    import io
+    from PIL import ImageGrab
+    from backend.presence import check_stop, audit
+    source = "the local dashboard"
+    check_stop()
+    if (not request.client or request.client.host not in {"127.0.0.1","::1"}
+            or request.headers.get("x-aeris")!="live"
+            or request.headers.get("sec-fetch-site","same-origin") not in {"same-origin","same-site"}):
+        audit(source,"desktop_preview","denied")
+        raise HTTPException(403,"Request a preview from the local dashboard.")
+    check_stop()
+    from backend.live_workbench import approved_frame
+    try:
+        image=approved_frame(check_stop)
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
+    image.thumbnail((1600,1000))
+    data=io.BytesIO()
+    image.save(data,format="JPEG",quality=86)
+    check_stop()
+    audit(source,"desktop_preview","captured")
+    return JSONResponse({"image":base64.b64encode(data.getvalue()).decode("ascii"),"width":image.width,
+                         "height":image.height},headers={"Cache-Control":"no-store"})
+
+
+@app.get("/api/mcp/local")
+def local_mcp_status():
+    from backend.mcp import MCPManager, inventory
+    manager=MCPManager(bus)
+    return {"health":manager.health(),"tools":manager.get_all_tools(),"servers":inventory()}
+
 
 @app.get("/mcp/status")
 async def mcp_status():
-    return {"ok": True, "servers": [], "connected": 0}
+    return local_mcp_status()["health"]
 
 @app.get("/mcp/tools")
 async def mcp_tools():
-    return {"tools": []}
+    return {"tools":local_mcp_status()["tools"]}
 
 @app.get("/plugins")
 @app.get("/api/plugins")
 async def plugins_list():
+    from backend.mcp import inventory
     skills = skill_registry.list()
     return {
         "registry_available": True,
-        "plugins": [],
+        "plugins": inventory(),
         "message": "Local skill registry loaded. Skills are reviewed procedure manifests; connectors remain separate executable integrations.",
         "skills": skills,
         "skill_health": skill_registry.status(),
@@ -2536,29 +2660,87 @@ async def companion_pair(body: dict):
 async def companion_sync(body: dict):
     raise HTTPException(status_code=501, detail="Companion sync is not configured.")
 
+def _windows_graphs():
+    from backend.live_graphs import engine
+    return engine(DATA_DIR, bus, _emergency_active)
+
+
 @app.get("/workflows/graphs")
-async def list_graphs():
-    return {"graphs": []}
+def list_graphs():
+    from backend import briefing_schedule, live_watch
+    graphs = _windows_graphs().graphs()
+    timers, latest = briefing_schedule.listing(DATA_DIR)
+    return {"paused": not live_watch.enabled(), "graphs": [
+        {"name": spec["name"], "enabled": spec.get("enabled", True),
+         "schedulable": briefing_schedule.eligible(spec),
+         "schedule": timers.get(spec["name"]), "latest": latest.get(spec["name"]),
+         "node_count": len(spec["graph"]["nodes"]), "edge_count": len(spec["graph"].get("edges", []))}
+        for spec in graphs
+    ]}
+
+
+@app.post("/workflows/briefing/{name}/schedule")
+def schedule_briefing(name: str, body: dict):
+    from backend import briefing_schedule
+    if "rule" not in body:
+        raise HTTPException(422, "Choose a schedule or turn scheduling off.")
+    if not _windows_graphs().get(name):
+        raise HTTPException(404, "Workflow not found")
+    try:
+        briefing_schedule.configure(DATA_DIR, name, body["rule"])
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"ok": True, "rule": body["rule"]}
+
+
+@app.get("/workflows/briefing/{name}/reports")
+def briefing_reports(name: str):
+    from backend import briefing_schedule
+    return {"reports": briefing_schedule.reports(DATA_DIR, name)}
+
 
 @app.get("/workflows/graph/{name}")
-async def get_graph(name: str):
-    return {"name": name, "description": "", "graph": {"nodes": [], "edges": []}}
+def get_graph(name: str):
+    spec = _windows_graphs().get(name)
+    if spec is None:
+        raise HTTPException(404, "Workflow not found")
+    return spec
+
 
 @app.post("/workflows/graph/save")
 async def save_graph(body: dict):
-    raise HTTPException(status_code=501, detail="Workflow graph persistence is not configured.")
+    from backend.live_graphs import validate
+    try:
+        validate(body)
+        engine = _windows_graphs()
+        if body.pop("create_only", False) and engine.get(body["name"]) is not None:
+            raise HTTPException(409, "That name is already saved. Choose a different name.")
+        saved = engine.save(body)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"ok": True, "name": saved["name"]}
+
 
 @app.post("/workflows/graph/run/{name}")
 async def run_graph(name: str):
-    raise HTTPException(status_code=501, detail="Workflow graph execution is not configured.")
+    engine = _windows_graphs()
+    if engine.get(name) is None:
+        raise HTTPException(404, "Workflow not found")
+    return await engine.run(name)
+
 
 @app.post("/workflows/generate")
-async def generate_workflow(body: dict):
-    return {"generated": False, "spec": None}
+def generate_workflow(body: dict):
+    try:
+        return dict(_windows_graphs().generate(body.get("description", "")), generated=True)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
 
 @app.get("/workflows/trace/{name}")
-async def workflow_trace(name: str, run_id: str = ""):
-    return {"trace": []}
+def workflow_trace(name: str, run_id: str = ""):
+    return {"trace": _windows_graphs().trace(name, run_id)}
+
 
 @app.post("/memory/store")
 async def memory_store(body: dict):
@@ -2618,9 +2800,21 @@ dist_path = ROOT / "frontend" / "dist"
 if dist_path.exists():
     app.mount("/assets", StaticFiles(directory=str(dist_path / "assets")), name="assets")
     
+    @app.get("/aeris-man.glb")
+    def male_model():
+        return FileResponse(dist_path / "aeris-man.glb")
+
+    @app.get("/aeris-mira.vrm")
+    def avatar_model():
+        return FileResponse(dist_path / "aeris-mira.vrm")
+
     @app.get("/")
     @app.get("/{path:path}")
     async def serve_frontend(path: str = ""):
+        if path in {"movie-guest.html","guide.html"}:
+            return FileResponse(dist_path / path, media_type="text/html", headers={"Cache-Control":"no-store"})
+        if path in {"apple-touch-icon.png", "aeris-192.png", "aeris-512.png", "aeris-48.png", "manifest.webmanifest"}:
+            return FileResponse(dist_path / path, media_type="image/png" if path.endswith(".png") else "application/manifest+json")
         # Skip API, WebSocket, and known backend route prefixes
         api_prefixes = (
             "api/", "ws/", "status", "health", "hardware", "state", "brain/",
