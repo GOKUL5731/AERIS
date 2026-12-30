@@ -26,12 +26,14 @@ with sync_playwright() as pw:
       }
     """)
     busy = True
+    attempts = []
     def route(r):
         path = urlsplit(r.request.url).path
         if path=="/":
             html=(dist/"companion.html").read_text().replace("<body>",'<body data-desktop="woman" data-mode="float">')
             return r.fulfill(body=html,content_type="text/html")
         if path.endswith("/listen"):
+            attempts.append(r.request.url)
             return r.fulfill(status=409 if busy else 200,json={"text":""})
         if path.endswith("/signals"):
             return r.fulfill(json=dict(count=0,hands=[],face=None))
@@ -43,8 +45,19 @@ with sync_playwright() as pw:
     page.goto("http://127.0.0.1:8000/")
     sensors=page.locator(".desk-sensors")
     expect(sensors).to_contain_text("Camera busy")
+    expect(sensors.get_by_role("button",name="Stop camera")).to_have_text("Stop")
     page.evaluate("fail=''")
     expect(sensors).to_contain_text("Microphone busy")
+    microphone=sensors.get_by_role("button",name="Pause microphone")
+    expect(microphone).to_have_text("Pause")
+    microphone.click()
+    expect(sensors.get_by_role("button",name="Enable microphone")).to_have_text("Off")
+    count=len(attempts)
+    page.wait_for_timeout(1700)
+    assert len(attempts)==count and page.evaluate("aerisVoiceHost")=="stopped"
+    page.evaluate("aerisVoiceHost='on';dispatchEvent(new Event('aeris-voice-host'))")
+    expect(sensors).to_contain_text("Microphone busy")
+    print("PASS pause stops retries, native re-enable resumes them",flush=True)
     busy=False
     camera=sensors.get_by_role("button",name="Stop camera")
     expect(camera).to_have_text("Cam",timeout=10000)

@@ -160,13 +160,55 @@ def exports_folder():
     return target
 
 
+def verify_copy(path,data,identity):
+    failure=ExportError(f"I couldn't verify {path}. Check the file before using it.")
+    info=live_files.regular(path)
+    if info[2]!=len(data):
+        raise failure
+    with path.open("rb") as stream:
+        opened=os.fstat(stream.fileno())
+        if (not os.path.samestat(opened,identity) or opened.st_nlink!=1
+                or stream.read(len(data)+1)!=data):
+            raise failure
+    if live_files.regular(path)!=info:
+        raise failure
+
+
+def save_copy(saved,data,stop):
+    """Only expose the final filename after a complete, checked write."""
+    stop()
+    parent=live_files.folder(saved.parent)
+    live_files.component(saved.name)
+    stage=saved.with_name(f"Aeris-stage-{uuid.uuid4().hex}.tmp")
+    identity=None
+    try:
+        with stage.open("xb") as output:
+            identity=os.fstat(output.fileno())
+            if output.write(data)!=len(data):
+                raise ExportError("Incomplete write. No copy published.")
+        stop()
+        if (live_files.folder(saved.parent)!=parent or not os.path.samestat(identity,stage.lstat())
+                or stage.lstat().st_nlink!=1 or stage.read_bytes()!=data):
+            raise ExportError("The staged copy changed. No copy published.")
+        live_files.publish(stage,saved)
+        published=identity
+        identity=None
+    finally:
+        if identity is not None:
+            try:
+                if live_files.folder(saved.parent)==parent and os.path.samestat(identity,stage.lstat()):
+                    stage.unlink()
+            except FileNotFoundError:
+                pass
+    verify_copy(saved,data,published)
+    return published
+
+
 def publish_pdf(target,stem,pdf,result,stop):
     saved = target/f"{stem}-{uuid.uuid4().hex[:10]}.pdf"
-    stop()
-    with saved.open("xb") as output:
-        output.write(pdf)
-    if saved.read_bytes()!=pdf:
-        raise ExportError("The saved PDF failed verification.")
+    if hashlib.sha256(pdf).hexdigest()!=result.get("digest"):
+        raise ExportError("The PDF changed before saving. No PDF published.")
+    save_copy(saved,pdf,stop)
     return saved,register_pdf(saved,pdf,result)
 
 

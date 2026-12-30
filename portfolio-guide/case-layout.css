@@ -1,0 +1,63 @@
+/* Compact project grid and case details */
+#projects .grid{gap:clamp(18px,2vw,32px)}
+#projects .grid article.project{border-radius:16px;overflow:hidden;border-color:#ffffff20;background:#161616}
+#projects .grid article.project:is(:hover,:focus-within,.onTour){border-color:#a4502f}
+#projects .grid .projectbody{padding:18px 21px 12px;display:flex;flex-direction:column;flex:1}
+#projects .grid .projectbody>.eyebrow{font:600 10px/1.45 Consolas,monospace;color:#ff956a;letter-spacing:.065em}
+#projects .grid .projectbody>p{margin:9px 0 12px;font-size:14px;line-height:1.5;color:#d0cbc6;text-wrap:pretty}
+#projects .grid .measurement{padding:0 0 16px;margin-top:auto;border:0}
+#projects .grid .measurement .result{color:#f7f3ee;font-size:13px;line-height:1.5;gap:8px}
+#projects .grid .measurement .result:before{width:5px;height:5px;align-self:center}
+#projects .grid .projectbody .actions{padding:6px 0 0;border-top:1px solid #ffffff18;margin:0;font-size:14px}
+#projects .grid .projectbody .actions>*{font-size:14px}
+#projects .grid .projectbody .actions svg{width:16px}
+dialog:has(#content .caseHero){width:min(94vw,690px);background:#161615;border-radius:18px;--edge:clamp(18px,3vw,28px)}
+dialog:has(.caseHero) #close{background:#181818e6;min-width:34px;min-height:34px;padding:6px}
+#content:has(.caseHero){padding:0;font-size:14px;line-height:1.55}
+#content .caseHero{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:center;min-height:164px;padding:24px var(--edge);background:#0b0b0b;border-bottom:1px solid #ffffff0d;overflow:hidden}
+.caseArt{pointer-events:none;position:absolute;z-index:-1;height:100%;aspect-ratio:2;right:6%;top:0;background-repeat:no-repeat;mask-image:linear-gradient(to right,transparent,#000 50%,#000 92%,transparent)}
+.caseArt canvas{height:100%;width:auto;margin-left:auto;display:block}
+#content .caseHero .eyebrow{font:600 10px/1.4 Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:#ff9062}
+#content .caseHero #dialogtitle{font-size:clamp(26px,4vw,38px);font-weight:600;letter-spacing:-.04em;margin:8px 0 12px;line-height:1.12}
+#content .stack{display:flex;flex-wrap:wrap;gap:4px 0;max-width:70%;color:#c4bfbb;font:400 12px/1.45 "Segoe UI",sans-serif;margin:0}
+#content .stack span:not(:last-child):after{content:"/";margin:0 8px;color:#766e66}
+#content .caseTabs{display:flex;gap:22px;margin:0 var(--edge);border-bottom:1px solid var(--rule)}
+#content .caseTabs button{min-height:46px;padding:0;color:#aea8a3;background:none;border:0;border-bottom:2px solid transparent;font:600 13px "Segoe UI",sans-serif}
+#content .caseTabs button[aria-selected=true]{border-color:var(--accent);color:#fff}
+#content [role=tabpanel]{margin:0;padding:22px var(--edge);outline-offset:-4px}
+#content [role=tabpanel][hidden]{display:none}
+#content .caseOverview{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:24px;align-items:center}
+#content p{font-size:14px;line-height:1.55;margin:0;color:#ddd9d4}
+#content .caseMethod .caseNote{color:#b4afa9;margin-top:10px;font-size:13px}
+#content .caseResult{display:flex;flex-direction:column;justify-content:center;border-left:1px solid #ffffff21;padding:6px 0 6px 24px;gap:5px}
+#content .caseResult strong{font:600 clamp(24px,3vw,31px)/1.15 "Segoe UI",sans-serif;letter-spacing:-.04em;color:#ff8b59;font-variant-numeric:tabular-nums}
+#content .caseResult span{font-size:13px;color:#d5d0ca}
+#content h3{font:600 15px/1.35 "Segoe UI",sans-serif;color:#fff;margin:16px 0 6px}
+#content h3:first-child{margin-top:0}
+#content ul{margin:0;padding-left:18px}
+#content li{padding-left:3px;margin:7px 0}
+#content li::marker{color:var(--accent)}
+#content .evidenceLinks{font-size:13px;margin-top:14px}
+#content .actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;margin:0 var(--edge);padding:12px 0 14px;border-top:1px solid var(--rule)}
+#content .actions a,#content .hearProject{font:600 13px/1.35 "Segoe UI",sans-serif;display:inline-flex;align-items:center;color:#eee8e1;padding:0;min-height:40px}
+#content .hearProject{margin:0 auto 0 0;gap:8px;border:0;background:none;color:#ff9769}
+#content .actions a{background:transparent}
+#content .actions>*:hover{color:#ffb494}
+@media(max-width:600px){
+ #content .caseHero{min-height:134px;padding:18px var(--edge)}
+ #content .caseHero .eyebrow{max-width:72%;font-size:9px}
+ #content .caseHero #dialogtitle{max-width:72%;font-size:25px}
+ #content .caseArt{width:60%;max-width:205px;height:auto;aspect-ratio:2;top:63%;right:-1%;transform:translateY(-50%);mask-image:linear-gradient(to right,transparent 43%,#000 67%,#000 94%,transparent)}
+ #content .caseArt canvas{width:50%;height:auto}
+ #content .stack{font-size:11px;max-width:65%}
+ #content .stack span:not(:last-child):after{margin:0 5px}
+ #content .caseOverview{grid-template-columns:1fr;gap:14px}
+ #content .caseResult{border-left:none;padding:0;display:block}
+ #content .caseResult strong{font-size:20px;margin-right:7px}
+ #content [role=tabpanel]{padding-block:16px}
+ #content .actions{gap:0 12px;padding:7px 0}
+ #content .actions a,#content .hearProject{font-size:12px}
+ #content .hearProject:before{display:none}
+ #content .actions{justify-content:space-between}
+}
+@media(max-height:500px){#content .caseHero{min-height:100px;padding-block:14px}#content .caseHero #dialogtitle{font-size:24px;margin:5px 0}}

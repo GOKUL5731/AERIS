@@ -267,7 +267,7 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
   const quickInput=useRef<HTMLInputElement>(null)
   const grab=useRef<{x:number,y:number}|null>(null)
   function openQuick(){
-    if(phase==='Listening'){active.current?.abort();setHeard('');setPhase('Ready')}
+    cancelDictation()
     setQuick(true)
     quickInput.current?.focus()
   }
@@ -365,6 +365,17 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
   const [expanded,setExpanded]=useState(false)
   const [error,setError]=useState('')
   const scroll=useRef<HTMLDivElement>(null)
+  const dictation=useRef<AbortController|null>(null)
+  function cancelDictation(reason=''){
+    const current=dictation.current
+    if(!current)return
+    dictation.current=null
+    current.abort()
+    setPhase('Ready')
+    setStreamPhase('starting')
+    setPending('')
+    setError(reason)
+  }
   const active=useRef<AbortController|null>(null)
   const {wakeCue,finishedSpeaking,spokenLines,level,rounding,voice,setVoice,volume,setVolume,clearVoiceCache,mood,tone,setTone,prepare,stop,speak,pauseForQuestion,discardPaused,resumePaused,holdSpeech,continueSpeech,releaseSpeech,speechPaused}=useLiveVoice(setPhase,setError,key,person,register)
   const camera=useLiveCamera()
@@ -701,10 +712,7 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
     setStandby(true)
     setHandsFree(false)
     setHeard('')
-    if(phase==='Listening'){
-      active.current?.abort()
-      setPhase('Ready')
-    }
+    cancelDictation()
   }
 
   useEffect(()=>{
@@ -766,11 +774,42 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
     void listenForStop()
     return ()=>{controller.abort();clearTimeout(timer)}
   },[taskMic,language])
+  function watchMicrophone(id:string,signal:AbortSignal,delay:number,manual=false){
+    let probe:AbortController|undefined
+    let timer:number|undefined
+    let running=true
+    async function check(){
+      if(!running||signal.aborted||!id)return
+      const current=new AbortController()
+      probe=current
+      const timeout=window.setTimeout(()=>{
+        if(running&&!signal.aborted)setStreamPhase('checking')
+        current.abort()
+      },1800)
+      try{
+        const status=await fetch('/api/presence/listen-ready?capture='+id,{headers:{'X-Aeris':'live'},signal:current.signal,cache:'no-store'})
+        const state=status.ok?await status.json():null
+        if(!running||signal.aborted)return
+        if(current.signal.aborted||!state)throw Error('Readiness unavailable.')
+        const next=state?.phase==='transcribing'?'transcribing':state?.ready===true?'listening':'starting'
+        setStreamPhase(next)
+        if(next!=='starting')setMicFault('')
+        if(next==='transcribing')return
+        // Long standby reads can outlast the wake and follow-up windows.
+        if(!manual&&next==='listening')setStandby(Date.now()>Math.max(followUntil.current,wakeUntil.current))
+      }catch{
+        if(running&&!signal.aborted)setStreamPhase('checking')
+      }finally{clearTimeout(timeout)}
+      if(running&&!signal.aborted)timer=window.setTimeout(check,750)
+    }
+    timer=window.setTimeout(check,delay)
+    return ()=>{running=false;clearTimeout(timer);probe?.abort()}
+  }
   const canListen=handsFree&&!duringSpeech&&!scanning&&!remote&&!busy&&!quick&&!editing&&!findingSkill&&
     routineName===null&&!text&&!document&&!video
   useEffect(()=>{
     if(!canListen||!canHear()){
-      setStreamPhase('starting')
+      if(phase!=='Listening')setStreamPhase('starting')
       setMicFault('')
       wakeUntil.current=0
       if(heard)setHeard('')
@@ -837,45 +876,19 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
       setStreamPhase('starting')
       const started=Date.now()
       const id=crypto.randomUUID?.().replace(/-/g,'')||''
-      let pending=true
-      // A stalled readiness check must not keep the last green light on,
-      // or interrupt a healthy capture. Own both requests separately.
       const attempt=new AbortController()
-      let probe:AbortController|undefined
-      let probeTimer:number|undefined
-      const cancel=()=>{attempt.abort();probe?.abort()}
+      const stopChecking=watchMicrophone(id,attempt.signal,contention?350:150)
+      const cancel=()=>attempt.abort()
       signal.addEventListener('abort',cancel,{once:true})
       // Standby lasts up to 58s plus a late utterance and local decoding.
       const deadline=window.setTimeout(cancel,120000)
-      async function checkReady(){
-        if(!pending||signal.aborted||!id)return
-        const check=new AbortController()
-        probe=check
-        const timeout=window.setTimeout(()=>check.abort(),1800)
-        try{
-          const status=await fetch('/api/presence/listen-ready?capture='+id,{headers:{'X-Aeris':'live'},signal:check.signal,cache:'no-store'})
-          const state=status.ok?await status.json():null
-          if(pending&&!signal.aborted){
-            if(state?.phase==='transcribing'){
-              setStreamPhase('transcribing')
-              setMicFault('')
-              return
-            }
-            setStreamPhase(state?.ready===true?'listening':'starting')
-            if(state?.ready===true)setMicFault('')
-          }
-        }catch{
-          if(pending&&!signal.aborted)setStreamPhase('checking')
-        }finally{clearTimeout(timeout)}
-        if(pending&&!signal.aborted)probeTimer=window.setTimeout(checkReady,750)
-      }
-      probeTimer=window.setTimeout(checkReady,contention?350:150)
       try{
         const focused=nativeTalk&&!window.document.hidden&&window.document.hasFocus()
         const res=await fetch('/api/presence/listen?language='+encodeURIComponent(language)+(nativeTalk?'&standby=true':'')+(focused?'&foreground=true':''),{
           method:'POST',headers:{'X-Aeris':'live','X-Aeris-Capture':id},signal:attempt.signal
         })
         if(signal.aborted||!canHear())return
+        if(attempt.signal.aborted)throw Error('Capture expired.')
         if(res.status===409){
           contention++
           setMicFault('Microphone busy. Retrying.')
@@ -884,13 +897,21 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
         }
         const data=await res.json()
         if(signal.aborted||!canHear())return
+        if(attempt.signal.aborted)throw Error('Capture expired.')
         if(!res.ok)throw Error(typeof data.detail==='string'?data.detail:'Microphone unavailable.')
         contention=0
         setMicFault('')
         const words=data.text?.trim()
         if(words){
+          if(words.length>2000){
+            wakeUntil.current=followUntil.current=0
+            setStandby(true)
+            setError('Voice message too long. Nothing submitted. Say Aeris and try a shorter request.')
+            schedule(500)
+            return
+          }
           voiceOnset.current=Number.isFinite(data.speech_age_ms)?Math.max(started,Date.now()-Math.max(0,data.speech_age_ms)):Date.now()
-          setHeard(words.slice(0,2000))
+          setHeard(words)
           return
         }
         if(Date.now()>Math.max(followUntil.current,wakeUntil.current))setStandby(true)
@@ -907,10 +928,8 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
           setError(e instanceof Error?e.message:'Microphone unavailable.')
         }
       }finally{
-        pending=false
         clearTimeout(deadline)
-        clearTimeout(probeTimer)
-        probe?.abort()
+        stopChecking()
         signal.removeEventListener('abort',cancel)
         if(!signal.aborted)setStreamPhase('starting')
       }
@@ -958,6 +977,15 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
   }
 
   async function request(message?:string, planning=false, spoken=false, wakeDetected=false, interruptField=''){
+    function playAnswer(reply:string,delivery?:Parameters<typeof speak>[1],signal?:AbortSignal,windowMs=30000){
+      const original=followUntil.current
+      void speak(reply,delivery,signal).then(()=>{
+        // Only extend this spoken turn. Ignore replay, superseded output,
+        // interruptions and a microphone that was paused during playback.
+        if(spoken&&handsFree&&original&&original===followUntil.current&&finishedSpeaking.current&&
+            !signal?.aborted&&canHear())followUntil.current=Date.now()+windowMs
+      })
+    }
     if(interruptField&&(interruptField!==controlRef.current||interruptField!==fieldQuestion.current||choice.current))return
     // Match only direct local requests before any suggestion expansion.
     const preview=!remote&&!planning&&!document&&!video&&!choice.current&&(!spoken||wakeDetected)&&message&&
@@ -1053,6 +1081,15 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
     setPending(lines.at(-1)?.registration?'Registration details':message||'')
     const listening=message===undefined
     const controller=new AbortController()
+    const captureId=listening?crypto.randomUUID?.().replace(/-/g,''):''
+    if(listening){
+      dictation.current=controller
+      setStreamPhase('starting')
+    }
+    const dictationDeadline=listening?window.setTimeout(()=>{
+      if(dictation.current===controller)cancelDictation('Dictation timed out. Your draft is unchanged.')
+    },45000):undefined
+    const stopChecking=captureId?watchMicrophone(captureId,controller.signal,100,true):undefined
     active.current=controller
     setError('')
     setPhase(listening?'Listening':'Thinking')
@@ -1116,7 +1153,7 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
           ...lines.slice(lines.length-keep)])
         if(handsFree&&(!nativeTalk||spoken))followUntil.current=Date.now()+30000
         if(vision==='text')discardPaused()
-        else void speak(reply)
+        else playAnswer(reply)
         return
       }
       const drawingRef=!remote&&!planning&&!listening&&!choice.current&&!document&&(lines.at(-1)?.drawing?.token||lines.at(-1)?.drawingRef)||undefined
@@ -1127,8 +1164,8 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
       const memory=!fieldInput&&!workbookRequest&&!revising&&!remote && !planning && /^(?:(?:hey )?(?:kai|mira|aeris|g)[, ]+)?(?:please )?(?:resume|reopen|continue) (?:my )?(?:(?:last|latest|previous) )?(?:saved |browser )?research\b|\b(?:remember|memories|memory|nyabagam|preferences|library|learn|forget document|show document)\b/i.test(message||'')
       const response=await fetch('/api/presence/'+(memory&&!choice.current?'memory-turn':listening?'listen?language='+encodeURIComponent(language):planning?'plan':'turn'),{
         method:'POST',signal:controller.signal,
-        headers:{'X-Aeris':'live','Content-Type':'application/json',...(remote?{Authorization:'Bearer '+key.trim()}:{})},
-        body:JSON.stringify({
+        headers:{'X-Aeris':'live',...(captureId?{'X-Aeris-Capture':captureId}:{}),'Content-Type':'application/json',...(remote?{Authorization:'Bearer '+key.trim()}:{})},
+        body:listening?undefined:JSON.stringify({
           image_brief:!remote&&!planning&&!listening&&!memory&&!choice.current&&!document&&!video&&
             /^Generate (?:an|a 4K) image of /.test(suggestion)&&message!==suggestion?suggestion:undefined,
           activity_id:activityId,field_ref:fieldRef,control_ref:!remote&&!fieldRef&&!document&&!choice.current&&!planning&&!memory&&!listening?controlRef.current:undefined,text:message,library_refs:!remote&&!planning&&!listening&&!choice.current&&!document?lines.at(-1)?.libraryRefs:undefined,library_query:!remote&&!planning&&!listening&&!choice.current&&!document?lines.at(-1)?.libraryQuery:undefined,library_ref:!remote&&!planning&&!listening&&!choice.current&&!document?lines.at(-1)?.libraryRef:undefined,math_ref:!remote&&!planning&&!choice.current&&!document&&!memory?lines.at(-1)?.mathRef:undefined,calculation_ref:!remote&&!planning&&!choice.current&&!document&&!memory?lines.at(-1)?.calculationRef:undefined,workbook_ref:!remote&&!planning&&!choice.current&&!document&&!memory?lines.at(-1)?.workbookRef:undefined,performance_ref:!remote&&!planning&&!listening&&!choice.current&&!document&&!memory?lines.at(-1)?.performanceRef:undefined,report_choice:!remote?lines.at(-1)?.reportChoice:undefined,briefing_ref:!remote&&!planning&&!choice.current&&!document&&!memory?lines.at(-1)?.briefingRef:undefined,download_ref:!remote&&!planning&&!choice.current&&!document&&!memory?lines.at(-1)?.downloadRef:undefined,report_ref:!remote&&!planning&&!choice.current&&!document?lines.at(-1)?.reportRef:undefined,web_ref:!remote&&!planning&&!choice.current&&!document?lines.at(-1)?.webRef:undefined,browser_ref:!remote&&!planning&&!listening&&!choice.current&&!document?lines.at(-1)?.browserRef:undefined,service_ref:!remote&&!planning&&!choice.current&&!document?lines.at(-1)?.serviceRef:undefined,named_source_ref:!remote&&!planning&&!choice.current&&!document?lines.at(-1)?.namedSourceRef:undefined,mail_ref:!remote&&!planning&&!listening&&!choice.current&&!document?lines.at(-1)?.mailRef:undefined,file_search_ref:!remote&&!planning&&!choice.current&&!document?lines.at(-1)?.fileSearch?.ref:undefined,project_search_ref:!remote&&!planning&&!listening&&!choice.current&&!document?lines.at(-1)?.projectSearch?.ref:undefined,last_reply_visible:lines.at(-1)?.role==='assistant'&&!lines.at(-1)?.private,drawing_ref:drawingRef,site_ref:siteRef,choice:choice.current,result_ref:!remote&&lines.length&&!choice.current&&!document&&!planning&&!listening?resultRef.current:undefined,window_ref:!remote&&!choice.current&&!document&&!memory&&!planning&&!listening?windowRef.current:undefined,history,document,person,language,register,conversation_only:spoken,wake_detected:spoken&&wakeDetected&&!remote,camera:camera.enabled?(camera.present?'present':'searching'):'off'})
@@ -1147,15 +1184,16 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
           {role:'assistant',content:data.reply,private:true,name},waiting])
         setText('')
         if(handsFree&&(!nativeTalk||spoken))followUntil.current=Date.now()+30000
-        void speak(data.reply,data.delivery)
+        playAnswer(data.reply,data.delivery)
         return
       }
       if(planning){
         setText(data.draft)
         setError('Draft only. Check every step, edit as needed, then press Send.')
       } else if(listening){
-        if(data.text) setText(data.text.slice(0,2000))
-        else setError('No words detected. Try again.')
+        if(typeof data.text!=='string'||!data.text.trim())setError('No words detected. Try again.')
+        else if(data.text.length>2000)setError('Dictation too long. Your draft is unchanged.')
+        else setText(previous=>previous||data.text)
       } else {
         setRoutineName(null)
         if('report_sharing' in data)setSharingReport(!!data.report_sharing)
@@ -1173,7 +1211,8 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
           else setFieldOffer(undefined)
         }
         choice.current=data.choice||''
-        if(handsFree&&(!nativeTalk||spoken))followUntil.current=Date.now()+(data.choice||data.mail_ref?90000:30000)
+        const replyWindow=data.choice||data.mail_ref?90000:30000
+        if(handsFree&&(!nativeTalk||spoken))followUntil.current=Date.now()+replyWindow
         setSuggestion(data.suggestion||'')
         setLines([...lines.filter(l=>!l.private).slice(-38),{role:'user',private:data.private,content:data.private?(data.saved_tasks?'Saved desktop tasks':['saved_task','agent'].includes(data.input_kind)?message!:data.input_kind==='screen'?'Local screen check':data.input_kind==='diagnostics'?'Aeris diagnostics':data.input_kind==='performance'?'PC performance':data.input_kind==='image'?'Image generation':data.input_kind==='helper'?'New capability':data.input_kind==='calculation'?'Local calculation':data.input_kind==='office'?'Office export':data.input_kind==='comparison'?'Document comparison':data.input_kind==='downloads'?'Downloads':data.input_kind==='automation_report'?'Automation report':data.input_kind==='table'?'Table question':data.input_kind==='schedule'?'Routine schedule':data.input_kind==='library'?'Document library':data.input_kind==='window'?'Window selection':data.input_kind==='typing'?'Text entry':data.input_kind==='browser'?'Aeris browser':data.input_kind==='project'?'Project memory':'Personal memory'):message!},{private:data.private,role:data.kind==='chat'?'assistant':'system',content:data.reply,libraryQuery:remote?undefined:data.library_query,libraryWorkbook:!remote&&data.library_workbook,librarySheets:remote?undefined:data.library_sheets,libraryRefs:remote?undefined:data.library_refs,libraryChoices:remote?undefined:data.library_choices,libraryRef:remote?undefined:data.library_ref,savedTasks:remote?undefined:data.saved_tasks,canDefer:!remote&&data.can_defer,artwork:remote?undefined:data.artwork,drawingRef:data.drawing_ref,drawing:remote?undefined:data.drawing,table:remote?undefined:data.table,agents:remote?undefined:data.agents,reportDevices:remote?undefined:data.report_devices,workbookHasRows:!remote&&data.workbook_has_rows,calculationRef:remote?undefined:data.calculation_ref,mathRef:remote?undefined:data.math_ref,workbookRef:remote?undefined:data.workbook_ref,performanceRef:remote?undefined:data.performance_ref,reportChoice:remote?undefined:data.report_choice,briefingRef:remote?undefined:data.briefing_ref,downloadRef:remote?undefined:data.download_ref,reportRef:remote?undefined:data.report_ref,savedResearch:remote?undefined:data.saved_research,prices:remote?undefined:data.prices,registration:remote?undefined:data.registration,webRef:remote?undefined:data.web_ref,browserRef:remote?undefined:data.browser_ref,sourceCount:data.source_count,browserOpen:!remote&&data.browser_open,canPreview:!remote&&data.can_preview_react,reactReplay:!remote&&data.react_replay,pdfToken:!remote&&data.verified?data.pdf_token:undefined,pdfPreviews:!remote&&data.verified?data.pdf_previews:undefined,reactPreviews:!remote&&data.react_previews,agentProfile:remote?undefined:data.agent_profile,networkOptions:remote?undefined:data.network_options,serviceRef:remote?undefined:data.service_ref,serviceChecked:!!data.service_checks?.length,namedSourceRef:remote?undefined:data.named_source_ref,moreMatches:!remote&&data.more_matches,mailRef:!remote&&data.mail_ref,fileSearch:!remote&&data.file_search,projectSearch:!remote&&data.project_search,projectChoices:!remote&&data.project_choices,inspectRecent:!remote&&data.inspect_recent,repairAction:!remote&&data.repair_action,testRecent:!remote&&data.test_recent,workflow:data.workflow,buildWatch:!remote&&data.build_watch,research:!remote?data.research:undefined,sitePreview:!remote&&data.verified?data.sitePreview:undefined,routineDraft:!remote&&data.verified?data.routine_draft:undefined,choices:data.choice?data.choices:undefined,name,delivery:data.delivery}])
         setDocument('')
@@ -1181,8 +1220,8 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
         const prompt=/^chrome-[a-f0-9]{32}$/.test(choice.current)&&!remote?
           {token:choice.current,controller:new AbortController()}:null
         profilePrompt.current=prompt
-        if(data.spoken_summary)speak(data.spoken_summary,data.delivery,prompt?.controller.signal)
-        else if(!data.silent)speak(data.reply,data.delivery,prompt?.controller.signal)
+        if(data.spoken_summary)playAnswer(data.spoken_summary,data.delivery,prompt?.controller.signal,replyWindow)
+        else if(!data.silent)playAnswer(data.reply,data.delivery,prompt?.controller.signal,replyWindow)
         else resumePaused()
       }
     }catch(e){
@@ -1192,7 +1231,21 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
         if(!resumePaused()&&spoken&&!nativeTalk)endTalk()
         setError(e instanceof Error?e.message:'Connection failed.')
       }
-     }finally{finished=true;setRun(undefined);setDesktopJob(undefined);clearTimeout(timer);if(controller.signal.aborted)setActivity('');setPending('');setImageJob('');setStoppingImage('')}
+    }finally{
+      clearTimeout(dictationDeadline)
+      if(dictation.current===controller)dictation.current=null
+      stopChecking?.()
+      finished=true
+      clearTimeout(timer)
+      if(active.current===controller){
+        setRun(undefined)
+        setDesktopJob(undefined)
+        if(controller.signal.aborted)setActivity('')
+        setPending('')
+        setImageJob('')
+        setStoppingImage('')
+      }
+    }
   }
 
   function toggleTalk(){
@@ -1206,8 +1259,11 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
   const quickChoices=quick&&choice.current&&!pending?lines.at(-1)?.choices:undefined
   const avatarMood=tone==='auto'?mood:tone
   const chatOpen=home&&!!(lines.length||pending)
+  const micLabel=streamPhase==='checking'?'Checking microphone…':streamPhase==='transcribing'?'Transcribing…':streamReady?'Listening':'Starting microphone…'
+  const displayPhase=phase==='Listening'?micLabel:phase
   const orbStatus=<div className="orb-status">
-        <span role="status">{canListen&&micFault?'Waiting for microphone…':canListen&&streamPhase==='checking'?'Checking microphone…':canListen&&streamPhase==='transcribing'?'Transcribing…':canListen&&!streamReady?'Starting microphone…':canListen&&standby?'Listening · Say Aeris':playing||phase==='Listening'?phase:progress||activityLabels[activity]||(busy?phase:canListen?'Listening':handsFree?'Listening paused':name+' · Ready')}</span>
+        <span role="status">{canListen?(micFault?'Waiting for microphone…':streamReady&&standby?'Listening · Say Aeris':micLabel):
+          playing||phase==='Listening'?displayPhase:progress||activityLabels[activity]||(busy?phase:handsFree?'Listening paused':name+' · Ready')}</span>
         {playing&&<button onClick={stop}><Square/> Stop</button>}
         {speechPaused&&!busy&&<button onClick={continueSpeech} title="Say Aeris, continue">Resume speech</button>}
 
@@ -1229,7 +1285,7 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
   return <section className={'live-room' +(home?' orb-home'+(lines.length||pending?' has-chat':''):'')+(compact?' portrait-only':'')+(expanded?' immersive':'')+(floating?' live-float':'')+(desktopMode?' live-native':'')}>
     {home?<div className="orb-dock">
       <div className="orb-center">
-      <AerisOrb activity={activity} level={level} phase={busy?phase:canListen&&streamReady&&!micFault?'Listening':'Ready'} problem={!!error&&!error.startsWith('Draft only')}/>
+      <AerisOrb activity={activity} level={level} phase={busy?displayPhase:canListen&&streamReady&&!micFault?'Listening':'Ready'} problem={!!error&&!error.startsWith('Draft only')}/>
       </div>
       {chatOpen&&orbStatus}
       {chatOpen&&<div className="thread-head">
@@ -1293,7 +1349,7 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
         </div>}
       </>}
       <div className="live-tools">
-        <span className="live-status"><i/>{phase}</span>
+        <span className="live-status"><i/>{displayPhase}</span>
         <select className="live-character" disabled={busy} aria-label="Avatar and voice" value={person} onChange={e=>choosePerson(e.target.value)}>
           <option value="man">Kai</option><option value="woman">Mira</option>
         </select>
@@ -1306,8 +1362,12 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
         <button aria-pressed={handsFree} disabled={!handsFree&&(busy||!!document||!!text)} title="Keep listening while visible on this device. Say stop listening to turn off." onClick={toggleTalk}><AudioLines/>{handsFree?'End talk':'Talk'}</button>
         {floating&&nativeTalk&&<div className="desk-sensors">
           {sensorFault&&<span role="status">{sensorFault}</span>}
-          <button aria-label={handsFree?'Pause microphone':'Enable microphone'} aria-pressed={handsFree} onClick={toggleTalk}><AudioLines/>{handsFree?(micFault?'Retry':canListen?'Mic':'Wait'):'Off'}</button>
-          <button aria-label={camera.enabled?'Stop camera':'Enable camera'} aria-pressed={camera.enabled} onClick={toggleCamera}>{camera.enabled?<Video/>:<VideoOff/>}{camera.enabled?(camera.fault?'Retry':!camera.ready?'Start':camera.present?'Face':'Cam'):camera.fault?'Fix':'Off'}</button>
+          <button aria-label={handsFree?'Pause microphone':'Enable microphone'} aria-pressed={handsFree} onClick={toggleTalk}>
+            <AudioLines/>{!handsFree?'Off':micFault?'Pause':!canListen?'Wait':streamReady?'Mic':streamPhase==='transcribing'?'STT':'Wait'}
+          </button>
+          <button aria-label={camera.enabled?'Stop camera':'Enable camera'} aria-pressed={camera.enabled} onClick={toggleCamera}>
+            {camera.enabled?<Video/>:<VideoOff/>}{camera.enabled?(camera.fault?'Stop':!camera.ready?'Wait':camera.present?'Face':'Cam'):camera.fault?'Fix':'Off'}
+          </button>
         </div>}
         {camera.enabled&&<div className="live-preview"><video autoPlay playsInline muted ref={camera.preview}/>
           {camera.observation.hands.map((hand,i)=><i key={i} style={{left:hand.x*100+'%',top:hand.y*70+'%'}}/>)}
@@ -1320,7 +1380,7 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
         <h1>{name}</h1>
         <span>{remote?'Paired workspace':'Local assistant'} · {avatarMood}</span>
         {compact && <><p>{error||pending||lines.at(-1)?.content}</p>
-        {playing?<button onClick={stop}>Stop speech</button>:!remote&&<button disabled={busy||handsFree} onClick={()=>{setCompact(false);void request()}}><Mic/> Dictate</button>}</>}
+        {playing?<button onClick={stop}>Stop speech</button>:!remote&&<button disabled={busy||handsFree||!!text} onClick={()=>{setCompact(false);void request()}}><Mic/> Dictate</button>}</>}
       </div>
     </div>}
     <div className="live-panel">
@@ -1686,7 +1746,8 @@ export default function Presence({remote=false,home=false}:{remote?:boolean;home
           {!home&&<button type="button" disabled={disabled||!!document||!!video} onClick={()=>request(text,true)}><Sparkles/> Draft plan</button>}
           {remote&&!!lines.length&&!!navigator.share&&<button type="button" onClick={()=>navigator.share({text:lines[lines.length-1].content}).catch(()=>setError('Sharing cancelled.'))}>Share</button>}
           {home&&<button type="button" title="Find a skill" aria-label="Find a skill" disabled={busy} onClick={()=>{setFilter('');setFindingSkill(true);skillPicker.current?.showModal();skillPicker.current?.querySelector('input')?.focus()}}><Search/></button>}
-          {!remote&&<button type="button" aria-label="Dictate locally" title="Dictate locally" disabled={busy||handsFree||!!text} onClick={()=>request()}><Mic/></button>}
+          {phase==='Listening'?<button type="button" aria-label="Cancel dictation" title="Cancel dictation" onClick={()=>cancelDictation()}><Square/></button>:
+           !remote&&<button type="button" aria-label="Dictate locally" title="Dictate locally" disabled={busy||handsFree||!!text} onClick={()=>request()}><Mic/></button>}
           <button className="live-send" aria-label="Send" disabled={disabled}><ArrowUp/></button>
         </div>
       </form>

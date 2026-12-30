@@ -24,12 +24,25 @@ class AgentHealth:
     last_run_at: float = 0.0
 
 
+@dataclass(slots=True)
+class _Request:
+    id: str
+    task: dict[str, Any]
+    future: asyncio.Future
+    deadline: float
+    operation: asyncio.Task | None = None
+    timer: asyncio.TimerHandle | None = None
+    settled: bool = False
+
+
 class BaseAgent:
     def __init__(self, name: str, bus: EventBus, memory: MemoryEngine, heartbeat_interval: int = 30, task_timeout: int = 60) -> None:
         self.name = name
         self.bus = bus
         self.memory = memory
-        self.queue: asyncio.Queue[tuple[str, dict[str, Any], asyncio.Future]] = asyncio.Queue()
+        self.queue: asyncio.Queue[_Request] = asyncio.Queue()
+        self._stopping = False
+        self.consecutive_faults = 0
         self.health = AgentHealth(name)
         self._worker: asyncio.Task | None = None
         self._heartbeat_task: asyncio.Task | None = None
@@ -37,25 +50,30 @@ class BaseAgent:
         self._task_timeout = task_timeout
 
     def start(self) -> None:
+        if self._stopping:
+            return
         if not self._worker or self._worker.done():
             self._worker = asyncio.create_task(self._run(), name=f"agent:{self.name}")
         if not self._heartbeat_task or self._heartbeat_task.done():
             self._heartbeat_task = asyncio.create_task(self._heartbeat_loop(), name=f"heartbeat:{self.name}")
 
     async def stop(self) -> None:
-        if self._worker and not self._worker.done():
-            self._worker.cancel()
-            try:
-                await self._worker
-            except asyncio.CancelledError:
-                pass
-        if self._heartbeat_task and not self._heartbeat_task.done():
-            self._heartbeat_task.cancel()
-            try:
-                await self._heartbeat_task
-            except asyncio.CancelledError:
-                pass
-        self.health.status = "stopped"
+        self._stopping = True
+        try:
+            active = [t for t in (self._worker, self._heartbeat_task) if t and not t.done()]
+            for worker in active:
+                worker.cancel()
+            while not self.queue.empty():
+                item = self.queue.get_nowait()
+                try:
+                    self._cancel(item, "Agent stopped before execution.")
+                finally:
+                    self.queue.task_done()
+            if active:
+                await asyncio.gather(*active, return_exceptions=True)
+        finally:
+            self.health.status = "stopped"
+            self._stopping = False
 
     async def _heartbeat_loop(self) -> None:
         """Publish periodic heartbeat events for monitoring"""
@@ -77,60 +95,124 @@ class BaseAgent:
             )
 
     async def submit(self, task: dict[str, Any]) -> dict[str, Any]:
+        if self._stopping:
+            return {"ok": False, "error": "Agent is stopping."}
         self.start()
-        task_id = uuid.uuid4().hex
-        future = asyncio.get_running_loop().create_future()
-        await self.queue.put((task_id, task, future))
-        self.health.queued = self.queue.qsize()
-        self.bus.publish("agent.queued", {"agent": self.name, "task_id": task_id}, self.name)
-        return await future
+        loop = asyncio.get_running_loop()
+        item = _Request(uuid.uuid4().hex, task, loop.create_future(), loop.time() + self._task_timeout)
+        item.timer = loop.call_at(item.deadline, self._expire, item)
+        self.health.queued += 1
+        try:
+            self.bus.publish("agent.queued", {"agent": self.name, "task_id": item.id}, self.name)
+        except Exception:
+            self._finish(item, {"ok": False, "error": "Queue event failed. Task did not start."}, fault=True)
+        else:
+            self.queue.put_nowait(item)
+        try:
+            return await item.future
+        except asyncio.CancelledError:
+            self._cancel(item, "Caller cancelled the request.")
+            raise
+
+    def _finish(self, item: _Request, result: dict[str, Any], *, fault=False, cancelled=False):
+        if item.settled:
+            return
+        item.settled = True
+        if item.timer:
+            item.timer.cancel()
+        if item.operation is None:
+            self.health.queued -= 1
+        identity = {"agent": self.name, "task_id": item.id}
+        event = dict(identity)
+        if cancelled or item.future.cancelled():
+            topic = "agent.cancelled"
+        elif result.get("ok") is True:
+            self.health.completed += 1
+            self.consecutive_faults = 0
+            self.health.last_error = ""
+            topic = "agent.completed"
+        else:
+            self.health.failed += 1
+            self.consecutive_faults = self.consecutive_faults + 1 if fault else 0
+            self.health.last_error = str(result.get("error") or result.get("message") or "No success confirmation.")
+            result = {**result, "ok": False, "error": self.health.last_error}
+            event["error"] = self.health.last_error
+            topic = "agent.failed"
+        if not item.future.done():
+            item.future.set_result({**result, **identity})
+        try:
+            self.bus.publish(topic, event, self.name)
+        except Exception:
+            # A terminal event failure must not replay work or strand the next request.
+            log.exception("Could not publish %s for %s", topic, self.name)
+
+    def _cancel(self, item, reason):
+        if item.settled:
+            return
+        if item.operation and not item.operation.done():
+            item.operation.cancel()
+        self._finish(item, {"ok": False, "cancelled": True, "error": reason}, cancelled=True)
+
+    def _expire(self, item):
+        if item.settled:
+            return
+        running = item.operation is not None
+        if running and not item.operation.done():
+            item.operation.cancel()
+        error = ("Task timed out during execution. Its outcome is unverified." if running
+                 else "Task timed out in the queue before execution.")
+        self._finish(item, {"ok": False, "error": error}, fault=running)
+
+    async def _execute_request(self, item):
+        if item.future.done() or self._stopping:
+            raise asyncio.CancelledError
+        # Delegate handlers do not consume memory. In particular, avoid a
+        # blocking database search for each video frame and audio request.
+        context = [] if isinstance(self, DelegateAgent) else self.memory.search(str(item.task), 5)
+        if asyncio.get_running_loop().time() >= item.deadline:
+            self._expire(item)
+            return {}
+        return await self.execute(item.task, context)
 
     async def _run(self) -> None:
         while True:
-            task_id, task, future = await self.queue.get()
-            self.health.queued = self.queue.qsize()
-            self.health.status = "running"
-            self.health.last_run_at = time.time()
-            self.bus.publish("agent.started", {"agent": self.name, "task_id": task_id}, self.name)
+            item = await self.queue.get()
             try:
-                context = self.memory.search(str(task), 5)
-                # Execute task with timeout
-                result = await asyncio.wait_for(
-                    self.execute(task, context),
-                    timeout=self._task_timeout
-                )
-                self.health.completed += 1
-                self._set_future_result(future, {"task_id": task_id, "agent": self.name, **result})
-                self.bus.publish("agent.completed", {"agent": self.name, "task_id": task_id}, self.name)
-            except asyncio.TimeoutError:
-                log.warning("%s task %s timed out after %d seconds", self.name, task_id, self._task_timeout)
-                self.health.failed += 1
-                self.health.last_error = f"Task timed out after {self._task_timeout} seconds"
-                self._set_future_result(future, {
-                    "task_id": task_id,
-                    "agent": self.name,
-                    "ok": False,
-                    "error": f"Task timed out after {self._task_timeout} seconds"
-                })
-                self.bus.publish(
-                    "agent.failed",
-                    {"agent": self.name, "task_id": task_id, "error": f"Task timed out after {self._task_timeout} seconds"},
-                    self.name
-                )
+                if item.future.done():
+                    self._cancel(item, "Request withdrawn before execution.")
+                    continue
+                loop = asyncio.get_running_loop()
+                if loop.time() >= item.deadline:
+                    self._expire(item)
+                    continue
+                self.bus.publish("agent.started", {"agent": self.name, "task_id": item.id}, self.name)
+                item.operation = asyncio.create_task(self._execute_request(item))
+                self.health.queued -= 1
+                self.health.status = "running"
+                self.health.last_run_at = time.time()
+                # Keep this worker serial until the handler's cleanup finishes.
+                # Cancellation of a child must not terminate the worker.
+                await asyncio.wait({item.operation})
+                if item.operation.cancelled():
+                    self._cancel(item, "Task cancelled during execution.")
+                    continue
+                result = item.operation.result()
+                if loop.time() >= item.deadline:
+                    self._expire(item)
+                else:
+                    if not isinstance(result, dict):
+                        raise TypeError("Agent returned an invalid result")
+                    self._finish(item, result)
+            except asyncio.CancelledError:
+                self._cancel(item, "Agent stopped during execution. Outcome unverified.")
+                if item.operation:
+                    await asyncio.gather(item.operation, return_exceptions=True)
+                raise
             except Exception as exc:
-                log.exception("%s failed", self.name)
-                self.health.failed += 1
-                self.health.last_error = str(exc)
-                self._set_future_result(future, {"task_id": task_id, "agent": self.name, "ok": False, "error": str(exc)})
-                self.bus.publish("agent.failed", {"agent": self.name, "task_id": task_id, "error": str(exc)}, self.name)
+                self._finish(item, {"ok": False, "error": str(exc)}, fault=True)
             finally:
                 self.health.status = "idle"
                 self.queue.task_done()
-
-    @staticmethod
-    def _set_future_result(future: asyncio.Future, result: dict[str, Any]) -> None:
-        if not future.done() and not future.cancelled():
-            future.set_result(result)
 
     async def execute(self, task: dict[str, Any], context: list[dict[str, Any]]) -> dict[str, Any]:
         return {"ok": True, "message": f"{self.name} accepted the task.", "context_count": len(context)}
@@ -493,8 +575,20 @@ class AgentRuntime:
         self._max_failures = max_failures
         self._failure_counts = {name: 0 for name in self.agents}
         self._monitor_task: asyncio.Task | None = None
+        self._closed = False
+
+    def start(self):
+        if self._closed:
+            for agent in self.agents.values():
+                # asyncio queues bind to the event loop on their first wait.
+                agent.queue = asyncio.Queue()
+                agent.health.status = "idle"
+                agent.consecutive_faults = 0
+            self._closed = False
 
     async def submit(self, agent: str, task: dict[str, Any]) -> dict[str, Any]:
+        if self._closed:
+            return {"ok": False, "error": "Agent runtime is shut down."}
         if agent not in self.agents:
             return {"ok": False, "error": f"Unknown agent: {agent}"}
         result = await self.agents[agent].submit(task)
@@ -507,7 +601,7 @@ class AgentRuntime:
     def sync(self) -> None:
         self.bus.set_state("agents", {"tool_agents": self.health(), "runtime_agents": self.health()}, "agent_runtime")
         # Start monitor task if not already running
-        if self._recovery_enabled and (not self._monitor_task or self._monitor_task.done()):
+        if not self._closed and self._recovery_enabled and (not self._monitor_task or self._monitor_task.done()):
             self._monitor_task = asyncio.create_task(self._monitor_agents(), name="agent_monitor")
 
     async def _monitor_agents(self) -> None:
@@ -515,7 +609,7 @@ class AgentRuntime:
         while True:
             await asyncio.sleep(10)  # Check every 10 seconds
             for name, agent in self.agents.items():
-                if agent.health.failed >= self._max_failures:
+                if agent.consecutive_faults >= self._max_failures:
                     self._failure_counts[name] += 1
                     log.warning("Agent %s has %d failures, attempting recovery", name, agent.health.failed)
                     if self._recovery_enabled:
@@ -527,18 +621,18 @@ class AgentRuntime:
             return
         
         agent = self.agents[name]
+        if self._closed or agent.health.status == "running" or agent.health.queued:
+            return
         log.info("Recovering agent %s", name)
         
         # Stop the agent
         await agent.stop()
         
-        # Reset failure count
-        agent.health.failed = 0
-        agent.health.last_error = ""
-        
-        # Wait a moment before restarting
-        await asyncio.sleep(1)
-        
+        agent.consecutive_faults = 0
+        if self._closed:
+            return
+        agent.health.status = "idle"
+
         # Restart the agent
         agent.start()
         
@@ -547,6 +641,7 @@ class AgentRuntime:
         log.info("Agent %s recovered successfully", name)
 
     async def shutdown(self) -> None:
+        self._closed = True
         # Stop monitor task
         if self._monitor_task and not self._monitor_task.done():
             self._monitor_task.cancel()

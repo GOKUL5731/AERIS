@@ -25,6 +25,29 @@ async function pushKeys(storage){
   })
 }
 
+export function sameSubscription(a,b){
+  return !!a&&!!b&&a.endpoint===b.endpoint&&a.keys.auth===b.keys.auth&&a.keys.p256dh===b.keys.p256dh
+}
+
+export function clearPortfolio(state){
+  delete state.portfolio
+  delete state.visitSent
+  delete state.lastVisit
+  delete state.lastAccepted
+  delete state.acceptedBySite
+}
+
+// Existing registrations may have a single acceptance predating per-site status.
+export function siteAcceptances(state){
+  if(!state.subscription||state.portfolio!==true)return
+  const times={}
+  for(const site of ['aws','firebase']){
+    const at=state.acceptedBySite?.[site]??(state.lastAccepted?.site===site?state.lastAccepted.at:null)
+    if(Number.isSafeInteger(at)&&at>0)times[site]=at
+  }
+  return times
+}
+
 function subscriptionOf(value){
   try{
     const url=new URL(value.endpoint)
@@ -40,7 +63,9 @@ export async function reminders(storage,owner,original,now=Date.now(),chat=false
   const data=original,action=data?.action
   if(!chat&&(action==='answer'||action==='move'||data?.focus))return invalid()
   const key=prefix+owner
-  if(!['summary','list','add','cancel','snooze','move','answer','subscribe','unsubscribe','key'].includes(action))return invalid()
+  if(!['summary','list','add','cancel','snooze','move','answer','subscribe','unsubscribe','key','portfolio','checkPush'].includes(action))return invalid()
+  if(action==='checkPush'&&chat)return invalid()
+  if(action==='portfolio'&&(chat||typeof data.enabled!=='boolean'))return invalid()
   if(action==='key')return {publicKey:(await pushKeys(storage)).publicKey}
   const change=['add','cancel','snooze','move','answer'].includes(action)
   let fingerprint
@@ -60,7 +85,10 @@ export async function reminders(storage,owner,original,now=Date.now(),chat=false
     const expires=(await txn.get('paired'))?.[owner]
     if(!(expires>now))return fail(401,'Pair this device again.')
     const state=await txn.get(key)||{items:[],next:1,receipts:[]}
+    if(action==='checkPush')return {matches:sameSubscription(state.subscription,subscriptionOf(data.subscription))}
     const present=extra=>({...extra,now,enabled:!!state.subscription,
+      portfolio:!!state.subscription&&state.portfolio===true,lastAccepted:state.lastAccepted,
+      acceptedBySite:siteAcceptances(state),
       items:state.items.map(({id,title,due,status})=>({id,title,due,status})).sort((a,b)=>a.due-b.due)})
     if(action==='summary'){
       const future=state.items.filter(i=>i.due>now).map(i=>i.due)
@@ -82,9 +110,15 @@ export async function reminders(storage,owner,original,now=Date.now(),chat=false
     if(action==='subscribe'){
       const sub=subscriptionOf(data.subscription)
       if(!sub)return fail(422,'Unsupported notification service. Use a supported browser.')
+      if(!sameSubscription(state.subscription,sub))clearPortfolio(state)
       state.subscription=sub
     }
-    if(action==='unsubscribe')delete state.subscription
+    if(action==='portfolio'){
+      if(data.enabled&&!state.subscription)return fail(422,'Enable notifications on this phone first.')
+      state.portfolio=data.enabled
+      if(!data.enabled)clearPortfolio(state)
+    }
+    if(action==='unsubscribe'){delete state.subscription;clearPortfolio(state)}
     let receipt,focus
     if(change){
       state.receipts=state.receipts.filter(r=>r.until>now)
@@ -344,14 +378,14 @@ export async function dispatchReminders(storage,now=Date.now(),send=notify){
     try{status=await send(storage,job.sub)}catch{status=503}
     await storage.transaction(async txn=>{
       const state=await txn.get(key)
-      if(!state||state.subscription?.endpoint!==job.sub.endpoint)return
+      if(!sameSubscription(state?.subscription,job.sub))return
       for(const [id,due,attempt] of job.batch){
         const item=state.items.find(r=>r.id===id&&r.due===due&&r.status==='sending'&&r.attempts===attempt)
         if(!item)continue
         if(status>=200&&status<300)item.status='accepted'
         else if(attempt>=3||[400,401,403,404,410,413].includes(status))item.status='due'
       }
-      if(status===404||status===410)delete state.subscription
+      if(status===404||status===410){delete state.subscription;clearPortfolio(state)}
       await txn.put(key,state)
     })
   }

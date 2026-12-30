@@ -56,6 +56,28 @@ def test_not_screen_ink():
     assert ink.parse("Draw a red rectangle in Paint") is None
     assert ink.parse("Do not draw a circle on my screen") is None
     assert ink.parse("Write hello on screen then click Send").shape=="unsupported"
+    assert ink.parse('Write "on screen" in Notepad') is None
+    assert ink.parse("Show me the buttons on the screen") is None
+    assert ink.parse("Put a circle around the submit button on screen").shape=="unsupported"
+
+@pytest.mark.parametrize("line",[
+    "Write Hello at the top right in blue on screen",
+    'Display "Hello" in blue on my screen at the top right',
+    'Show on screen: "Hello" at the top right in blue',
+])
+def test_annotation_modifiers(line):
+    assert ink.parse(line)==ink.Ink("text","Hello","blue","top right")
+
+@pytest.mark.parametrize("line",["Show me what is on screen","Tell me what's on my screen right now",
+                                "Show me what is currently on the screen"])
+def test_inspection_is_not_an_annotation(ask,monkeypatch,tmp_path,line):
+    from backend import live_workbench,live_skills
+    monkeypatch.setattr(live_skills,"DB",tmp_path/"test.db")
+    monkeypatch.setattr(ink,"show",lambda *a:pytest.fail("Misrouted to drawing"))
+    seen=[]
+    monkeypatch.setattr(live_workbench,"run",lambda kind,stop:seen.append(kind) or "Local screen estimate. Test")
+    result=ask(line)
+    assert seen==["screen_describe"] and result["private"] and result["verified"]
 
 def test_quota_fallback(ask,monkeypatch):
     from urllib.error import HTTPError

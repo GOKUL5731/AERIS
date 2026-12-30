@@ -1,11 +1,12 @@
 """Resolve document requests by local calendar date, independently of filename."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from difflib import SequenceMatcher
 import re
 import time
 
 DATES = r"\b(today|yesterday|this week|last week|\d{1,2} days? ago|\d{4}-\d{2}-\d{2})\b(?:'s)?"
+DOWNLOADS = r"\b(?:in|from|to) (?:(?:my|the) )?downloads(?: folder| directory)?\b"
 FORMATS = {"word":"docx", "powerpoint":"pptx", "presentation":"pptx", "excel":"xlsx",
            "spreadsheet":"xlsx", "workbook":"xlsx", "text":"txt","markdown":"md"}
 KINDS = r"(pdf|word|docx|pptx|powerpoint|presentation|text|txt|markdown|md|excel|spreadsheet|workbook|xlsx|csv|file|document)s?"
@@ -19,6 +20,7 @@ class Period:
     end: date
     source: str
     label: str
+    downloads_only: bool = False
 
     def timestamp(self, info):
         stamps = []
@@ -67,6 +69,7 @@ class Recent:
     since: float
     until: float
     newest: bool
+    downloads_only: bool = False
 
     def timestamp(self, info):
         stamp=info.st_mtime
@@ -76,14 +79,23 @@ class Recent:
         return stamp if self.since<=stamp<=self.until else None
 
 
-def recent_summary(text):
-    """Recognize a document description, recency and save event independently."""
+def summary_target(text):
+    """Extract the document phrase before interpreting its time or location."""
     text=re.sub(r" (?:please|for me)$","",text)
     verb=re.fullmatch(r"(?:summari[sz]e|explain|describe|tell(?: me)? about|give me (?:a )?(?:brief|overview|rundown) of) (.+)",text)
     question=re.fullmatch(r"(?:what is|what's) (.+) about|what (?:does|did) (.+) (?:say|contain|cover)",text)
     if not verb and not question:
         return
-    target=verb[1] if verb else question[1] or question[2]
+    return verb[1] if verb else question[1] or question[2]
+
+
+def recent_summary(text):
+    target=summary_target(text)
+    if not target:
+        return
+    location=re.search(" "+DOWNLOADS+"$",target)
+    if location:
+        target=target[:location.start()]
     target=re.sub(r" (?:in|on|to) (?:(?:my|this|the) )?(?:system|computer|pc|laptop|device)$","",target)
     target=re.sub(r"^(?:my |the |th |that |a )","",target)
     event=r"(?:saved|downloaded|created|edited|updated|modified)"
@@ -117,7 +129,7 @@ def recent_summary(text):
         window=Recent(source,"in the past 24 hours",now-86400,now,False)
     else:
         window=Recent(source,"in the past 15 minutes",now-900,now,False)
-    return "summary",re.findall(r"[^\W_]+",name or ""),ext,window
+    return "summary",re.findall(r"[^\W_]+",name or ""),ext,replace(window,downloads_only=bool(location))
 
 
 def parse(command, history=()):
@@ -137,6 +149,8 @@ def parse(command, history=()):
         return
     match = dates[0]
     target = " ".join((text[:match.start()]+" "+text[match.end():]).split())
+    if description := summary_target(target):
+        target = "summarize "+description
     target = re.sub(r"^(?:find|locate) (.+?) (?:and then|and|then) summari[sz]e (?:it|that)$",r"summarize \1",target)
     verb, _, rest = target.partition(" ")
     action = ACTIONS.get(verb)
@@ -145,9 +159,11 @@ def parse(command, history=()):
     source = re.search(r"\b(created|saved|downloaded|modified|changed|edited|updated)\b",rest)
     kind = ("downloaded" if source and source[1]=="downloaded" else
             "created" if source and source[1]=="created" else "modified" if source else "created or modified")
-    if re.search(r"\b(?:in|from) (?:my )?downloads\b",rest):
-        kind = "downloaded"
-        rest = re.sub(r"\b(?:in|from) (?:my )?downloads\b"," ",rest)
+    downloads_only = bool(re.search(DOWNLOADS,rest))
+    if downloads_only:
+        if not source:
+            kind = "downloaded"
+        rest = re.sub(DOWNLOADS," ",rest)
     if source:
         rest = re.sub(r"\b(?:(?:that |which )?(?:i |we |you |was |were )?)?"+source[1]+r"\b"," ",rest)
     rest = " ".join(re.sub(r"\b(?:all|the|a|my|from|on|me|for)\b"," ",rest).split())
@@ -160,7 +176,7 @@ def parse(command, history=()):
         return
     ext = "" if fmt in {"file","document"} else FORMATS.get(fmt,fmt)
     try:
-        window = period(match[1],kind)
+        window = replace(period(match[1],kind),downloads_only=downloads_only)
     except ValueError:
         return
     return action, re.findall(r"[^\W_]+",title or ""),ext,window

@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 import logging
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
 
 
 DEFAULT_LOG_DIR = Path(__file__).resolve().parents[1] / "logs"
+MAX_LOG_BYTES = 8 * 1024 * 1024
+_write_lock = threading.Lock()
 
 
 class DebugLogger:
@@ -36,9 +39,21 @@ class DebugLogger:
             "action": action,
             **payload,
         }
-        line = json.dumps(record, ensure_ascii=False, default=str)
-        with self.path.open("a", encoding="utf-8") as handle:
-            handle.write(line + "\n")
+        line = (json.dumps(record, ensure_ascii=False, default=str) + "\n").encode("utf-8")
+        if len(line) > MAX_LOG_BYTES:
+            line = (json.dumps({"timestamp": time.time(), "action": "oversized_event",
+                                "bytes": len(line)}) + "\n").encode("utf-8")
+        # All modules share the same file. Retain one previous segment.
+        with _write_lock:
+            try:
+                size = self.path.stat().st_size
+                if size and size + len(line) > MAX_LOG_BYTES:
+                    self.path.replace(self.path.with_suffix(".previous.jsonl"))
+            except (FileNotFoundError, PermissionError):
+                # First write, or another Windows process has the file open.
+                pass
+            with self.path.open("ab") as handle:
+                handle.write(line)
         level = logging.ERROR if action == "error_occurred" else logging.INFO
         self._logger.log(level, "%s %s", action, json.dumps(payload, ensure_ascii=False, default=str))
         return record

@@ -93,6 +93,35 @@ def test_date_summary(turn,tmp_path,msg):
     assert result["named_source_ref"] and "Page 1" in result["reply"]
 
 
+@pytest.mark.parametrize("prompt",[
+    "Tell me about the physics PDF I saved yesterday",
+    "Could you explain yesterday's physics PDF please?",
+    "What's the physics PDF from yesterday about?",
+    "What did my physics PDF cover yesterday?",
+    "Describe the physics PDF I edited yesterday for me",
+])
+def test_named_date_request(turn,tmp_path,prompt):
+    pdf(tmp_path/"physics.pdf","Gravity")
+    pdf(tmp_path/"math.pdf","Algebra")
+    pdf(tmp_path/"old physics.pdf","Friction",3)
+    answer=turn(prompt)
+    assert answer.get("verified") and answer.get("private") and "Gravity" in answer["reply"],answer
+    assert "Algebra" not in answer["reply"] and "Friction" not in answer["reply"]
+
+
+@pytest.mark.parametrize("when",["yesterday","just now"])
+def test_download_location_is_not_a_creation_date(turn,tmp_path,monkeypatch,when):
+    from backend import live_watch
+    directory=tmp_path/"Downloads"
+    directory.mkdir()
+    monkeypatch.setattr(live_watch,"DOWNLOADS",directory)
+    for path,subject in [(directory/"physics.pdf","Gravity"),(tmp_path/"physics.pdf","Friction")]:
+        if when=="yesterday":pdf(path,subject)
+        else:saved(path,subject,10)
+    answer=turn(f"Tell me about the physics PDF I saved {when} in my Downloads folder")
+    assert answer.get("verified") and "Gravity" in answer["reply"] and "Friction" not in answer["reply"],answer
+
+
 @pytest.mark.parametrize("choose",["Use file number 2","Exam B.pdf","exam b"])
 def test_resolve_choice(turn,tmp_path,choose):
     pdf(tmp_path/"Exam A.pdf","Geography")

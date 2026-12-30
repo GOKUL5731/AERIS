@@ -1,0 +1,8 @@
+/* Native hotspots keep the painted tip aligned even during 3D rendering. */
+@media (hover:hover) and (pointer:fine) and (forced-colors:none){
+ html,body,dialog,dialog::backdrop{cursor:var(--mg-point)}
+ body :is(a[href],button,summary,select,label[for],input[type=range],input[type=checkbox],input[type=radio],[role=button],.tile,#cvMenu a){cursor:var(--mg-link)!important}
+ body :is(textarea,[contenteditable=true],input:not([type=range],[type=checkbox],[type=radio],[type=button],[type=submit])){cursor:var(--mg-type)!important}
+ body :is(.osOrb,.live3d .sculpt,#aboutOrb,#signalArt,#field){cursor:var(--mg-drag)!important}
+ body :is(button,input,select):disabled{cursor:var(--mg-point)!important}
+}

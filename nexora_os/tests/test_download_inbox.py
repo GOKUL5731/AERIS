@@ -150,6 +150,23 @@ def test_summary_snapshot(home,ask,target):
     assert len(list(target.iterdir()))==1
 
 
+def test_summary_source_changed_during_render(home,ask,target,monkeypatch):
+    import hashlib
+    from backend import office_export
+    source=home/"meeting.pdf"
+    pdf(source)
+    ref=ask("Summarize the latest PDF I downloaded")["download_ref"]
+    def render(*args):
+        previous=source.stat()
+        source.write_bytes(b"x"*previous.st_size)
+        os.utime(source,ns=(previous.st_atime_ns,previous.st_mtime_ns))
+        return b"snapshot",{"digest":hashlib.sha256(b"snapshot").hexdigest(),"previews":[]}
+    monkeypatch.setattr(office_export,"render_pdf",render)
+    result=ask("Save that summary as PDF",download_ref=ref)
+    assert not result["verified"] and "changed" in result["reply"]
+    assert not list(target.iterdir())
+
+
 def test_download_conversion_boundaries(home,ask,target,monkeypatch):
     from backend import office_export
     from .test_office_export import sample
@@ -215,6 +232,31 @@ def test_compare_list_filter_and_save(home,ask,target):
     stale=ask("Show all changes",download_ref=ref)
     assert not stale["verified"] and "changed" in stale["reply"] and "Sunday" not in stale["reply"]
     assert not ask("Compare files 1 and 2",download_ref=token)["verified"]
+
+
+@pytest.mark.parametrize("when",["before","render","removed"])
+def test_stale_comparison_export(home,ask,target,monkeypatch,when):
+    import hashlib
+    from backend import office_export
+    first=home/"start.txt"
+    second=home/"end.txt"
+    first.write_text("Arrival Monday")
+    second.write_text("Arrival Sunday")
+    ref=ask("Show my downloads")["download_ref"]
+    report=ask("Compare files 1 and 2",download_ref=ref)
+    assert report["verified"]
+    if when=="before":
+        second.write_text("Arrival Wednesday")
+    if when=="removed":
+        first.unlink()
+    def render(*args):
+        assert when=="render","stale inputs reached Word"
+        first.write_text("Arrival Friday")
+        return b"pdf",{"digest":hashlib.sha256(b"pdf").hexdigest(),"previews":[]}
+    monkeypatch.setattr(office_export,"render_pdf",render)
+    result=ask("Export the comparison as Word and PDF",download_ref=report["download_ref"])
+    assert not result["verified"] and "changed" in result["reply"]
+    assert not list(target.iterdir())
 
 
 def test_compare_latest_downloaded_versions(home,ask,target):

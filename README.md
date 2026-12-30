@@ -37,3 +37,19 @@ The [packaging script](nexora_os/cloud/companion/build.mjs) uses additional lice
 - `frontend/public/` needs `aeris-man.glb` and `aeris-mira.vrm`.
 - `backend/vision/assets/` needs MediaPipe's `face_landmarker.task` and `gesture_recognizer.task`.
 - `models/speech/indic-tamil/` needs the Indic Tiny TTS Tamil configuration and license files plus the text encoder, flow decoder and vocoder ONNX files under `onnx/`.
+
+## Windows desktop app
+
+The [Windows host](nexora_os/aeris_windows.py) serves the desktop dashboard. The launch scripts expect the virtual environment at `nexora_os/venv`. From the repository root in PowerShell, run the following commands on Windows with Python 3.10 and Node.js installed.
+
+```powershell
+py -3.10 -m venv nexora_os/venv
+./nexora_os/venv/Scripts/python.exe -m pip install -r nexora_os/requirements.txt -r nexora_os/requirements-desktop.txt
+npm --prefix nexora_os/frontend ci
+npm --prefix nexora_os/frontend run build
+./nexora_os/venv/Scripts/python.exe -E -s nexora_os/aeris_windows.py
+```
+
+See the [desktop notes](nexora_os/README.md) for alternate launch modes. Optional voice and vision models, licensed avatar files and local runtime executables must be supplied separately.
+
+The [portfolio guide](portfolio-guide/README.md) includes the site integration source and example contact details. Supply your own media, resume, domain settings and Cloudflare resources before publishing. Keep owner keys and service credentials outside the repository.

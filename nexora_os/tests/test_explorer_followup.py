@@ -16,6 +16,11 @@ pytestmark=pytest.mark.skipif(os.name!="nt",reason="Explorer adapter")
     ("In File Explorer, show G:\\","G:",False),
     ("now open h drive in that window","H:",True),
     ("Show me the Downloads folder","downloads",False),
+    ("Could you open File Explorer and show me my pictures?", "pictures",False),
+    ("Browse to the Documents directory in Windows Explorer", "documents",False),
+    ("Go to the E: drive in the same File Explorer window", "E:",True),
+    ("In that File Explorer window, take me to my videos", "videos",True),
+    ("Please open local disk (D:) in Explorer", "D:",False),
 ])
 def test_local_location(monkeypatch,tmp_path,phrase,expected,follow):
     monkeypatch.setattr(presence,"DATA",tmp_path)
@@ -55,7 +60,8 @@ def test_drive_boundaries(phrase):
     intent=task_intent.parse(phrase)
     assert not intent or intent.kind!="folder"
 
-@pytest.mark.parametrize("case",["follow","duplicates","selection","changed","replaced","folder_mismatch"])
+@pytest.mark.parametrize("case",["follow","duplicates","selection","changed","replaced","folder_mismatch",
+                                  "second_tab","changed_during_bind","loading"])
 def test_shell(monkeypatch,tmp_path,case):
     import win32com.client
     names={"shell:Downloads":"downloads","shell:Personal":"docs"}
@@ -75,9 +81,15 @@ def test_shell(monkeypatch,tmp_path,case):
                 document.Folder=folder(dest)
             if case=="replaced":
                 state.born+=1
+            if case=="second_tab":
+                windows.append(NS(HWND=53,FullName="explorer.exe",Document=NS(Folder=folder(tmp_path))))
         windows.append(NS(HWND=53,FullName="explorer.exe",Document=document,Navigate=go))
     def bind(message,name,handle):
         assert handle==53
+        if case=="changed_during_bind" and len(events)>1:
+            windows[0].Document.Folder=folder(tmp_path)
+        if case=="loading" and len(events)>1:
+            windows[0].Busy=True
         return live_apps.WindowResult(message,name,NS(born=state.born,target=NS(hwnd=handle),current=lambda:state.current))
     shell=NS(Windows=lambda:windows,NameSpace=lambda key:folder(tmp_path/names[key]),Explore=explore)
     monkeypatch.setattr(win32com.client,"Dispatch",lambda name:shell)
@@ -106,3 +118,18 @@ def test_shell(monkeypatch,tmp_path,case):
         assert events[1:]==[("navigate",str(tmp_path/"docs"))]
     before=list(events)
     assert not handler(request)["verified"] and events==before
+
+def test_redirected_folder_rejected_before_probe(monkeypatch):
+    shell=NS(NameSpace=lambda _:NS(Self=NS(Path=r"Z:\Redirected")))
+    monkeypatch.setattr(local_navigation,"local_drive",lambda root:False)
+    monkeypatch.setattr(local_navigation.Path,"is_dir",lambda p:pytest.fail("probed a mapped drive"))
+    assert not local_navigation.navigate(shell,"documents",None,lambda:None)[0]
+
+
+def test_desktop_directory_resolves_without_opening_windows():
+    from win32com.client import Dispatch
+    from win32com.shell import shellcon
+    shell=Dispatch("Shell.Application")
+    actual=shell.NameSpace(local_navigation.SHELL_LOCATIONS["desktop"])
+    expected=shell.NameSpace(shellcon.CSIDL_DESKTOPDIRECTORY)
+    assert actual and expected and actual.Self.Path==expected.Self.Path

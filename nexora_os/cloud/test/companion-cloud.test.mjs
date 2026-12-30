@@ -35,6 +35,55 @@ test('model input and quotas are bounded and audio clips are WAV',async()=>{
  assert.equal((await runCloud(db,ai,'a','turn',{text:'List tasks'})).cloud,true)
 })
 
+test('invalid audio and missing bindings never consume cloud attempts',async()=>{
+ const db=store(),ai={run:()=>assert.fail('invalid audio reached provider')}
+ for(const pcm of ['', '!!!!',btoa('x'.repeat(100)), btoa('x'.repeat(8101))]){
+   assert.equal((await runCloud(db,ai,'a','dictate',{pcm})).error,422)
+ }
+ assert.equal((await runCloud(db,null,'a','turn',{text:'Hi'})).error,503)
+ assert.equal(db.get('daily'),undefined)
+})
+
+test('provider throttling stops fallback and reaches voice clients as 429',async()=>{
+ for(const op of ['turn','speak','dictate']){
+  for(const mode of ['throw','response']){
+   const db=store()
+   let calls=0
+   const ai={run:async()=>{
+     calls++
+     if(mode==='throw')throw Object.assign(Error('sensitive detail'),{status:429})
+     return new Response('sensitive detail'.repeat(20),{status:429})
+   }}
+   const result=await runCloud(db,ai,'a',op,{text:'Hello',pcm:btoa('x'.repeat(8000))})
+   assert.equal(result.error,429,op+' '+mode)
+   assert.doesNotMatch(result.detail,/sensitive/)
+   assert.equal(calls,1)
+   assert.equal(db.get('daily')[op],1)
+  }
+ }
+})
+
+test('speech response bytes survive all supported transport forms',async()=>{
+ const audio='ID3'+'x'.repeat(180)
+ for(const result of [new Response(audio),new Response(audio).body,btoa(audio),{audio:btoa(audio)}]){
+   const reply=await runCloud(store(),{run:async()=>result},'a','speak',{text:'Hello'})
+   assert.equal(reply.mp3,btoa(audio))
+ }
+ for(const result of [new Response('<html>'+'x'.repeat(180)),{audio:'!'.repeat(150)}]){
+   const reply=await runCloud(store(),{run:async()=>result},'a','speak',{text:'Hello'})
+   assert.equal(reply.mp3,undefined)
+   assert.equal(reply.error,502)
+ }
+})
+
+test('cloud refuses malformed transcripts',async()=>{
+ for(const text of [null,{},42,['open chrome']]){
+  const result=await runCloud(store(),{run:async()=>({text})},'a','dictate',{pcm:btoa('x'.repeat(7000))})
+  assert.equal(result.error,502)
+  assert.equal(result.text,undefined)
+ }
+})
+
 test('a lost response never repeats an identified list change',async()=>{
  const db=store()
  const requestId=Date.now()+'-'+crypto.randomUUID()

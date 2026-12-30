@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Camera,
@@ -36,7 +36,9 @@ export function VisionPage() {
   const [activeTab, setActiveTab] = useState<"camera" | "screen" | "ocr">("camera");
   const [ocrText, setOcrText] = useState("");
   const [capturing, setCapturing] = useState(false);
-  const [streaming, setStreaming] = useState(false);
+  const [session, setSession] = useState<"idle" | "starting" | "running" | "stopping" | "unknown">("idle");
+  const streaming = session === "running";
+  const generation = useRef(0);
   const [gestureEnabled, setGestureEnabled] = useState(false);
   const [mouseEnabled, setMouseEnabled] = useState(false);
   const [frame, setFrame] = useState<VisionFrame | null>(null);
@@ -48,64 +50,74 @@ export function VisionPage() {
     return `data:image/jpeg;base64,${frame.frame}`;
   }, [frame]);
 
-  const refreshFrame = useCallback(async () => {
-    try {
-      const next = mouseEnabled
-        ? await AERISApi.visionFrameWithMouse()
-        : await AERISApi.visionFrame();
-      const typed = next as VisionFrame;
-      if (!typed.ok) {
-        setError(typed.error || "Camera frame unavailable.");
-        setStatus(typed.webcam === "unavailable" ? "Camera unavailable" : "Waiting for camera frame");
-        return;
-      }
-      setFrame(typed);
-      setError(null);
-      setStatus("Live camera stream");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-      setStatus("Camera stream error");
-    }
-  }, [mouseEnabled]);
-
   useEffect(() => {
     if (!streaming || activeTab !== "camera") return;
-    let cancelled = false;
-
+    const id = ++generation.current;
+    let timer: number | undefined;
     const tick = async () => {
-      if (!cancelled) {
-        await refreshFrame();
+      const started = performance.now();
+      try {
+        const next = (mouseEnabled
+          ? await AERISApi.visionFrameWithMouse()
+          : await AERISApi.visionFrame()) as VisionFrame;
+        if (generation.current !== id) return;
+        if (next.webcam === "stopped") {
+          setSession("idle");
+          setFrame(null);
+          setStatus("Camera stopped");
+          setError(null);
+          return;
+        }
+        if (!next.ok || !next.frame) throw new Error(next.error || "Camera frame unavailable.");
+        setFrame(next);
+        setError(null);
+        setStatus("Live camera stream");
+      } catch (err) {
+        if (generation.current !== id) return;
+        setFrame(null);
+        setError(err instanceof Error ? err.message : String(err));
+        setStatus("Waiting for camera frame");
+      }
+      if (generation.current === id) {
+        const remaining = (mouseEnabled ? 700 : 900) - (performance.now() - started);
+        timer = window.setTimeout(tick, Math.max(100, remaining));
       }
     };
-
-    tick();
-    const id = window.setInterval(tick, mouseEnabled ? 700 : 900);
+    void tick();
     return () => {
-      cancelled = true;
-      window.clearInterval(id);
+      ++generation.current;
+      window.clearTimeout(timer);
+      setFrame(null);
     };
-  }, [activeTab, mouseEnabled, refreshFrame, streaming]);
+  }, [activeTab, mouseEnabled, streaming]);
 
-  const startStream = async () => {
-    setStatus("Starting camera...");
-    setError(null);
-    const result = (await AERISApi.visionStart()) as VisionFrame;
-    if (!result.ok) {
-      setStreaming(false);
-      setError(result.error || "Camera could not start.");
-      setStatus("Camera unavailable");
-      return;
-    }
-    setStreaming(true);
-    setStatus("Live camera stream");
-    await refreshFrame();
-  };
-
-  const stopStream = async () => {
-    await AERISApi.visionStop();
-    setStreaming(false);
+  const changeStream = async (start: boolean) => {
+    const id = ++generation.current;
+    setSession(start ? "starting" : "stopping");
     setFrame(null);
-    setStatus("Camera stopped");
+    setStatus(start ? "Starting camera…" : "Stopping camera…");
+    setError(null);
+    if (start) setActiveTab("camera");
+    try {
+      const result = (start ? await AERISApi.visionStart() : await AERISApi.visionStop()) as VisionFrame;
+      if (start && generation.current !== id) return;
+      if (!result.ok) {
+        if (start && result.webcam === "unavailable") {
+          setSession("idle");
+          setStatus("Camera unavailable");
+          setError(result.error || "Camera could not start.");
+          return;
+        }
+        throw new Error(result.error || "Camera state could not be confirmed.");
+      }
+      setSession(start ? "running" : "idle");
+      setStatus(start ? "Waiting for camera frame" : "Camera stopped");
+    } catch (err) {
+      if (start && generation.current !== id) return;
+      setSession("unknown");
+      setStatus("Camera status unknown");
+      setError(err instanceof Error ? err.message : String(err));
+    }
   };
 
   const toggleGestures = async () => {
@@ -181,16 +193,16 @@ export function VisionPage() {
 
         <div className="flex items-center gap-2">
           <button
-            onClick={startStream}
-            disabled={streaming}
+            onClick={() => changeStream(true)}
+            disabled={session !== "idle"}
             className="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-medium flex items-center gap-1.5 disabled:opacity-50"
           >
             <Play className="w-3.5 h-3.5" />
             <span>Start Vision Stream</span>
           </button>
           <button
-            onClick={stopStream}
-            disabled={!streaming}
+            onClick={() => changeStream(false)}
+            disabled={session === "idle" || session === "stopping"}
             className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center gap-1.5 disabled:opacity-50"
           >
             <Square className="w-3.5 h-3.5" />
@@ -215,7 +227,7 @@ export function VisionPage() {
               Viewport Stream — {activeTab.toUpperCase()}
             </span>
             <span className={`text-[10px] font-mono ${streaming ? "text-emerald-400" : "text-slate-500"}`}>
-              {frame?.width && frame?.height ? `${frame.width}x${frame.height}` : "Camera idle"}
+              {frame?.width && frame?.height ? `${frame.width}x${frame.height}` : status}
             </span>
           </div>
 
@@ -233,7 +245,7 @@ export function VisionPage() {
               <div className="flex flex-col items-center justify-center">
                 <Eye className="w-12 h-12 text-slate-700 mb-3 group-hover:text-cyan-500 transition-colors" />
                 <span className="text-slate-400 font-medium text-xs">{status}</span>
-                <span className="text-[10px] text-slate-600 mt-1">Start the stream to display the webcam feed</span>
+                <span className="text-[10px] text-slate-600 mt-1">{session === "idle" ? "Start the stream to display the webcam feed" : session === "unknown" ? "Select Stop to retry" : ""}</span>
               </div>
             )}
 
@@ -251,7 +263,7 @@ export function VisionPage() {
           </span>
 
           <div className="grid grid-cols-2 gap-2">
-            <Metric label="Status" value={streaming ? "LIVE" : "IDLE"} tone={streaming ? "text-emerald-300" : "text-slate-400"} />
+            <Metric label="Status" value={imageSrc ? "LIVE" : streaming ? "WAITING" : session.toUpperCase()} tone={imageSrc ? "text-emerald-300" : "text-slate-400"} />
             <Metric label="Faces" value={String(faces.length)} />
             <Metric label="Objects" value={String(objects.length)} />
             <Metric label="Gesture" value={frame?.gesture || frame?.gesture_action || "none"} />

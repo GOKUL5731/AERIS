@@ -29,6 +29,49 @@ def turn(text, **kwargs):
     return handler(presence.Conversation(text=text, **kwargs))["reply"]
 
 
+@pytest.mark.skipif(sys.platform!="win32",reason="Windows dashboard")
+@pytest.mark.parametrize("command",[
+    "How many visits did my portfolio get yesterday?",
+    "Show me my portfolio visitors",
+    "Aeris, show my Firebase portfolio views for the last 7 days",
+    "Check my AWS portfolio report today",
+])
+def test_portfolio_dashboard_turn(command,monkeypatch):
+    from backend import portfolio_visits
+    from backend import live_learning
+    audits=[]
+    monkeypatch.setattr(presence,"audit",lambda *a:audits.append(a))
+    monkeypatch.setattr(live_learning,"record",lambda *a:None)
+    monkeypatch.setattr(presence,"answer",lambda *a,**kw:pytest.fail("Sent visitor request to chat"))
+    monkeypatch.setattr(portfolio_visits,"fetch",lambda:{"today":"2027-01-02","rows":[]})
+    handler=presence.routes().routes[0].endpoint
+    result=handler(presence.Conversation(text=command))
+    assert "0 views" in result["reply"],result
+    assert result.get("private") and result.get("verified"),result
+    audits.clear()
+    def unavailable():
+        raise TimeoutError()
+    monkeypatch.setattr(portfolio_visits,"fetch",unavailable)
+    result=handler(presence.Conversation(text=command))
+    assert "unavailable" in result["reply"] and result.get("verified") is False,result
+    assert not any(a[-1]=="completed" for a in audits)
+
+
+@pytest.mark.skipif(sys.platform!="win32",reason="Windows dashboard")
+def test_failed_visit_report_stops_following_steps(monkeypatch):
+    from backend import live_learning
+    calls=[]
+    learning=[]
+    monkeypatch.setattr(presence,"execute",lambda step:calls.append(step.kind) or "Report unavailable.")
+    monkeypatch.setattr(presence,"confirm",lambda *_:True)
+    monkeypatch.setattr(live_learning,"record",lambda step,ok,source:learning.append(ok))
+    completed=[]
+    reply=presence.perform([skills.Step("portfolio_visits"),skills.Step("list tasks")],
+                           "the local dashboard",completed=completed)
+    assert reply=="Report unavailable."
+    assert calls==["portfolio_visits"] and learning==[False] and not completed
+
+
 def test_plan():
     steps = skills.plan("Hey Aeris, can you open Notepad then check firewall status?")
     assert [s.kind for s in steps] == ["open","firewall"]

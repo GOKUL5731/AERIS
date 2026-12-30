@@ -33,7 +33,9 @@ def main():
     audio=[samples(line,lang) for line,lang in cases]
     with os.add_dll_directory(str(lib)):
         from faster_whisper import WhisperModel
-        for name in sys.argv[1:] or ["whisper-small","whisper-large-v3-turbo"]:
+        installed=[name for name in ("whisper-small","whisper-large-v3-turbo")
+                   if (live_listen.MODEL.with_name(name)/"model.bin").is_file()]
+        for name in sys.argv[1:] or installed:
             model=WhisperModel(str(live_listen.MODEL.with_name(name)),device="cuda",compute_type="int8_float16",local_files_only=True)
             for lang in ("english","tanglish"):
                 times=[]

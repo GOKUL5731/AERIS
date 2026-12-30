@@ -178,10 +178,54 @@ def apply_requested_palette(scene, goal, palette):
     return scene
 
 
-def image_is_blank(image, minimum_white_ratio=.985):
-    sample = image.convert('RGB').resize((128, 128))
-    white = sum(1 for r, g, b in sample.getdata() if r >= 245 and g >= 245 and b >= 245)
-    return white / (128 * 128) >= minimum_white_ratio
+def image_is_blank(image):
+    return all(low == 255 for low, _ in image.convert("RGB").getextrema())
+
+
+def _existing_handles():
+    # Include minimized and hidden windows, even if UI Automation missed them.
+    import win32gui
+    handles = set()
+    win32gui.EnumWindows(lambda hwnd, _: handles.add(hwnd) or True, None)
+    if not handles:
+        raise RuntimeError("Cannot establish a desktop baseline")
+    return handles
+
+
+def _paint_candidates(rows, existing):
+    return [row for row in rows if row.get("native_handle") and row.get("pid")
+            and row["native_handle"] not in existing
+            and str(row.get("process")).casefold() in {"mspaint", "paint"}]
+
+
+def _check_paint_target(target, current):
+    if (not current.get("ok") or not current.get("pid")
+            or str(current.get("process")).casefold() not in {"mspaint", "paint"}
+            or any(current.get(k) != target.get(k) for k in ("native_handle", "pid", "process_started"))):
+        raise ValueError("Paint target changed or lost focus")
+
+
+def _canvas_region(window, rows, frame):
+    canvases = [row for row in rows if row.get("automation_id") == "image"]
+    if len(canvases) != 1 or frame is None:
+        raise ValueError("Cannot verify a unique Paint canvas")
+    if not isinstance(frame, Image.Image):
+        frame = Image.fromarray(frame)
+    canvas = canvases[0]
+    sx = frame.width / max(1, window["right"] - window["left"])
+    sy = frame.height / max(1, window["bottom"] - window["top"])
+    box = tuple(round((canvas[k] - window[origin]) * scale)
+                for k, origin, scale in (("left", "left", sx), ("top", "top", sy),
+                                         ("right", "left", sx), ("bottom", "top", sy)))
+    x, y, r, b = box
+    if (x < 0 or y < 0 or r > frame.width or b > frame.height or r-x < 100 or b-y < 100):
+        raise ValueError("Canvas is too small or clipped")
+    return frame.crop(box)
+
+
+def _check_blank_canvas(window, rows, frame):
+    if not image_is_blank(_canvas_region(window, rows, frame)):
+        raise ValueError("New Paint canvas is marked or not fully visible")
 
 
 def canvas_color_evidence(image, scene):
@@ -194,7 +238,7 @@ def canvas_color_evidence(image, scene):
     if not isinstance(image, Image.Image):
         image = Image.fromarray(image)
     sample = image.convert('RGB').resize((320, 240))
-    pixels = list(sample.getdata())
+    pixels = list(sample.get_flattened_data() if hasattr(sample, 'get_flattened_data') else sample.getdata())
     requested = {str(stroke.get('color', '')).casefold() for stroke in scene.get('strokes', [])}
     evidence = {}
     for color in requested:
@@ -223,7 +267,7 @@ def flower_canvas_evidence_sufficient(evidence, scene):
 
 
 PAINT_COLOR_RGB = {
-    'black': (0, 0, 0), 'gray': (128, 128, 128), 'grey': (128, 128, 128),
+    'light gray': (195, 195, 195), 'black': (0, 0, 0), 'gray': (128, 128, 128), 'grey': (128, 128, 128),
     'dark red': (128, 0, 0), 'red': (237, 28, 36), 'orange': (255, 127, 39),
     'yellow': (255, 242, 0), 'green': (34, 177, 76), 'turquoise': (0, 162, 232),
     'blue': (63, 72, 204), 'indigo': (63, 72, 204), 'purple': (163, 73, 164),
@@ -282,10 +326,16 @@ def local_reference_plan(image_bytes, palette, goal=''):
 def validate_strokes(scene, palette):
     if not isinstance(scene, dict) or not isinstance(scene.get('strokes'), list) or not 1 <= len(scene['strokes']) <= 32:
         raise ValueError('Expected 1-32 strokes')
+    if scene.get('composition_kind') == 'flower_reference':
+        center = scene.get('flower_center')
+        if not isinstance(center, list) or len(center) != 2 or any(type(v) not in (int, float) or not 0 <= v <= 1 for v in center):
+            raise ValueError("Invalid flower center")
     for stroke in scene['strokes']:
-        if stroke.get('type') not in {'ellipse', 'line', 'path'} or stroke.get('color') not in palette:
+        if not isinstance(stroke, dict) or stroke.get('type') not in {'ellipse', 'line', 'path'} or stroke.get('color') not in palette:
             raise ValueError('Use only supported strokes and observed palette names')
         points = stroke.get('points')
+        if not isinstance(points, list):
+            raise ValueError("Missing stroke points")
         allowed_points = 3 <= len(points) <= 64 if stroke.get('type') == 'path' else len(points) == 2
         if not isinstance(points, list) or not allowed_points:
             raise ValueError('Each path needs 3-64 normalized points; other strokes need exactly two')
@@ -300,6 +350,7 @@ def validate_strokes(scene, palette):
         if 'rotation' in stroke:
             if stroke.get('type') != 'ellipse' or not isinstance(stroke['rotation'], (int, float)) or not -180 <= float(stroke['rotation']) <= 180:
                 raise ValueError('Only ellipses may have a rotation between -180 and 180 degrees')
+        _stroke_geometry(stroke, scene, 1, 1)
     return scene
 
 
@@ -347,15 +398,83 @@ def _safe_fill_point(points):
     return min(candidates, key=lambda value: (value[0] - average[0]) ** 2 + (value[1] - average[1]) ** 2) if candidates else None
 
 
-def execute_strokes(hwnd, scene, control_check):
+def _stroke_geometry(stroke, scene, width, height):
+    if stroke['type'] == 'ellipse':
+        a, b = stroke['points']
+        cx, cy = (a[0]+b[0])/2, (a[1]+b[1])/2
+        rx, ry = (b[0]-a[0])/2, (b[1]-a[1])/2
+        rotation = math.radians(float(stroke.get('rotation', 0)))
+        # A denser closed contour lets Paint's bucket tool fill
+        # rotated petals without silently treating them as lines.
+        path = []
+        for i in range(41):
+            theta = i * math.tau / 40
+            dx, dy = rx * math.cos(theta), ry * math.sin(theta)
+            path.append((cx + dx * math.cos(rotation) - dy * math.sin(rotation),
+                         cy + dx * math.sin(rotation) + dy * math.cos(rotation)))
+        fill_point = (cx, cy)
+    elif stroke['type'] == 'line':
+        a, b = stroke['points']
+        path = [(a[0]+(b[0]-a[0])*i/12, a[1]+(b[1]-a[1])*i/12) for i in range(13)]
+        fill_point = None
+    else:
+        path = [(float(x), float(y)) for x, y in stroke['points']]
+        path.append(path[0])
+        fill_point = _safe_fill_point(path[:-1])
+    # Normalized reference geometry is square, while a Paint
+    # canvas is usually wide. Compensate around the observed
+    # flower center so petals remain round instead of stretching
+    # into horizontal loops on the physical canvas.
+    if scene.get('composition_kind') == 'flower_reference' and width > height:
+        center = scene.get('flower_center') or [.5, .5]
+        anchor_x = float(center[0])
+        scale = height / width
+        path = [(anchor_x + (x - anchor_x) * scale, y) for x, y in path]
+        if fill_point is not None:
+            fill_point = (anchor_x + (fill_point[0] - anchor_x) * scale, fill_point[1])
+    if any(not (.01 <= x <= .99 and .01 <= y <= .99) for x, y in path):
+        raise ValueError("Rotated stroke reaches outside the safe canvas")
+    return path, fill_point
+
+
+def _flower_geometry_matches(image, scene):
+    # Compare the actual ink with a raster of the validated plan. Do not
+    # count the white background as evidence for a white petal.
+    import numpy as np
+    from PIL import ImageDraw, ImageFilter
+    if scene.get("composition_kind") != "flower_reference":
+        return False
+    expected = Image.new("RGB", image.size, "white")
+    draw = ImageDraw.Draw(expected)
+    for stroke in scene["strokes"]:
+        if stroke["type"] != "ellipse":
+            return False
+        path, _ = _stroke_geometry(stroke, scene, *image.size)
+        points = [(round(x * image.width), round(y * image.height)) for x, y in path]
+        color = PAINT_COLOR_RGB.get(stroke["color"].casefold())
+        edge = PAINT_COLOR_RGB.get(stroke.get("outline_color", stroke["color"]).casefold())
+        if not color or not edge:
+            return False
+        draw.polygon(points, fill=color if stroke.get("fill") else None, outline=edge)
+    def mask(im):
+        ink = np.min(np.asarray(im.convert("RGB")), axis=2) < 235
+        nearby = Image.fromarray(ink.astype("uint8")).filter(ImageFilter.MaxFilter(5))
+        return ink, np.asarray(nearby) > 0
+    actual, near_actual = mask(image)
+    planned, near_plan = mask(expected)
+    return bool(planned.any() and actual.any()
+                and near_actual[planned].mean() >= .85 and near_plan[actual].mean() >= .85)
+
+
+def execute_strokes(target, scene, control_check):
+    hwnd = target["native_handle"]
     import ctypes
     from .native_pointer import NativePointer
-    from edge_agent import (visible_controls_with_bounds, active_window_snapshot, focus_window,
-                            visible_window_candidates, window_snapshot, _safe_perceive_window,
+    from edge_agent import (visible_controls_with_bounds, active_window_snapshot,
+                            _safe_perceive_window,
                             _assert_input_allowed, ensure_cursor_marker, stop_cursor_marker, RUNTIME_DIRECTORY)
     from edge_runtime import desktop_lease
     mouse = NativePointer()
-    prior_dpi = ctypes.windll.user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))
     completed = []
     selected_color = None
     pencil_selected = False
@@ -366,11 +485,24 @@ def execute_strokes(hwnd, scene, control_check):
         if blocker:
             raise ValueError(blocker)
         foreground = active_window_snapshot()
-        fg_handle = foreground.get('native_handle')
-        if fg_handle and fg_handle != hwnd and str(foreground.get('process') or '').casefold() not in {'mspaint', 'paint'}:
-            # Foreground change can mean the owner is using another program.
-            # Never seize focus back and continue drawing into a changed desktop.
-            raise ValueError('Paint lost foreground focus during ' + phase + ' (foreground process: ' + str(foreground.get('process')) + '); input stopped')
+        _check_paint_target(target, foreground)
+        if bounds and foreground.get("title", "").lstrip("* ") != bounds.get("title", "").lstrip("* "):
+            raise ValueError("Paint document changed")
+        if bounds and any(foreground[k] != bounds[k] for k in ("left", "top", "right", "bottom")):
+            raise ValueError("Paint moved during " + phase)
+        return foreground
+    def check_point(point):
+        import win32gui
+        _assert_input_allowed()
+        blocker = control_check() if control_check else None
+        if blocker:
+            raise ValueError(blocker)
+        if win32gui.GetForegroundWindow() != hwnd:
+            raise ValueError("Paint lost focus")
+        hit = win32gui.WindowFromPoint(point)
+        if hit != hwnd and not (hit and win32gui.IsChild(hwnd, hit)):
+            raise ValueError("Paint target is covered")
+    mouse.target_check = check_point
     def controls():
         guard()
         result = visible_controls_with_bounds('paint', hwnd)
@@ -397,14 +529,19 @@ def execute_strokes(hwnd, scene, control_check):
         selected_color = color
         pencil_selected = False
     with desktop_lease(RUNTIME_DIRECTORY):
-        ensure_cursor_marker()
-        time.sleep(.5)
-        focus_res = focus_window('paint', hwnd)
-        if not focus_res.get('ok') and not any(r.get('native_handle') == hwnd for r in visible_window_candidates('paint')):
-            stop_cursor_marker()
-            raise ValueError('Could not focus exact blank Paint window')
-        time.sleep(0.5)
+        prior_dpi = ctypes.windll.user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))
+        bounds = None
+        marker = False
         try:
+            bounds = guard()
+            rows = controls()
+            perception, frame = _safe_perceive_window(bounds, ocr=False)
+            if not perception.get("ok"):
+                raise ValueError("Cannot verify blank Paint canvas")
+            _check_blank_canvas(bounds, rows, frame)
+            guard()
+            ensure_cursor_marker()
+            marker = True
             for ordinal, stroke in enumerate(scene['strokes']):
                 select_primary_color(stroke.get('outline_color', stroke['color']))
                 if not pencil_selected:
@@ -422,47 +559,11 @@ def execute_strokes(hwnd, scene, control_check):
                 width, height = canvas['right'] - x0, canvas['bottom'] - y0
                 if width < 100 or height < 100:
                     raise ValueError('Canvas is too small')
-                if stroke['type'] == 'ellipse':
-                    a, b = stroke['points']
-                    cx, cy = (a[0]+b[0])/2, (a[1]+b[1])/2
-                    rx, ry = (b[0]-a[0])/2, (b[1]-a[1])/2
-                    rotation = math.radians(float(stroke.get('rotation', 0)))
-                    # A denser closed contour lets Paint's bucket tool fill
-                    # rotated petals without silently treating them as lines.
-                    path = []
-                    for i in range(41):
-                        theta = i * math.tau / 40
-                        dx, dy = rx * math.cos(theta), ry * math.sin(theta)
-                        path.append((cx + dx * math.cos(rotation) - dy * math.sin(rotation),
-                                     cy + dx * math.sin(rotation) + dy * math.cos(rotation)))
-                    fill_point = (cx, cy)
-                elif stroke['type'] == 'line':
-                    a, b = stroke['points']
-                    path = [(a[0]+(b[0]-a[0])*i/12, a[1]+(b[1]-a[1])*i/12) for i in range(13)]
-                    fill_point = None
-                else:
-                    path = [(float(x), float(y)) for x, y in stroke['points']]
-                    path.append(path[0])
-                    fill_point = _safe_fill_point(path[:-1])
-                # Normalized reference geometry is square, while a Paint
-                # canvas is usually wide. Compensate around the observed
-                # flower center so petals remain round instead of stretching
-                # into horizontal loops on the physical canvas.
-                if scene.get('composition_kind') == 'flower_reference' and width > height:
-                    center = scene.get('flower_center') or [.5, .5]
-                    anchor_x = float(center[0])
-                    scale = height / width
-                    path = [(anchor_x + (x - anchor_x) * scale, y) for x, y in path]
-                    if fill_point is not None:
-                        fill_point = (anchor_x + (fill_point[0] - anchor_x) * scale, fill_point[1])
+                path, fill_point = _stroke_geometry(stroke, scene, width, height)
                 guard()
-                window_bounds = active_window_snapshot()
-                guard()
-                current = active_window_snapshot()
-                if any(current.get(k) != window_bounds.get(k) for k in ('left','top','right','bottom')):
-                    raise ValueError('Canvas moved during the stroke')
                 # Paint requires one continuous held drag for a sealed outline.
                 mouse.move_to(round(x0 + path[0][0] * width), round(y0 + path[0][1] * height))
+                guard()
                 mouse.press_left()
                 try:
                     for x, y in path[1:]:
@@ -489,18 +590,11 @@ def execute_strokes(hwnd, scene, control_check):
                         mouse.click(round(x0 + fill_point[0] * width), round(y0 + fill_point[1] * height))
                         pencil_selected = False
                 completed.append({'stroke': ordinal+1, 'type': stroke['type'], 'color': stroke['color'], 'input_executed': True})
-                # Visual perception of canvas progress
-                try:
-                    p_snap = window_snapshot('paint')
-                    if p_snap.get('native_handle') == hwnd:
-                        _safe_perceive_window(p_snap, ocr=False)
-                except Exception:
-                    pass
+                guard()
                 time.sleep(.15)
         finally:
-            if mouse.left_held():
-                mouse.release_left()
-            stop_cursor_marker()
+            if marker:
+                stop_cursor_marker()
             if prior_dpi:
                 ctypes.windll.user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(prior_dpi))
     return completed
@@ -616,10 +710,8 @@ def load_local_reference_image(reference_image_path):
 async def draw_in_paint(goal, manager, output_dir, control_check=None, reference_image_path=None):
     from edge_agent import (
         visible_window_candidates,
-        window_snapshot,
         visible_controls_with_bounds,
         _safe_perceive_window,
-        focus_window,
     )
     from .reference_images import find_reference_image
     try:
@@ -650,45 +742,21 @@ async def draw_in_paint(goal, manager, output_dir, control_check=None, reference
     executable = shutil.which('mspaint.exe')
     if not executable:
         return {'ok': False, 'error': 'Paint app alias is unavailable'}
-    old = {r['native_handle'] for r in await asyncio.to_thread(visible_window_candidates, 'paint')}
-    # No document argument: a separate blank window preserves existing work.
-    fresh = []
-    for launch_attempt in range(2):
+    try:
+        existing = await asyncio.to_thread(_existing_handles)
+        blocker = control_check() if control_check else None
+        if blocker:
+            return {"ok": False, "error": str(blocker)}
         await asyncio.to_thread(subprocess.Popen, [executable])
-        for _ in range(40):
-            fresh = [r for r in await asyncio.to_thread(visible_window_candidates, 'paint')
-                     if r['native_handle'] not in old]
-            if len(fresh) == 1:
-                break
-            if len(fresh) > 1:
-                break
-            await asyncio.sleep(.3)
+    except Exception as exc:
+        return {"ok": False, "error": "Could not start a separate Paint canvas: " + str(exc)}
+    for _ in range(40):
+        fresh = _paint_candidates(await asyncio.to_thread(visible_window_candidates, "paint"), existing)
         if fresh:
             break
+        await asyncio.sleep(.3)
     if len(fresh) != 1:
-        blank = []
-        for candidate in await asyncio.to_thread(visible_window_candidates, 'paint'):
-            candidate_rows = (await asyncio.to_thread(visible_controls_with_bounds, 'paint', candidate['native_handle'])).get('controls', [])
-            canvases = [r for r in candidate_rows if r.get('automation_id') == 'image']
-            if len(canvases) != 1:
-                continue
-            perception, candidate_frame = await asyncio.to_thread(_safe_perceive_window, candidate, ocr=False)
-            if not perception.get('ok') or candidate_frame is None:
-                continue
-            if not isinstance(candidate_frame, Image.Image):
-                candidate_frame = Image.fromarray(candidate_frame)
-            canvas = canvases[0]
-            window_width = max(1, candidate['right'] - candidate['left'])
-            window_height = max(1, candidate['bottom'] - candidate['top'])
-            sx, sy = candidate_frame.width / window_width, candidate_frame.height / window_height
-            crop_box = (round((canvas['left'] - candidate['left']) * sx), round((canvas['top'] - candidate['top']) * sy),
-                        round((canvas['right'] - candidate['left']) * sx), round((canvas['bottom'] - candidate['top']) * sy))
-            crop = candidate_frame.crop(crop_box)
-            if crop.width >= 100 and crop.height >= 100 and image_is_blank(crop):
-                blank.append(candidate)
-        if not blank:
-            return {'ok': False, 'error': 'No new or visually blank Paint canvas was available; existing drawings were not changed'}
-        fresh = [blank[0]]
+        return {"ok": False, "error": "Could not identify one new Paint window. No drawing input sent."}
     hwnd = fresh[0]['native_handle']
     # Paint's ribbon populates asynchronously after a new window appears.
     # Wait for the observed palette rather than falling back to guessed pixels.
@@ -815,7 +883,7 @@ async def draw_in_paint(goal, manager, output_dir, control_check=None, reference
                 'verification': {'verified': False, 'reference': reference.get('source_page')},
             }
     try:
-        completed = await asyncio.to_thread(execute_strokes, hwnd, scene, control_check)
+        completed = await asyncio.to_thread(execute_strokes, fresh[0], scene, control_check)
     except Exception as exc:
         return {'ok': False, 'error': 'Native drawing stopped: ' + str(exc), 'verification': {'verified': False}}
     # Several blank Paint documents share the same title. Keep verification
@@ -824,32 +892,31 @@ async def draw_in_paint(goal, manager, output_dir, control_check=None, reference
     snapshot = next((item for item in matching_windows if item.get('native_handle') == hwnd), None)
     if snapshot is None:
         return {'ok': False, 'error': 'Drawing window closed before visual verification'}
-    focus = await asyncio.to_thread(focus_window, 'paint', hwnd)
-    if not focus.get('ok'):
-        return {'ok': False, 'error': 'Drawing window could not be foregrounded for visual verification'}
+    from edge_agent import active_window_snapshot
+    snapshot = await asyncio.to_thread(active_window_snapshot)
+    try:
+        _check_paint_target(fresh[0], snapshot)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc), "verification": {"verified": False}}
     perception, frame = await asyncio.to_thread(_safe_perceive_window, snapshot, ocr=False)
     if not perception.get('ok') or frame is None:
         return {'ok': False, 'error': 'Actual drawing capture failed'}
     if not isinstance(frame, Image.Image):
         frame = Image.fromarray(frame)
     controls = await asyncio.to_thread(visible_controls_with_bounds, 'paint', hwnd)
-    canvas = next((item for item in controls.get('controls', []) if item.get('automation_id') == 'image'), None)
-    if canvas is None:
-        return {'ok': False, 'error': 'Paint canvas bounds were unavailable during visual verification'}
-    window_width = max(1, snapshot['right'] - snapshot['left'])
-    window_height = max(1, snapshot['bottom'] - snapshot['top'])
-    scale_x, scale_y = frame.width / window_width, frame.height / window_height
-    canvas_box = (
-        round((canvas['left'] - snapshot['left']) * scale_x),
-        round((canvas['top'] - snapshot['top']) * scale_y),
-        round((canvas['right'] - snapshot['left']) * scale_x),
-        round((canvas['bottom'] - snapshot['top']) * scale_y),
-    )
-    canvas_frame = frame.crop(canvas_box)
-    local_evidence = canvas_color_evidence(canvas_frame, scene)
-    local_verified = flower_canvas_evidence_sufficient(local_evidence, scene)
+    try:
+        current = await asyncio.to_thread(active_window_snapshot)
+        _check_paint_target(fresh[0], current)
+        if not controls.get("ok") or any(current[k] != snapshot[k] for k in ("left", "top", "right", "bottom")):
+            raise ValueError("Paint moved or its canvas is unavailable")
+        canvas_frame = _canvas_region(snapshot, controls.get("controls", []), frame)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc), "verification": {"verified": False}}
+    local_evidence = await asyncio.to_thread(canvas_color_evidence, canvas_frame, scene)
+    colors_match = flower_canvas_evidence_sufficient(local_evidence, scene)
+    local_verified = colors_match and await asyncio.to_thread(_flower_geometry_matches, canvas_frame, scene)
     assessment = {}
-    if not local_verified:
+    if scene.get('composition_kind') != 'flower_reference' and not image_is_blank(canvas_frame):
         buffer = io.BytesIO()
         canvas_frame.convert('RGB').save(buffer, 'JPEG')
         check = await manager.generate(ProviderRequest(role='VISION', privacy='LOCAL_ONLY', free_only=True,
@@ -858,14 +925,16 @@ async def draw_in_paint(goal, manager, output_dir, control_check=None, reference
             {'role':'user','content':[{'type':'text','text':goal},{'type':'image_url','image_url':{'url':'data:image/jpeg;base64,'+base64.b64encode(buffer.getvalue()).decode()}}]}]))
         try:
             assessment = json.loads(check.output) if check.status == 'OK' else {}
-        except ValueError:
+            if not isinstance(assessment, dict):
+                assessment = {}
+        except (TypeError, ValueError):
             assessment = {}
     verified = assessment.get('matches') is True or local_verified
     evidence = {'verified': verified, 'method': 'native_pencil_strokes_and_fill_then_local_visual_check',
                 'strokes': completed, 'description': assessment.get('description'), 'native_handle': hwnd,
-                'knowledge_basis': 'public_reference_image', 'provider': response.provider,
+                'knowledge_basis': 'owner_supplied' if reference_image_path else 'public_reference_image', 'provider': response.provider,
                 'canvas_color_evidence': local_evidence,
-                'canvas_color_check': local_verified,
+                'canvas_color_check': colors_match, 'flower_geometry_check': local_verified,
                 'reference': {k: reference[k] for k in ('title','image_url','source_page','license','artist','search_provider')},
                 'reference_description': analysis}
     if verified:

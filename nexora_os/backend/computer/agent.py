@@ -102,9 +102,13 @@ class ComputerUseAgent:
 
         if include_screen and self.vision:
             try:
-                screen = await self.vision.screen(ocr=True)
-                observation["screen"] = screen
-                observation["channels"].append("screen_ocr")
+                observe=getattr(self.vision,"observe_screen",None) or self.vision.screen
+                screen = await observe(ocr=True)
+                if screen.get("ok"):
+                    observation["screen"] = screen
+                    observation["channels"].append("screen_ocr")
+                else:
+                    observation["screen_error"]=screen.get("error") or "Screen unavailable"
             except Exception as exc:
                 observation["screen_error"] = str(exc)
 

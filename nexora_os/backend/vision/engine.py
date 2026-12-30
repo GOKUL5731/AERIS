@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import os
+import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -37,6 +39,11 @@ class VisionEngine:
         self.captures = captures
         self.captures.mkdir(parents=True, exist_ok=True)
         self.bus = bus
+        self._camera_lock = threading.Lock()
+        self._camera_queue = asyncio.Lock()
+        self._camera_epoch = 0
+        self._preview_stopped = False
+        self._stopping = 0
         self.camera = None
         self.last_result: dict[str, Any] = {}
         self.gesture_control_enabled = False
@@ -71,15 +78,47 @@ class VisionEngine:
                 return candidate
         return None
 
+    def _camera_worker(self, operation, epoch):
+        # asyncio cancellation cannot interrupt an OpenCV call already in a thread.
+        with self._camera_lock:
+            if epoch != self._camera_epoch:
+                return {"ok": False, "error": "Camera session changed."}
+            try:
+                return operation()
+            except (cv2.error, OSError, RuntimeError) as exc:
+                failure = {"ok": False, "error": f"Camera operation failed: {exc}"}
+                self._sync(failure)
+                return failure
+
+    async def _camera_call(self, operation):
+        epoch = self._camera_epoch
+        if self._stopping:
+            return {"ok": False, "error": "Camera is stopping."}
+        # Backpressure here keeps waiting requests out of the shared executor.
+        async with self._camera_queue:
+            if epoch != self._camera_epoch:
+                return {"ok": False, "error": "Camera session changed."}
+            result = await asyncio.to_thread(self._camera_worker, operation, epoch)
+            if epoch != self._camera_epoch:
+                return {"ok": False, "error": "Camera session changed."}
+            return result
+
     async def start(self) -> dict[str, Any]:
-        result = await asyncio.to_thread(self._start)
+        epoch = self._camera_epoch
+        result = await self._camera_call(self._start)
+        if epoch != self._camera_epoch:
+            return {"ok": False, "error": "Camera start interrupted."}
         if result.get("ok") and not self.continuous_running:
+            self._preview_stopped = False
             self.continuous_running = True
             self.continuous_task = asyncio.create_task(self._continuous_loop())
         return result
 
     def _start(self) -> dict[str, Any]:
         try:
+            if self.camera is not None and not self.camera.isOpened():
+                self.camera.release()
+                self.camera = None
             if self.camera is None:
                 camera, frame, backend_name, index = self._open_camera()
                 if camera is None or frame is None:
@@ -110,53 +149,76 @@ class VisionEngine:
         ]
         for index in range(4):
             for backend_name, backend in backends:
-                camera = cv2.VideoCapture(index, backend)
-                if not camera or not camera.isOpened():
-                    if camera:
-                        camera.release()
+                camera = None
+                try:
+                    camera = cv2.VideoCapture(index, backend)
+                    if camera is None or not camera.isOpened():
+                        continue
+                    camera.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+                    camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+                    for _ in range(8):
+                        ok, candidate = camera.read()
+                        if ok and candidate is not None and candidate.size:
+                            opened, camera = camera, None
+                            return opened, candidate, backend_name, index
+                        time.sleep(0.08)
+                except (cv2.error, OSError):
                     continue
-                camera.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-                camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
-                frame = None
-                for _ in range(8):
-                    ok, candidate = camera.read()
-                    if ok and candidate is not None:
-                        frame = candidate
-                        break
-                    time.sleep(0.08)
-                if frame is not None:
-                    return camera, frame, backend_name, index
-                camera.release()
+                finally:
+                    if camera is not None:
+                        camera.release()
         return None, None, "", -1
 
+    def _release_camera(self):
+        with self._camera_lock:
+            try:
+                if self.camera is not None:
+                    self.camera.release()
+                    self.camera = None
+                result = {"ok": True, "webcam": "stopped"}
+            except (cv2.error, OSError, RuntimeError) as exc:
+                result = {"ok": False, "error": f"Camera release failed: {exc}"}
+            self._sync(result)
+            return result
+
     async def stop(self) -> dict[str, Any]:
+        self._preview_stopped = True
+        self._stopping += 1
+        self._camera_epoch += 1
         self.continuous_running = False
         if self.continuous_task:
             self.continuous_task.cancel()
             self.continuous_task = None
-        if self.camera is not None:
-            await asyncio.to_thread(self.camera.release)
-            self.camera = None
-        result = {"ok": True, "webcam": "stopped"}
-        self._sync(result)
-        return result
+        return await asyncio.shield(self._finish_stop())
+
+    async def _finish_stop(self):
+        try:
+            return await asyncio.to_thread(self._release_camera)
+        finally:
+            self._stopping -= 1
 
     async def _continuous_loop(self):
         while self.continuous_running:
             try:
-                await asyncio.to_thread(self._capture_latest)
-            except Exception as e:
-                pass
-            await asyncio.sleep(2.0)  # analyze every 2 seconds
+                await self._camera_call(self._capture_latest)
+            except Exception as exc:
+                self._sync({"ok": False, "error": f"Camera update failed: {exc}"})
+            await asyncio.sleep(2.0)
 
     def _capture_latest(self) -> None:
-        if not self.camera or not self.camera.isOpened():
+        if self.camera is None or not self.camera.isOpened():
+            self._sync({"ok": False, "webcam": "unavailable", "error": "Camera disconnected."})
             return
         ok, frame = self.camera.read()
-        if not ok:
+        if not ok or frame is None or not frame.size:
+            self._sync({"ok": False, "error": "Webcam frame capture failed."})
             return
         path = self.captures / "latest.jpg"
-        cv2.imwrite(str(path), frame)
+        stage = self._save_camera(frame, "live")
+        try:
+            stage.replace(path)
+        finally:
+            stage.unlink(missing_ok=True)
         # We only do object detection in the background to save CPU, OCR is on-demand
         objects = self._objects(frame)
         faces = self._faces(frame)
@@ -172,7 +234,29 @@ class VisionEngine:
         self._sync(result)
 
     async def capture(self) -> dict[str, Any]:
-        return await asyncio.to_thread(self._capture)
+        return await self._camera_call(self._capture)
+
+    def _save_frame(self,kind,suffix,content):
+        with tempfile.NamedTemporaryFile(dir=self.captures,prefix=f"{kind}_{int(time.time())}_",
+                                         suffix=suffix,delete=False) as output:
+            path=Path(output.name)
+            try:
+                if output.write(content)!=len(content):
+                    raise OSError("Incomplete capture")
+                output.flush()
+                if os.fstat(output.fileno()).st_size!=len(content):
+                    raise OSError("Incorrect capture size")
+            except OSError:
+                output.close()
+                path.unlink(missing_ok=True)
+                raise
+        return path
+
+    def _save_camera(self,frame,kind):
+        ok,encoded=cv2.imencode(".jpg",frame)
+        if not ok or not encoded.size:
+            raise OSError("Camera encoding failed")
+        return self._save_frame(kind,".jpg",encoded.tobytes())
 
     def _capture(self) -> dict[str, Any]:
         if self.camera is None:
@@ -180,10 +264,14 @@ class VisionEngine:
             if not started.get("ok"):
                 return started
         ok, frame = self.camera.read()
-        if not ok:
-            return {"ok": False, "error": "Webcam frame capture failed."}
-        path = self.captures / f"webcam_{int(time.time())}.jpg"
-        cv2.imwrite(str(path), frame)
+        if not ok or frame is None or not frame.size:
+            failure = {"ok": False, "error": "Webcam frame capture failed."}
+            self._sync(failure)
+            return failure
+        try:
+            path=self._save_camera(frame,"webcam")
+        except (OSError,cv2.error):
+            return {"ok":False,"error":"Could not save the camera capture."}
         faces = self._faces(frame)
         objects = self._objects(frame)
         result = {"ok": True, "path": str(path), "width": int(frame.shape[1]), "height": int(frame.shape[0]), "faces": faces, "objects": objects}
@@ -193,17 +281,24 @@ class VisionEngine:
     async def screen(self, ocr: bool = True) -> dict[str, Any]:
         return await asyncio.to_thread(self._screen, ocr)
 
-    def _screen(self, ocr: bool) -> dict[str, Any]:
+    async def observe_screen(self,ocr: bool=True) -> dict[str,Any]:
+        """Transient agent observations do not create screenshot files."""
+        return await asyncio.to_thread(self._screen,ocr,False)
+
+    def _screen(self, ocr: bool, save: bool=True) -> dict[str, Any]:
         try:
             with mss.mss() as sct:
                 monitor = sct.monitors[1]  # primary monitor
                 sct_img = sct.grab(monitor)
                 # Convert to PIL Image for Tesseract
                 image = Image.frombytes("RGB", sct_img.size, sct_img.bgra, "raw", "BGRX")
-            path = self.captures / f"screen_{int(time.time())}.png"
-            image.save(path)
             text = self._ocr(image) if ocr else ""
-            result = {"ok": True, "path": str(path), "width": image.width, "height": image.height, "ocr_text": text}
+            result = {"ok": True, "width": image.width, "height": image.height, "ocr_text": text}
+            if save:
+                from io import BytesIO
+                buf=BytesIO()
+                image.save(buf,"PNG")
+                result["path"]=str(self._save_frame("screen",".png",buf.getvalue()))
         except Exception as exc:
             result = {"ok": False, "error": str(exc)}
         self._sync(result)
@@ -249,7 +344,8 @@ class VisionEngine:
     def health(self) -> dict[str, Any]:
         return {
             "status": "online",
-            "webcam": "running" if self.camera is not None else "stopped",
+            "webcam": ("stopped" if self.camera is None else
+                       "unavailable" if self.last_result.get("webcam") == "unavailable" else "running"),
             "last_result": self.last_result,
             "object_detection": {
                 "available": self.object_model_path is not None and YOLO is not None,
@@ -366,7 +462,7 @@ class VisionEngine:
         }
 
     async def capture_with_gestures(self) -> dict[str, Any]:
-        return await asyncio.to_thread(self._capture_with_gestures)
+        return await self._camera_call(self._capture_with_gestures)
 
     def _capture_with_gestures(self) -> dict[str, Any]:
         if self.camera is None:
@@ -375,8 +471,10 @@ class VisionEngine:
                 return started
         
         ok, frame = self.camera.read()
-        if not ok:
-            return {"ok": False, "error": "Webcam frame capture failed."}
+        if not ok or frame is None or not frame.size:
+            failure = {"ok": False, "error": "Webcam frame capture failed."}
+            self._sync(failure)
+            return failure
         
         import cv2
         import time
@@ -408,8 +506,10 @@ class VisionEngine:
                     frame = cv2.resize(frame, (w, h))
         
         # Save frame
-        path = self.captures / f"webcam_gestures_{int(time.time())}.jpg"
-        cv2.imwrite(str(path), frame)
+        try:
+            path=self._save_camera(frame,"webcam_gestures")
+        except (OSError,cv2.error):
+            return {"ok":False,"error":"Could not save the gesture capture."}
         
         # Get other detections
         faces = self._faces(frame)
@@ -430,7 +530,9 @@ class VisionEngine:
         return result
 
     async def get_frame(self) -> dict[str, Any]:
-        return await asyncio.to_thread(self._get_frame)
+        if self._preview_stopped:
+            return {"ok": False, "webcam": "stopped", "error": "Start the camera to resume preview."}
+        return await self._camera_call(self._get_frame)
 
     def _get_frame(self) -> dict[str, Any]:
         if self.camera is None:
@@ -439,8 +541,10 @@ class VisionEngine:
                 return started
         
         ok, frame = self.camera.read()
-        if not ok:
-            return {"ok": False, "error": "Webcam frame capture failed."}
+        if not ok or frame is None or not frame.size:
+            failure = {"ok": False, "error": "Webcam frame capture failed."}
+            self._sync(failure)
+            return failure
         
         faces = self._faces(frame)
         objects = self._objects_throttled(frame)
@@ -448,6 +552,10 @@ class VisionEngine:
 
         self._draw_overlays(frame, faces, objects, gesture_result)
         frame_base64 = self._encode_frame(frame)
+        if not frame_base64:
+            failure = {"ok": False, "error": "Camera preview encoding failed."}
+            self._sync(failure)
+            return failure
         
         result = {
             "ok": True,
@@ -597,7 +705,9 @@ class VisionEngine:
             return {"gesture": None, "action": None, "error": str(e)}
 
     async def get_frame_with_mouse_control(self) -> dict[str, Any]:
-        return await asyncio.to_thread(self._get_frame_with_mouse_control)
+        if self._preview_stopped:
+            return {"ok": False, "webcam": "stopped", "error": "Start the camera to resume preview."}
+        return await self._camera_call(self._get_frame_with_mouse_control)
 
     def _get_frame_with_mouse_control(self) -> dict[str, Any]:
         if self.camera is None:
@@ -606,8 +716,10 @@ class VisionEngine:
                 return started
         
         ok, frame = self.camera.read()
-        if not ok:
-            return {"ok": False, "error": "Webcam frame capture failed."}
+        if not ok or frame is None or not frame.size:
+            failure = {"ok": False, "error": "Webcam frame capture failed."}
+            self._sync(failure)
+            return failure
         
         gesture_result = {"gesture": None, "action": None}
         if self.mouse_control_enabled:
@@ -623,6 +735,10 @@ class VisionEngine:
         scene_gesture = self._detect_gesture(frame) if self.gesture_control_enabled else {"gesture": None, "controls": self.gesture_state}
         self._draw_overlays(frame, faces, objects, scene_gesture)
         frame_base64 = self._encode_frame(frame)
+        if not frame_base64:
+            failure = {"ok": False, "error": "Camera preview encoding failed."}
+            self._sync(failure)
+            return failure
         
         result = {
             "ok": True,
@@ -651,7 +767,7 @@ class VisionEngine:
     def _encode_frame(self, frame: Any) -> str:
         import base64
         ok, buffer = cv2.imencode(".jpg", frame)
-        if not ok:
+        if not ok or buffer is None or not buffer.size:
             return ""
         return base64.b64encode(buffer).decode("utf-8")
 

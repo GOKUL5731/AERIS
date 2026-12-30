@@ -653,7 +653,7 @@ SIMPLE_LOCAL = frozenset(
         "draw",
         "strokes",
         "health",
-        "briefing", "agent_team",
+        "briefing", "agent_team", "portfolio_visits",
         "firewall",
         "media",
         "note",
@@ -851,7 +851,10 @@ def choose_chrome_card(choice):
     window=choice["_picker_window"]
     cards,index=choice["_cards"],choice["index"]
     binary=executable("chrome")
-    if not browser_choice.picker_cards(window,check_stop,select=(cards,index)):
+    selected=browser_choice.picker_cards(window,check_stop,select=(cards,index))
+    if selected==():
+        return None  # No invocation. A failed invocation has an uncertain outcome.
+    if selected is None:
         return False
     candidates=[folder for folder,name in choice["_profiles"] if name==cards[index-1]]
     deadline=time.monotonic()+6
@@ -1303,6 +1306,12 @@ def perform(steps, source, *, chrome=None, completed=None):
                             reply=WindowResult(reply+" I couldn't save the profile choice.",reply.name,reply.window)
             else:
                 reply = execute(step)
+            if step.kind=="portfolio_visits":
+                from backend.portfolio_visits import VisitorReport
+                if not isinstance(reply,VisitorReport):
+                    audit(source,step.kind,"unavailable")
+                    live_learning.record(step,False,source)
+                    return "\n".join([*results,reply])
             if step.kind in ("open","installed"):
                 from backend.live_apps import WindowResult
                 launched[step.value]=reply.window if isinstance(reply,WindowResult) else None
@@ -1311,6 +1320,8 @@ def perform(steps, source, *, chrome=None, completed=None):
             audit(source, step.kind, "completed")
             if completed is not None:
                 completed.append(step.kind)
+        if len(steps)==1 and steps[0].kind=="portfolio_visits" and results:
+            return results[0]
         if results and source == "the local dashboard":
             from backend.live_apps import WindowResult
             last = results[-1]
@@ -1605,6 +1616,14 @@ def routes(remote=False, desktop_handler=None, registered=False, publish=None,fi
                 if chrome and "reply" in chrome:
                     return {"kind":"system",**chrome}
             result = {"kind": "system", "reply": perform(steps, source, chrome=chrome) if chrome else perform(steps,source)}
+            if any(s.kind=="portfolio_visits" for s in steps):
+                result["private"]=True
+                if len(steps)==1:
+                    from backend.portfolio_visits import VisitorReport
+                    reply=result["reply"]
+                    result.update(verified=isinstance(reply,VisitorReport),reply=str(reply))
+                    if result["verified"]:
+                        result["spoken_summary"]=reply.splitlines()[1]
             if not remote and len(steps)==1 and steps[0].kind in {"open","installed"}:
                 from backend.live_apps import WindowResult
                 if not isinstance(result["reply"],dict):
@@ -2979,9 +2998,12 @@ def routes(remote=False, desktop_handler=None, registered=False, publish=None,fi
                     names=choice.pop("_picker_names")
                     if body.conversation_only and not pending and not body.wake_detected and not re.match(
                             r"^(?:hey )?(?:kai|kia|mira|aeris|g)[, ]+",body.text.strip(),re.I):
+                        browser_choice.retire_picker(choice["choice"])
                         return offer("Should I open Chrome?",command)
                     if not desktop.acquire(False):
+                        browser_choice.retire_picker(choice["choice"])
                         raise HTTPException(409,"Desktop busy. Please try again.")
+                    presented=False
                     try:
                         signal("execution")
                         try:
@@ -2990,10 +3012,10 @@ def routes(remote=False, desktop_handler=None, registered=False, publish=None,fi
                             if isinstance(window,WindowResult):
                                 audit(source,"chrome_window","verified")
                                 return dict(kind="system",verified=True,reply=window,private=True)
-                            cards=browser_choice.picker_cards(window,check_stop) if window else ()
+                            cards=browser_choice.picker_cards(window,check_stop,names) if window else ()
                             if window and sorted(cards)!=sorted(names):
                                 return dict(kind="system",private=True,verified=False,
-                                    reply="Chrome’s chooser is open, but I couldn’t match the profile buttons. Please choose in Chrome.")
+                                    reply="I couldn't verify the profile buttons in Chrome. I didn't select a profile.")
                             seen=bool(window and browser_choice.bind_picker(choice["choice"],window,(source,current_phone()),cards))
                         except (OSError,ValueError,ImportError):
                             seen=False
@@ -3011,8 +3033,11 @@ def routes(remote=False, desktop_handler=None, registered=False, publish=None,fi
                         choice.update(reply=status+"\n"+options,
                                       spoken_summary=status,verified=seen,private=True)
                         audit(source,"chrome_picker","verified" if seen else "unverified")
+                        presented=True
                     finally:
                         desktop.release()
+                        if not presented:
+                            browser_choice.retire_picker(choice["choice"])
                 if "reply" in choice:
                     return {"kind":"system", **choice}
                 if "_plan" in choice:
@@ -3049,7 +3074,14 @@ def routes(remote=False, desktop_handler=None, registered=False, publish=None,fi
                     if remote and registered:
                         audit(source, "chrome_profile", "simple_registered")
                     opened = choose_chrome_card(choice) if picker else launch("chrome", choice["folder"])
+                    if picker and opened is None:
+                        signal("verification","unverified")
+                        audit(source,"chrome_profile","stopped")
+                        return {"kind":"system","verified":False,
+                                "reply":"I couldn't verify the current profile button, so I didn't select it. Please choose in Chrome."}
                     reply = f"A new Chrome window opened for your profile {index} request."
+                    if picker:
+                        reply=f"I verified Chrome profile {index} in the browser window."
                     if opened and not remote:
                         from backend.live_apps import launched_result,WindowResult
                         reply=launched_result(reply,"chrome",opened)
@@ -3058,6 +3090,9 @@ def routes(remote=False, desktop_handler=None, registered=False, publish=None,fi
                     signal("verification", "observed" if opened else "unverified")
                     audit(source, "chrome_profile", "window_seen" if opened else "unverified")
                     if not opened:
+                        if picker:
+                            return {"kind":"system","verified":False,
+                                    "reply":f"I tried to select profile {index} but couldn't verify the browser window. I didn't retry."}
                         return {"kind":"system","verified":False,"reply":"I requested profile %s but couldn't verify a new Chrome window for that profile. Did it open?" % index}
                     if not remote:
                         if picker and not browser_choice.dismiss_picker(picker,choice["_cards"],executable("chrome"),opened,check_stop):
@@ -3088,6 +3123,8 @@ def routes(remote=False, desktop_handler=None, registered=False, publish=None,fi
             from backend import generated_art,higgsfield_art
             provider_request=higgsfield_art.parse(command)
             if provider_request:
+                if not higgsfield_art.enabled():
+                    return dict(kind="system",private=True,verified=False,reply=higgsfield_art.BLOCKED)
                 if provider_request=="status":
                     note=("API credentials configured. Account access hasn't been tested." if higgsfield_art.credentials() else higgsfield_art.SETUP)
                     return dict(kind="system",private=True,reply=higgsfield_art.LABEL+". "+note)

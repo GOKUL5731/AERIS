@@ -146,6 +146,7 @@ LABELS = {
     "pick": "Open a document or media file you select",
     "firewall": "Read firewall profile status",
     "health": "Read PC health and disk usage",
+    "portfolio_visits": "Read private portfolio visitor totals",
     "briefing": "Read PC health, open tasks and reminders",
     "note": "Save note",
     "task": "Add task",
@@ -227,6 +228,9 @@ def parse(text, *, allow_editor=True):
         r"^(?:(?:hey )?aeris[, ]+)?(?:(?:could|can|would) you )?(?:please )?", "", text.strip(), flags=re.I
     )
     name = re.sub(r",? please$", "", text.lower().rstrip(" .?!"))
+    from backend import portfolio_visits
+    if filters := portfolio_visits.scope(name):
+        return Step("portfolio_visits", name if filters != ("", "today") else "")
     if monitor:=service_watch.parse(name):
         return Step(*monitor)
     if re.search(r"desktop[.?!]*$",text,re.I):
@@ -679,6 +683,9 @@ def health():
 
 
 def execute(step):
+    if step.kind == "portfolio_visits":
+        from backend.portfolio_visits import report
+        return report(step.value) if step.value else report()
     if step.kind == "health":
         return health()
     if step.kind == "briefing":

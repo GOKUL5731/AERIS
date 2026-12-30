@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 
 
 @dataclass(slots=True)
@@ -11,6 +12,13 @@ class CostDecision:
 
 
 class CostPolicy:
+    @classmethod
+    def from_environment(cls):
+        return cls(
+            allow_paid_usage=os.environ.get("AERIS_ALLOW_PAID_USAGE", "false").lower() in {"1", "true", "yes"},
+            zero_cost_only=os.environ.get("AERIS_ZERO_COST_ONLY", "true").lower() not in {"0", "false", "no"},
+        )
+
     def __init__(self, allow_paid_usage: bool = False, zero_cost_only: bool = True) -> None:
         self.allow_paid_usage = allow_paid_usage
         self.zero_cost_only = zero_cost_only

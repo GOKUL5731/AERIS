@@ -34,6 +34,16 @@ def test_only_valid_pcm_sent_to_transcriber(monkeypatch):
     assert mobile_voice.handle("dictate", json.dumps({"pcm":silence}))==(200,{"text":""})
 
 
+def test_long_transcript_never_becomes_a_partial_command(monkeypatch):
+    raw=json.dumps({"pcm":base64.b64encode(bytes([0,64])*16000).decode()})
+    prefix="Aeris, "+"x"*1993
+    monkeypatch.setattr(live_listen,"transcribe",lambda *_:prefix+" but don't send")
+    status,body=mobile_voice.handle("dictate",raw)
+    assert status==422 and "text" not in body and "too long" in body["detail"]
+    monkeypatch.setattr(live_listen,"transcribe",lambda *_:prefix)
+    assert mobile_voice.handle("dictate",raw)==(200,{"text":prefix})
+
+
 def test_emergency_stop_blocks_voice(monkeypatch):
     def stop():
         raise HTTPException(423,"Paused")

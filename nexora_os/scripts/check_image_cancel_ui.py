@@ -24,7 +24,9 @@ def check(directory):
     shell.SHOpenFolderAndSelectItems=lambda pidl,children,flags:selected.append(Path(shell.SHGetPathFromIDList(pidl).decode("mbcs")))
     art.ROOT=presence.DATA=directory
     release=threading.Event()
+    prompts=[]
     def delayed(prompt):
+        prompts.append(prompt)
         assert release.wait(15)
         buf=io.BytesIO()
         Image.linear_gradient("L").save(buf,"PNG")
@@ -83,6 +85,34 @@ def check(directory):
                 with Image.open(selected[0]) as full,Image.open(selected[1]) as source:
                     assert full.size==(3840,2160) and source.size==(256,256)
                 print("PASS dashboard cancel, independent Windows task, no late files, zoom and both Explorer targets")
+                # Seed a design conversation without sending any chat to a model.
+                def seed(route):
+                    if route.request.post_data_json["text"] in ("Design a silver folding bike","Add a bell"):
+                        route.fulfill(json={"kind":"chat","reply":"Simulated reply with unrelated suggestions.","silent":True})
+                    else:
+                        route.continue_()
+                page.route("**/api/presence/turn",seed)
+                def send(text):
+                    field.fill(text)
+                    with page.expect_response(lambda r:r.url.endswith("/turn")) as reply:
+                        field.press("Enter")
+                    expect(field).to_have_value("")
+                    return reply.value.json()
+                send("Design a silver folding bike")
+                send("Add a bell")
+                count=len(prompts)
+                brief=send("Show me how it looks")["suggestion"]
+                assert "silver folding bike" in brief and "bell" in brief
+                revision=send("Replace silver with bronze")["suggestion"]
+                assert "bronze folding bike" in revision and "silver" not in revision
+                expect(page.locator(".live-suggestion span")).to_have_text(revision)
+                assert len(prompts)==count
+                with page.expect_response(lambda r:r.url.endswith("/turn")) as done:
+                    page.locator(".live-suggestion").get_by_role("button",name="Yes",exact=True).click()
+                assert done.value.json()["verified"] and len(prompts)==count+1
+                assert "bronze folding bike" in prompts[-1] and "bell" in prompts[-1] and "Simulated" not in prompts[-1]
+                expect(page.get_by_role("button",name="Enlarge Generated image")).to_be_visible()
+                print("PASS dashboard design history, review, revision and single approved render")
                 browser.close()
         finally:
             release.set()

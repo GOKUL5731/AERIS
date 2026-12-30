@@ -9,7 +9,6 @@ $RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 Push-Location $RepoRoot
 try {
   $Candidates = @(
-    (Join-Path $RepoRoot '..\.venv\Scripts\python.exe'),
     (Join-Path $RepoRoot 'venv\Scripts\python.exe')
   ) + @(Get-Command python -All -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source)
   $EdgePython = $null

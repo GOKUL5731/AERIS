@@ -39,16 +39,21 @@ class RuntimeAgent:
 
     def run(self, payload: dict[str, Any]) -> dict[str, Any]:
         self.executions += 1
+        self.health_state = "running"
+        try:
+            result = self._execute(payload)
+            if not isinstance(result, dict) or type(result.get("ok")) is not bool:
+                result = {"ok": False, "error": "Agent did not return a confirmed outcome."}
+            self.health_state = "ready" if result["ok"] else "failed"
+            return {**result, "agent_id": self.agent_id}
+        except Exception:
+            self.health_state = "failed"
+            raise
+
+    def _execute(self, payload: dict[str, Any]) -> dict[str, Any]:
         if self._worker:
-            # Workers are bound by the host when it creates an agent. A model or
-            # serialized definition cannot choose an import path or a callable.
-            try:
-                outcome = self._worker(payload)
-                self.health_state = "ready" if outcome.get("ok") else "failed"
-                return {**outcome, "agent_id":self.agent_id}
-            except Exception:
-                self.health_state = "failed"
-                raise
+            # Only workers bound by the host can execute here.
+            return self._worker(payload)
         if self.spec.model == "aeris-local-report":
             from ..live_reports import report
             return {"ok":True, "agent_id":self.agent_id, "action":"local.report",
@@ -100,6 +105,7 @@ class RuntimeAgent:
             "objective": self.spec.objective,
             "health_state": self.health_state,
             "executions": self.executions,
+            "tools": list(self.spec.tools),
             "permissions": list(self.spec.permissions),
         }
 

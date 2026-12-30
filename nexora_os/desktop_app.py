@@ -11,7 +11,7 @@ from pathlib import Path
 PORT = 7474
 URL = f"http://127.0.0.1:{PORT}"
 ROOT = Path(__file__).resolve().parents[1]
-VENV_PY = ROOT / ".venv" / "Scripts" / "python.exe"
+VENV_PY = ROOT / "nexora_os" / "venv" / "Scripts" / "python.exe"
 
 
 def _port_is_open(port: int) -> bool:

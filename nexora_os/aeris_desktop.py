@@ -154,12 +154,12 @@ def desktop_app(port, controls=None, floating=False, initiative=None, token=None
             .replace(
                 "<body>",
                 f'<body data-desktop="{person}" data-mode="{mode}" data-auto="{int(initiative.enabled)}" data-language="{language}" data-register="{register}">',
-            )
+            ), headers={"Cache-Control": "no-store"}
         )
 
     @app.get("/guide.html")
     def guide():
-        return FileResponse(DIST / "guide.html")
+        return FileResponse(DIST / "guide.html", headers={"Cache-Control": "no-store"})
 
     @app.get("/aeris-man.glb")
     def male_model():

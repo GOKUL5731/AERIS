@@ -129,3 +129,76 @@ def test_protected(local):
     Path(str(file)+":Zone.Identifier").write_text("[ZoneTransfer]\nZoneId=3")
     assert "protected view" in ask("Export Word to PDF")["reply"]
     assert not live_projects.ROOT.exists()
+
+
+def test_bad_conversion_digest_never_published(local):
+    with pytest.raises(office_export.ExportError):
+        office_export.publish_pdf(local,"bad",b"broken",{"digest":"0"*64},lambda:None)
+    assert not list(local.iterdir())
+
+
+def test_cancel_before_pdf_commit(local):
+    import hashlib
+    data=b"output"
+    def stop():
+        if any(local.iterdir()):
+            raise InterruptedError("cancelled after staging")
+    with pytest.raises(InterruptedError):
+        office_export.publish_pdf(local,"cancel",data,{"digest":hashlib.sha256(data).hexdigest()},stop)
+    assert not list(local.iterdir())
+
+
+@pytest.mark.parametrize("change",["collision","replaced","short"])
+def test_save_copy_staging_failures(local,change):
+    dest=local/"new.docx"
+    def stop():
+        stage=next(local.glob("*.tmp"),None)
+        if not stage:
+            return
+        if change=="collision":
+            dest.write_bytes(b"existing")
+        elif change=="replaced":
+            stage.rename(local/"moved")
+            stage.write_bytes(b"unrelated")
+        else:
+            stage.write_bytes(b"x")
+    with pytest.raises(ValueError):
+        office_export.save_copy(dest,b"test data",stop)
+    if change=="collision":
+        assert dest.read_bytes()==b"existing"
+    else:
+        assert not dest.exists()
+    if change=="replaced":
+        assert next(local.glob("*.tmp")).read_bytes()==b"unrelated"
+    else:
+        assert not list(local.glob("*.tmp"))
+
+
+@pytest.mark.parametrize("change",["word","draft","none"])
+def test_verify_bundle_at_end(local,monkeypatch,change):
+    import hashlib
+    from types import SimpleNamespace
+    from backend import draft_export,notepad_file
+    pdf=b"conversion"
+    details={"digest":hashlib.sha256(pdf).hexdigest(),"previews":[]}
+    monkeypatch.setattr(office_export,"render_pdf",lambda *args:(pdf,details))
+    monkeypatch.setattr(office_export,"_exports",{})
+    published=[]
+    actual=office_export.publish_pdf
+    def publish(*args):
+        saved=actual(*args)
+        published.append(saved)
+        if change=="word":
+            next(saved[0].parent.glob("*.docx")).write_bytes(b"revised")
+        return saved
+    monkeypatch.setattr(office_export,"publish_pdf",publish)
+    monkeypatch.setattr(notepad_file,"editor_matches",lambda *_:not published or change!="draft")
+    window=SimpleNamespace(current=lambda:True,target=SimpleNamespace(hwnd=1))
+    result=draft_export.publish("original","word and pdf",False,lambda:None,lambda *_:None,window)
+    assert len(published)==1
+    assert result["verified"]==(change=="none")
+    if change!="none":
+        assert "unchanged" not in result["reply"] and not result.get("pdf_token")
+        assert not office_export._exports
+    if change=="word":
+        assert next(published[0][0].parent.glob("*.docx")).read_bytes()==b"revised"

@@ -16,11 +16,16 @@ try:
         p.on("pageerror",lambda e:errors.append(str(e)))
         p.add_init_script("""
           localStorage.setItem('aeris-auto-speak','off')
+          const fakeSub=()=>({
+            toJSON:()=>({endpoint:'https://web.push.apple.com/'+localStorage.fakeDevice,keys:{auth:'a'.repeat(22),p256dh:'a'.repeat(87)}}),
+            unsubscribe:async()=>{delete localStorage.fakeDevice;return true}
+          })
           PushManager.prototype.subscribe=async function(options){
             if(!options.userVisibleOnly||options.applicationServerKey.length!==65)throw Error('Invalid options')
-            return {toJSON:()=>({endpoint:'https://web.push.apple.com/test',keys:{auth:'a'.repeat(22),p256dh:'a'.repeat(87)}})}
+            localStorage.fakeDevice||='test'
+            return fakeSub()
           }
-          PushManager.prototype.getSubscription=async()=>null
+          PushManager.prototype.getSubscription=async()=>localStorage.fakeDevice?fakeSub():null
         """)
         p.on("response",lambda r:print(r.url,r.status) if r.status>=400 else None)
         p.on("console",lambda x:print(x.text[:140]) if x.type=="error" else None)
@@ -61,8 +66,94 @@ try:
         p.locator("#openReminders").click()
         items=p.locator("#reminderRows")
         expect(items).to_contain_text("check the oven")
+        portfolio=p.locator("#portfolioPush")
+        push=p.locator("#pushReminders")
+        failures=["portfolio"]
+        delayed=[]
+        actions=[]
+        def interrupt(route):
+            action=route.request.post_data_json.get("action")
+            actions.append(action)
+            if delayed==["wait"] and action=="portfolio":
+                delayed[0]=route
+                return
+            if failures and route.request.post_data_json.get("action")==failures[0]:
+                failures.pop(0)
+                return route.abort()
+            route.continue_()
+        p.route("**/cloud/reminders",interrupt)
+        portfolio.click()
+        expect(portfolio).to_be_enabled()
+        expect(push).to_have_text("Turn off notifications")
+        expect(portfolio).to_have_attribute("aria-pressed","false")
+        failures.append("list")
+        p.goto(url+"/?reminders=1")
+        expect(p.locator("#reminderStatus")).to_contain_text("Retry")
+        expect(push).to_be_disabled()
+        expect(portfolio).to_be_disabled()
+        assert not failures
+        p.locator("#retryReminders").click()
+        expect(push).to_have_text("Turn off notifications")
+        push.click()
+        expect(p.locator("#reminderStatus")).to_have_text("Notifications disabled.")
+        print("PASS partial opt-in, offline list, retry and restored settings")
         p.locator("#pushReminders").click()
         expect(p.locator("#reminderStatus")).to_have_text("Notifications enabled.")
+        portfolio=p.locator("#portfolioPush")
+        delayed.append("wait")
+        portfolio.click()
+        for _ in range(60):
+            if delayed[0]!="wait":break
+            p.wait_for_timeout(50)
+        assert delayed[0]!="wait",actions
+        before=actions.count("list")
+        p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        p.wait_for_timeout(150)
+        assert actions.count("list")==before,actions
+        expect(p.locator("#reminderTitle")).to_be_disabled()
+        with p.expect_request(lambda r:r.url.endswith("/cloud/reminders") and r.post_data_json["action"]=="list"):
+            delayed.pop().continue_()
+        expect(portfolio).to_be_enabled()
+        expect(portfolio).to_have_attribute("aria-pressed","true")
+        print("PASS foreground refresh waits for in-flight alert change")
+        reconnect=p.locator("#repairAlerts")
+        for state in ["delete localStorage.fakeDevice","localStorage.fakeDevice='replacement'"]:
+            before=actions.count("subscribe")
+            p.evaluate(state)
+            p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+            expect(reconnect).to_be_visible()
+            expect(p.locator("#portfolioHint")).to_contain_text("Reconnect")
+            assert actions.count("subscribe")==before
+            reconnect.click()
+            expect(reconnect).to_be_hidden()
+            expect(portfolio).to_be_enabled()
+            expect(portfolio).to_have_attribute("aria-pressed","true")
+            assert actions.count("subscribe")==before+1
+        print("PASS missing and replaced subscriptions require explicit reconnection")
+        def simulated_acceptances(route):
+            response=route.fetch()
+            payload=response.json()
+            payload["acceptedBySite"]={"aws":1704067200000,"firebase":1704153600000}
+            route.fulfill(response=response,json=payload)
+        p.route("**/cloud/reminders",simulated_acceptances,times=1)
+        p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        hint=p.locator("#portfolioHint")
+        expect(hint).to_contain_text("AWS ·")
+        expect(hint).to_contain_text("Firebase ·")
+        expect(hint).to_contain_text("delivery is unconfirmed")
+        print("PASS independent AWS and Firebase acceptance display with simulated times")
+        p.goto(url+"/?reminders=1")
+        expect(portfolio).to_have_attribute("aria-pressed","true")
+        portfolio.click()
+        expect(portfolio).to_have_attribute("aria-pressed","false")
+        expect(p.locator("#pushReminders")).to_have_text("Turn off notifications")
+        print("PASS portfolio opt-in, reload and independent opt-out with desktop disconnected")
+        p.evaluate("delete localStorage.fakeDevice; document.dispatchEvent(new Event('visibilitychange'))")
+        expect(reconnect).to_have_text("Reconnect notifications")
+        reconnect.click()
+        expect(reconnect).to_be_hidden()
+        expect(portfolio).to_have_attribute("aria-pressed","false")
+        print("PASS notification recovery preserves portfolio opt-out")
         p.locator("#pushReminders").click()
         expect(p.locator("#reminderStatus")).to_have_text("Notifications disabled.")
         p.locator("#reminderTitle").fill("Read <b>chapter</b>")

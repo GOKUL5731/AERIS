@@ -41,10 +41,7 @@ class ProviderManager:
         self.state_dir = state_dir
         self.state_dir.mkdir(exist_ok=True)
         self.vault = CredentialVault()
-        self.cost_policy = CostPolicy(
-            allow_paid_usage=os.environ.get("AERIS_ALLOW_PAID_USAGE", "false").lower() in {"1", "true", "yes"},
-            zero_cost_only=os.environ.get("AERIS_ZERO_COST_ONLY", "true").lower() not in {"0", "false", "no"},
-        )
+        self.cost_policy = CostPolicy.from_environment()
         self.adapters = {
             "LOCAL_COMPATIBLE": LocalCompatibleProvider(),
             "LOCAL_HF_VISION": LocalHuggingFaceVisionProvider(),

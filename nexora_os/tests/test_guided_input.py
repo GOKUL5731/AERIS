@@ -15,6 +15,9 @@ pytestmark=pytest.mark.skipif(os.name!="nt",reason="Windows accessibility interf
     ('On this page, enter "Books and Tools" into the Category field',"field","Category","Books and Tools"),
     ('In Billing, highlight the Office text box',"point","Office",""),
     ('Point to the Preview button in Studio',"point_control","Preview",""),
+    ("Point to the Submit button in Survey. Don't click it.","point_control","Submit",""),
+    ("In Mail, highlight the Send button without clicking anything","point_control","Send",""),
+    ("Show me the Delete button in Studio","point_control","Delete",""),
     ('Click in Notepad.',"field","",""),
     ('Use the mouse to click the Preview button in Studio',"click_control","Preview",""),
     ('In Studio, use your pointer to click on the Preview button',"click_control","Preview",""),
@@ -36,10 +39,22 @@ def test_plans(prompt,kind,label,value):
     "Put my clipboard into the City field in Survey",
     "Fill in the field in Survey with Paris",
     "Don't fill the name field in Survey with River",
+    "Click the Preview button in Studio without clicking it",
+    "Show me the Preview button in Studio and click it. Don't click it.",
 ])
 def test_fill_requires_unambiguous_literal(prompt):
     assert g.parse(prompt) is None
 
+
+@pytest.mark.parametrize("label",["Send","Submit","Delete","Delete account","Publish"])
+def test_pointing_is_not_permission_to_click(label,monkeypatch):
+    from backend import app_work
+    monkeypatch.setattr(app_work,"find_windows",lambda *a:pytest.fail("Must stop before focus"))
+    for phrase in [f"Click the {label} button in Studio",f"Highlight the {label} button in Studio and click it"]:
+        plan=g.parse(phrase)
+        assert plan.kind=="click_control"
+        refused=g.choose(plan,lambda:None,lambda *_:True)
+        assert not refused["verified"] and "manual" in refused["reply"]
 
 @pytest.mark.parametrize("frames,expected",[
     ([None,1,1],1),([1,2,3,3],3),([1,None,1,1],None),([1,"duplicate",1],None),
@@ -66,7 +81,7 @@ def test_observe_before_input(monkeypatch,frames,expected):
     result=g.observe_control(None,123,g.InputPlan("Map","field","Destination"),lambda:ready[0],lambda:None)
     assert (result[2][0] if result else None)==expected
 
-@pytest.mark.parametrize("case",["ok","point","decline","covered","readonly","password","duplicate","filled","selected","lost","changed","wrong","moved","renamed","interrupt","toggle","button","role","follow","replaced","unfocused","late_title","newdraft","prior_status","new_status","negative_status","hover_duplicate","focus_duplicate","detached","reset_tree","relabel"])
+@pytest.mark.parametrize("case",["ok","point","decline","covered","readonly","password","duplicate","filled","selected","lost","changed","wrong","moved","renamed","interrupt","toggle","button","role","follow","replaced","unfocused","late_title","newdraft","prior_status","new_status","negative_status","hover_status","focus_loss_status","hover_duplicate","focus_duplicate","detached","reset_tree","relabel"])
 def test_guards(monkeypatch,case):
     import win32api as api,win32gui as gui,win32process as proc,uiautomation as ui
     from backend import desktop_context as desktop,field_guide
@@ -124,13 +139,31 @@ def test_guards(monkeypatch,case):
     patch(proc,GetWindowThreadProcessId=lambda h:(1,target.pid))
     patch(ui,ControlFromHandle=lambda h:app,ControlFromPoint=lambda *p:other if case=="covered" else city,ControlsAreSame=lambda a,b:a is b)
     patch(native_pointer,click_once=click)
-    patch(g,send_text=type_text,wait_for=lambda fn,*args:fn())
+    # Exercise the actual polling loops without depending on Windows scheduling.
+    clock=NS(now=0.)
+    patch(g,send_text=type_text,time=NS(monotonic=lambda:clock.now,
+        sleep=lambda delay:setattr(clock,"now",clock.now+delay)))
     patch(field_guide,show=lambda rect,label,man,valid,*a,**kw:(valid(),True))
+    if case=="point":
+        city.ControlTypeName="ButtonControl"
+        city.Name="Submit"
+        guide=g.parse("In Survey, point to the Submit button without clicking it")
+        result=g.interact(target,guide,lambda:None,lambda *_:pytest.fail("Pointing asked for input"))
+        assert result["verified"] and not events
+        city.Name="City"
+        city.ControlTypeName="EditControl"
     if case.endswith("_status"):
         from backend import control_context,app_continuation
         patch(app_continuation.Window,current=lambda window:window.target==target)
+        handles=iter([99])
         def walk(*args,**kwargs):
-            done=case=="prior_status" or case=="new_status" and "click" in events
+            done=(case=="prior_status" or case=="new_status" and "click" in events
+                  or case=="hover_status" and "move" in events)
+            if case=="focus_loss_status" and "click" in events:
+                # Focus returns on the next poll. The interrupted observation
+                # must already have terminated by then.
+                patch(gui,GetForegroundWindow=lambda:next(handles,21))
+                done=True
             yield element("Ready" if done else "Not ready","TextControl"),1
         patch(ui,WalkControl=walk)
         if case=="new_status":
@@ -141,7 +174,7 @@ def test_guards(monkeypatch,case):
             plan,_=control_context.resolve(mark["control_ref"],control_context.instruction("click it and check for Ready"),"man")
         result=g.interact(target,plan,lambda:None,lambda *_:True)
         assert result["verified"]==(case=="new_status")
-        assert events==([] if case=="prior_status" else ["move","click"])
+        assert events=={"prior_status":[],"hover_status":["move"]}.get(case,["move","click"])
         return
     if case in ("follow","replaced","unfocused","late_title","newdraft"):
         from backend import control_context,app_continuation
@@ -178,6 +211,38 @@ def test_guards(monkeypatch,case):
     assert events==(["move","click","Oslo"] if case in ("ok","wrong","reset_tree","relabel") else
                     ["move","click"] if case in ("lost","changed","toggle","button","focus_duplicate","detached") else
                     ["move"] if case in ("moved","renamed","interrupt","hover_duplicate") else [])
+
+
+def test_web_button_inside_document_and_duplicate(monkeypatch):
+    from backend import control_worker
+    monkeypatch.setattr(control_worker,"visible",lambda c:True)
+    def node(role,*children):
+        return NS(ProcessId=1,IsPassword=False,IsEnabled=True,ControlTypeName=role,
+                  Name="Preview",GetChildren=lambda:list(children))
+    plan=g.parse("Click the Preview button in Chrome")
+    button=node("ButtonControl")
+    doc=node("DocumentControl",node("GroupControl",button))
+    assert g.locate(node("WindowControl",doc),1,plan) is button
+    with pytest.raises(g.AmbiguousControl):
+        g.locate(node("WindowControl",doc,node("ButtonControl")),1,plan,stop=lambda:None)
+    doc.IsPassword=True
+    assert g.locate(node("WindowControl",doc),1,plan) is None
+
+
+def test_deep_uninspected_branch_cannot_prove_unique(monkeypatch):
+    from backend import control_worker
+    monkeypatch.setattr(control_worker,"visible",lambda c:True)
+    def node(role,*children):
+        return NS(ProcessId=1,IsPassword=False,IsEnabled=True,ControlTypeName=role,
+                  Name="Email",GetChildren=lambda:list(children))
+    plan=g.InputPlan("survey","field","Email")
+    hidden=node("EditControl")
+    for _ in range(18):
+        hidden=node("PaneControl",hidden)
+    root=node("WindowControl",node("EditControl"),hidden)
+    assert g.locate(root,1,plan) is None
+    with pytest.raises(g.AmbiguousControl):
+        g.locate(root,1,plan,stop=lambda:None)
 
 
 @pytest.mark.parametrize("prompt",[

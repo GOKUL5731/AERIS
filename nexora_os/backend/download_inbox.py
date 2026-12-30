@@ -240,11 +240,13 @@ def export(request, token, stop, signal):
             if reparse(watch.DOWNLOADS) or identity((None,path,path.lstat()))!=expected:
                 raise office_export.ExportError("The source changed. Ask for a fresh list.")
         if request.summary_formats:
-            if hashlib.sha256(watch.document_bytes(path)).hexdigest()!=state.digest:
-                return reply("The document changed. Ask for a fresh summary.")
-            check_source()
+            def check_summary():
+                check_source()
+                if hashlib.sha256(watch.document_bytes(path)).hexdigest()!=state.digest:
+                    raise office_export.ExportError("The document changed. Ask for a fresh summary.")
+                check_source()
             result = draft_export.publish(state.summary,request.summary_formats,request.desktop,
-                                          stop,signal,title="Aeris summary")
+                                          stop,signal,title="Aeris summary",check_source=check_summary)
             return dict(result,download_ref=token)
         if path.suffix.lower()==".pdf":
             return reply("This file is already a PDF. You can ask me to save its summary separately.",token=token)

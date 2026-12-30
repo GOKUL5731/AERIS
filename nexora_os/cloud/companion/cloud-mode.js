@@ -263,12 +263,27 @@ export function wav(pcm){
   return base64(data)
 }
 
+export function allocationSpent(error){
+  return Number(error?.code)===4006||/^(?:AIError:\s*)?4006\b|used up your daily free allocation/i.test(String(error?.message||''))
+}
+
+async function saveLimit(storage,started){
+  await storage.transaction(async txn=>{
+    const usage=await txn.get('daily')
+    if(usage?.today===started){
+      usage.exhausted=true
+      await txn.put('daily',usage)
+    }
+  })
+  return {...throttled(),limit:'daily',detail:'Daily cloud AI allowance used. It resets at 00:00 UTC. Cloud tasks still work.'}
+}
+
 async function reserve(storage,op){
   return storage.transaction(async txn=>{
     const today=Math.floor(Date.now()/day)
     let usage=await txn.get('daily')
     if(usage?.today!==today)usage={today,turn:0,speak:0,dictate:0}
-    if(usage[op]>={turn:32,speak:40,dictate:60}[op])return false
+    if(usage.exhausted||usage[op]>={turn:32,speak:40,dictate:60}[op])return false
     usage[op]++
     await txn.put('daily',usage)
     return true
@@ -344,9 +359,31 @@ async function agendaReply(storage,hash,view,zone){
   return {...textReply(spoken),reply,agenda:details,private:true}
 }
 
+export const throttled=()=>({error:429,detail:'Cloud AI usage limit reached. Try again later. Cloud tasks are still available.'})
+
+export function checkedResult(result){
+  if(result instanceof Response&&!result.ok)throw Object.assign(Error('Provider rejected request'),{status:result.status})
+  return result
+}
+
+async function speechBytes(result){
+  const encoded=typeof result==='string'?result:result?.audio
+  const failure={error:502,detail:'Cloud speech returned invalid audio. You can still read the reply.'}
+  try{
+    const mp3=typeof encoded==='string'?encoded:
+      base64(new Uint8Array(await (result instanceof Response?result:new Response(result)).arrayBuffer()))
+    if(mp3.length<100||mp3.length>8*1024*1024)return failure
+    const raw=atob(mp3)
+    // Accept an ID3 header or an MPEG frame sync. The phone still decodes the clip.
+    if(!raw.startsWith('ID3')&&!(raw.charCodeAt(0)===255&&(raw.charCodeAt(1)&224)===224))return failure
+    return {mp3,cloud:true}
+  }catch{return failure}
+}
+
 export async function runCloud(storage,ai,hash,op,data){
   if(op==='session')return {paired:true,cloud:true}
   const text=typeof data?.text==='string'?data.text.trim():''
+  let audio
   if(op==='turn'){
     if(!text||text.length>2000)return {error:422,detail:'Enter up to 2,000 characters.'}
     if(/^(?:(?:hey )?(?:kai|kia|mira|aeris|g)[, ]+)?(?:(?:can|could|would) you )?(?:please )?(?:(?:start|run) (?:routine\b|[a-z0-9 -]+ routine\b)|(?:show|check) routine status\b)/i.test(text))
@@ -367,18 +404,20 @@ export async function runCloud(storage,ai,hash,op,data){
     if(!text||text.length>500)return {error:422,detail:'Use up to 500 characters for speech.'}
   }else if(op==='dictate'){
     if(typeof data?.pcm!=='string'||data.pcm.length>512000)return {error:422,detail:'Invalid clip.'}
+    try{audio=wav(data.pcm)}catch{return {error:422,detail:'Invalid clip. Please record again.'}}
   }else return {error:503,detail:'This action needs your PC online.'}
-  if(!ai||!await reserve(storage,op))return {error:429,detail:'Cloud AI daily limit reached. Cloud tasks are still available.'}
+  if(!ai)return {error:503,detail:'Cloud AI is unavailable. Cloud tasks are still available.'}
+  const started=Math.floor(Date.now()/day)
+  if(!await reserve(storage,op))return {error:429,limit:'daily',detail:'Daily cloud AI allowance used. It resets at 00:00 UTC. Cloud tasks still work.'}
   try{
     if(op==='dictate'){
-      const result=await ai.run('@cf/openai/whisper-large-v3-turbo',{audio:wav(data.pcm),vad_filter:true,...(data.language==='english'?{language:'en'}:{})})
-      return {text:result.text||'',cloud:true}
+      const result=checkedResult(await ai.run('@cf/openai/whisper-large-v3-turbo',{audio,vad_filter:true,...(data.language==='english'?{language:'en'}:{})}))
+      if(typeof result?.text!=='string')return {error:502,detail:'Invalid transcription. Please repeat.'}
+      return {text:result.text,cloud:true}
     }
     if(op==='speak'){
-      const result=await ai.run('@cf/deepgram/aura-2-en',{text,speaker:data.person==='man'?'apollo':'athena',encoding:'mp3'})
-      const mp3=typeof result==='string'?result:typeof result?.audio==='string'?result.audio:base64(new Uint8Array(await new Response(result).arrayBuffer()))
-      if(mp3.length<100)throw Error()
-      return {mp3,cloud:true}
+      const result=checkedResult(await ai.run('@cf/deepgram/aura-2-en',{text,speaker:data.person==='man'?'apollo':'athena',encoding:'mp3'}))
+      return speechBytes(result)
     }
     const history=(Array.isArray(data.history)?data.history:[]).slice(-4)
       .filter(m=>['user','assistant'].includes(m?.role)&&typeof m.content==='string')
@@ -407,7 +446,11 @@ export async function runCloud(storage,ai,hash,op,data){
         return textReply('Which part of your cloud agenda should I check? Try today, tomorrow morning or next.')
     }
     return answer
-  }catch{return {error:503,detail:'Cloud '+(op==='turn'?'AI':'audio')+' is unavailable. Try again or use cloud tasks.'}}
+  }catch(error){
+    if(allocationSpent(error))return saveLimit(storage,started)
+    if(Number(error?.status)===429)return throttled()
+    return {error:503,detail:'Cloud '+(op==='turn'?'AI':'audio')+' is unavailable. Try again or use cloud tasks.'}
+  }
 }
 
 
@@ -415,16 +458,22 @@ export async function generateText(storage,ai,messages,voice=false,reserved=fals
     if(!ai)return {error:503}
     const failures=[]
     for(const [index,model] of ['@cf/mistralai/mistral-small-3.1-24b-instruct','@cf/meta/llama-3.3-70b-instruct-fp8-fast'].entries()){
-      if((index || !reserved) && !await reserve(storage,"turn"))break
+      const started=Math.floor(Date.now()/day)
+      if((index || !reserved) && !await reserve(storage,"turn")){
+        if(index)break // Preserve the initial provider failure if no retry budget remains.
+        return {...throttled(),limit:'daily'}
+      }
       try{
         const result=await ai.run(model,{messages,max_tokens:voice?160:400,stream:index===1})
-        const output=await chatOutput(result)
+        const output=await chatOutput(checkedResult(result))
         if(typeof output==='string'&&output.trim())return {...textReply(output.trim()),model}
         failures.push('empty')
       }catch(error){
+        if(allocationSpent(error))return saveLimit(storage,started)
         const reason=String(error?.message||'')
         failures.push(reason.match(/\b\d{3,5}\b/)?.[0]||(/terms|agreement/i.test(reason)?'terms':/timeout/i.test(reason)?'timeout':/model/i.test(reason)?'model':'unavailable'))
-        if([400,401,403,429].includes(error?.status))break
+        if(Number(error?.status)===429)return throttled()
+        if([400,401,403].includes(Number(error?.status)))break
       }
     }
     return {error:503,detail:'Cloud AI unavailable ('+failures.join(', ')+'). Cloud tasks still work.'}

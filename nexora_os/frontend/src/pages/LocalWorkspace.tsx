@@ -1,6 +1,6 @@
 import RoutingReview from './RoutingReview'
 import ServerControls from './ServerControls'
-import {useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {ArrowUpRight, RefreshCw, Monitor, Code2, ScanEye, Cpu, Plug, X} from 'lucide-react'
 import {Link} from 'react-router-dom'
@@ -13,8 +13,8 @@ const panels={
  improvement:{title:'Self-improvement',icon:Cpu,info:'Train and evaluate candidates on verified outcomes',actions:['Show learning status','Train local candidates']},
 }
 type Panel=keyof typeof panels
-async function read(url:string,data?:object){
- const res=await fetch('/api/'+url,data?{method:'POST',headers:{'Content-Type':'application/json','X-Aeris':'live'},body:JSON.stringify(data)}:{})
+async function read(url:string,data?:object,signal?:AbortSignal){
+ const res=await fetch('/api/'+url,data?{signal,method:'POST',headers:{'Content-Type':'application/json','X-Aeris':'live'},body:JSON.stringify(data)}:{})
  const body=await res.json()
  if(!res.ok)throw Error(typeof body.detail==='string'?body.detail:body.reason||'Could not complete request')
  return body
@@ -26,6 +26,21 @@ export default function LocalWorkspace({panel}:{panel:Panel}){
  const [busy,setBusy]=useState('')
  const [image,setImage]=useState('')
  const [command,setCommand]=useState('')
+ const preview=useRef<AbortController|null>(null)
+ const [capturing,setCapturing]=useState(false)
+ useEffect(()=>()=>{
+  preview.current?.abort()
+  preview.current=null
+ },[])
+ function clearPreview(){
+  const pending=preview.current
+  preview.current=null
+  pending?.abort()
+  setCapturing(false)
+  setImage('')
+  if(pending){setBusy('');setReply('Preview dismissed.')}
+  else if(reply.startsWith('Captured once'))setReply('')
+ }
  const path=panel==='mcp'?'mcp/local':panel==='improvement'?'neural/status':'diagnostics'
  const query=useQuery({queryKey:['localWorkspace',path],queryFn:()=>read(path),retry:false,refetchInterval:panel==='twin'?5000:false})
  const review=useQuery({queryKey:['routingReview'],queryFn:()=>read('models/local-chat'),enabled:panel==='improvement',retry:false,refetchInterval:panel==='improvement'&&!busy?30000:false})
@@ -37,19 +52,40 @@ export default function LocalWorkspace({panel}:{panel:Panel}){
  async function run(task:string,capture=false){
   if(!task.trim()||busy)return
   setBusy(task);setReply('');setError('')
+  const controller=capture?new AbortController():null
   try{
-   if(capture){
+   if(controller){
+    preview.current=controller
+    setCapturing(true)
     setImage('')
-    const value=await read('desktop/preview',{})
-    setImage('data:image/jpeg;base64,'+value.image)
+    const value=await read('desktop/preview',{},controller.signal)
+    if(controller.signal.aborted)return
+    if(value?.ok===false||typeof value?.image!=='string'||!value.image)
+     throw Error(value?.error||'No desktop image was returned.')
+    const decoded=new Image()
+    decoded.src='data:image/jpeg;base64,'+value.image
+    try{await decoded.decode()}catch{throw Error('The desktop image could not be displayed.')}
+    if(controller.signal.aborted)return
+    if(decoded.naturalWidth!==value.width||decoded.naturalHeight!==value.height)
+     throw Error('The desktop image dimensions could not be verified.')
+    setImage(decoded.src)
     setReply('Captured once · '+value.width+' × '+value.height)
    }else{
     const turn=await read('presence/turn',{text:task})
+    if(!turn?.reply)throw Error(turn?.error||'Aeris returned no response.')
     setReply(turn.reply);setCommand('')
     if(panel==='mcp'||panel==='improvement')await query.refetch()
     if(panel==='improvement')await review.refetch()
    }
-  }catch(e){setError(e instanceof Error?e.message:'Request failed')}finally{setBusy('')}
+  }catch(e){
+   if(!controller?.signal.aborted)setError(e instanceof Error?e.message:'Request failed')
+  }finally{
+   if(!controller||preview.current===controller){
+    preview.current=null
+    setCapturing(false)
+    setBusy('')
+   }
+  }
  }
  return <div className="local-work">
   <header><Icon size={26}/><div><h1>{title}</h1><p>{info}</p></div>
@@ -75,7 +111,7 @@ export default function LocalWorkspace({panel}:{panel:Panel}){
   {desktop&&<section><h2>Desktop preview</h2><p>Capture takes one screenshot immediately. Visible private information may appear here until you clear the preview or leave.</p>
    {image&&<img alt="One-time desktop preview" src={image}/>}
    <button disabled={!!busy} onClick={()=>run('Capture screen',true)}>Capture screen <ScanEye size={16}/></button>
-   {image&&<button onClick={()=>{setImage('');setReply('')}}>Clear preview <X size={16}/></button>}
+   {(image||capturing)&&<button onClick={clearPreview}>{capturing?'Dismiss preview':'Clear preview'} <X size={16}/></button>}
    {panel==='twin'&&<p>For remote control, use the paired mobile dashboard. Manage registrations from the Windows tray.</p>}
   </section>}
   {panel==='mcp'?<ServerControls servers={data?.servers||[]} run={run} busy={!!busy}/>:<section><h2>Actions</h2>

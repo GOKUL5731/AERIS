@@ -147,3 +147,113 @@ def test_native_plan_has_no_subject_template():
 def test_invalid_native_proposal_is_blocked(stroke):
     with pytest.raises(ValueError):
         validate_strokes({'strokes': [stroke]}, ['Red'])
+
+def test_new_canvas_guard_detects_single_pixel_and_clipped_canvas():
+    from nexora_os.backend.computer.native_drawing import _check_blank_canvas
+    window = dict(left=-200, top=0, right=0, bottom=200)
+    canvas = dict(window, automation_id="image", top=50)
+    frame = Image.new("RGB", (400, 400), "white")
+    _check_blank_canvas(window, [canvas], frame)
+    frame.putpixel((211, 300), (254, 255, 255))
+    with pytest.raises(ValueError):
+        _check_blank_canvas(window, [canvas], frame)
+    with pytest.raises(ValueError):
+        _check_blank_canvas(window, [dict(canvas, right=1)], Image.new("RGB", frame.size, "white"))
+
+
+def test_same_app_is_not_the_same_window():
+    from nexora_os.backend.computer.native_drawing import _check_paint_target
+    window = dict(ok=True, native_handle=12, pid=42, process="mspaint", process_started=100)
+    _check_paint_target(window, window)
+    for change in (dict(native_handle=15), dict(pid=41), dict(process_started=105),
+                   dict(process="other"), dict(ok=False)):
+        with pytest.raises(ValueError):
+            _check_paint_target(window, dict(window, **change))
+
+
+@pytest.mark.parametrize("extra", [[], [12, 13]])
+def test_no_existing_canvas_fallback_or_duplicate_launch(monkeypatch, tmp_path, extra):
+    import asyncio
+    import sys
+    from types import SimpleNamespace
+    from nexora_os.backend.computer import native_drawing as drawing
+    launches = []
+    async def fast_sleep(_):
+        pass
+    def forbidden(*args, **kwargs):
+        pytest.fail("Attempted to access an existing or ambiguous canvas")
+    rows = [dict(native_handle=n, pid=11, process="mspaint") for n in [10, *extra]]
+    rows.append(dict(native_handle=20, pid=18, process="chrome", name="Paint"))
+    monkeypatch.setitem(sys.modules, "edge_agent", SimpleNamespace(
+        visible_window_candidates=lambda _: rows, window_snapshot=forbidden,
+        visible_controls_with_bounds=forbidden, _safe_perceive_window=forbidden))
+    monkeypatch.setattr(drawing, "subprocess", SimpleNamespace(Popen=launches.append))
+    monkeypatch.setattr(drawing, "shutil", SimpleNamespace(which=lambda _: "test-paint"))
+    monkeypatch.setattr(drawing, "asyncio", SimpleNamespace(sleep=fast_sleep, to_thread=asyncio.to_thread))
+    monkeypatch.setattr(drawing, "_existing_handles", lambda: {10})
+    monkeypatch.setattr(drawing, "load_local_reference_image", lambda _: {})
+    result = asyncio.run(drawing.draw_in_paint("sketch", None, tmp_path, reference_image_path="test"))
+    assert not result["ok"] and "one new Paint window" in result["error"]
+    assert launches == [["test-paint"]]
+
+
+def test_rotated_ellipse_cannot_leave_canvas():
+    stroke = dict(type="ellipse", color="Red", points=[[.03, .15], [.12, .85]], rotation=90)
+    with pytest.raises(ValueError, match="outside"):
+        validate_strokes({"strokes": [stroke]}, ["Red"])
+
+
+@pytest.mark.parametrize("mode", ["drawing", "wrong_shape", "blank", "moved", "duplicate", "disc_only"])
+def test_paint_verification_end_to_end(tmp_path, monkeypatch, mode):
+    import asyncio
+    import json
+    import sys
+    from types import SimpleNamespace as NS
+    from nexora_os.backend.computer import native_drawing as drawing
+
+    path = tmp_path / "reference.png"
+    reference = Image.new("RGB", (240, 240), "white")
+    ImageDraw.Draw(reference).ellipse((96, 96, 144, 144), fill=(255, 201, 14))
+    reference.save(path)
+    frame = Image.new("RGB", (800, 480), "white")
+    rect = dict(left=0, top=0, right=800, bottom=480)
+    window = dict(rect, ok=True, native_handle=88, pid=500, process="mspaint")
+    canvas = dict(rect, automation_id="image")
+    palette = ["White", "Light gray", "Gold", "Yellow", "Orange", "Brown"]
+    rows = [canvas, dict(rect, name="Colors", role="GroupControl")]
+    rows.extend(dict(rect, name=color, role="ListItemControl") for color in palette)
+    if mode == "duplicate":
+        rows.append(canvas)
+    snapshots = iter([window, dict(window, left=12) if mode == "moved" else window])
+    monkeypatch.setitem(sys.modules, "edge_agent", NS(
+        visible_window_candidates=lambda _: [window],
+        active_window_snapshot=lambda: next(snapshots),
+        visible_controls_with_bounds=lambda *_: dict(ok=True, controls=rows),
+        _safe_perceive_window=lambda *a, **kw: (dict(ok=True), frame)))
+    monkeypatch.setattr(drawing, "subprocess", NS(Popen=lambda _: None))
+    monkeypatch.setattr(drawing, "shutil", NS(which=lambda _: "fake"))
+    monkeypatch.setattr(drawing, "_existing_handles", lambda: {77})
+
+    def simulate(target, scene, check):
+        assert target == window
+        draw = ImageDraw.Draw(frame)
+        if mode == "wrong_shape":
+            draw.rectangle((100, 20, 180, 150), fill=(255, 201, 14))
+        elif mode != "blank":
+            for stroke in scene["strokes"][-2 if mode == "disc_only" else 0:]:
+                points, _ = drawing._stroke_geometry(stroke, scene, *frame.size)
+                draw.polygon([(round(x*800), round(y*480)) for x, y in points],
+                             fill=drawing.PAINT_COLOR_RGB[stroke["color"].lower()],
+                             outline=drawing.PAINT_COLOR_RGB[stroke.get("outline_color", stroke["color"]).lower()])
+        return [{"input_executed": True} for _ in scene["strokes"]]
+
+    monkeypatch.setattr(drawing, "execute_strokes", simulate)
+    result = asyncio.run(drawing.draw_in_paint("draw this daisy", None, tmp_path,
+                                                reference_image_path=path))
+    assert result["ok"] == (mode == "drawing"), result
+    reports = list(tmp_path.glob("*.verified.json"))
+    assert len(reports) == int(mode == "drawing")
+    if reports:
+        evidence = json.loads(reports[0].read_text())["evidence"]
+        assert evidence["knowledge_basis"] == "owner_supplied"
+        assert evidence["flower_geometry_check"]

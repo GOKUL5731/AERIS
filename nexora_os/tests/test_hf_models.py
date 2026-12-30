@@ -18,14 +18,35 @@ def turn(monkeypatch,tmp_path):
     return presence.routes().routes[0].endpoint
 
 
+@pytest.fixture
+def paid_opt_in(monkeypatch):
+    monkeypatch.setenv("AERIS_ZERO_COST_ONLY","0")
+    monkeypatch.setenv("AERIS_ALLOW_PAID_USAGE","1")
+
+
+@pytest.mark.parametrize("zero,allow",[(None,None),("1","1"),("0","0"),("true","0"),("unknown","yes")])
+def test_free_only_blocks_estimates_and_generation(turn,monkeypatch,zero,allow):
+    for name,value in (("AERIS_ZERO_COST_ONLY",zero),("AERIS_ALLOW_PAID_USAGE",allow)):
+        if value is None:
+            monkeypatch.delenv(name,raising=False)
+        else:
+            monkeypatch.setenv(name,value)
+    monkeypatch.setattr(hf,"credentials",lambda:pytest.fail("unexpected credential access"))
+    monkeypatch.setattr(httpx,"Client",lambda **kw:pytest.fail("unexpected network access"))
+    for text in ("Higgsfield status","use Higgsfield to create a photo of a forest"):
+        result=turn(presence.Conversation(text=text))
+        assert "free-only" in result["reply"] and not result.get("suggestion")
+    assert not hf.render(("forest",False),None,None,"",None)["verified"]
+
+
 @pytest.mark.parametrize("line",["Higsfield status","generate an image of a lake using Higgsfield",
                                 "use Higgsfield to generate an image of a lake"])
-def test_missing_keys(turn,line):
+def test_missing_keys(turn,line,paid_opt_in):
     assert "HF_API_KEY_ID" in turn(presence.Conversation(text=line))["reply"]
 
 
 @pytest.mark.parametrize("decision",[True,False,"bad","cancel"])
-def test_paid_request(turn,monkeypatch,decision):
+def test_paid_request(turn,monkeypatch,decision,paid_opt_in):
     calls=[]
     request_id=str(uuid4())
     monkeypatch.setenv("HF_API_KEY_ID","test-id")

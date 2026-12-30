@@ -95,3 +95,12 @@ target/
 local.properties
 google-services.json
 extension.config.json
+
+# Local Aeris state and staged desktop builds
+.g/
+.codex/
+nexora_os/frontend/.aeris-build.*
+nexora_os/frontend/.aeris-stage-*/
+*.dpapi
+.dev.vars*
+.firebase/

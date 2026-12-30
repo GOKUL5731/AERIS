@@ -74,6 +74,52 @@ def test_design_revisions(turn,monkeypatch):
     assert edit("17 times 23? just the answer")["reply"]=="391"
 
 
+@pytest.mark.parametrize("line",[
+    "Show me how it looks", "Can you render it in 4K?", "Make that into an image",
+    "Show a 3D mock-up of it", "give me the finished product image",
+    "Create a picture of that design", "Turn this concept into a realistic image",
+])
+def test_multi_edit_brief(turn,monkeypatch,line):
+    monkeypatch.setattr(art,"request_image",lambda *_:pytest.fail("unreviewed request"))
+    history=[dict(role="user",content=text) for text in (
+        "Design a navy bicycle","Add a bell","Replace navy with red","Make it 4K")]
+    result=turn(presence.Conversation(text=line,history=history))
+    proposed=result.get("suggestion","")
+    assert "red bicycle" in proposed and "bell" in proposed and "navy" not in proposed
+    assert proposed.startswith("Generate a 4K image") and proposed.count(art._STYLE)==1
+
+
+@pytest.mark.parametrize("line",["make that into an image","generate an image of it","render it in 4k"])
+def test_no_guess_without_visible_brief(turn,monkeypatch,line):
+    monkeypatch.setattr(art,"request_image",lambda *_:pytest.fail("ambiguous cloud request"))
+    history=[dict(role="user",content="Design a laptop stand")]
+    result=turn(presence.Conversation(text=line,history=history,last_reply_visible=False))
+    assert not result.get("suggestion") and not result["verified"]
+
+
+def test_private_and_unrelated_edits_are_not_image_context(turn,monkeypatch):
+    monkeypatch.setattr(art,"request_image",lambda *_:pytest.fail("unexpected upload"))
+    for text in ("Add a task to buy shoes","Add my email address","Remove my calendar",
+                 "Replace absent with wood","Use my private notes","Add 2 and 9"):
+        history=[dict(role="user",content=s) for s in ("Design a medal",text)]
+        result=turn(presence.Conversation(text="Show the final design image",history=history))
+        assert not result.get("suggestion"),text
+
+
+@pytest.mark.parametrize("status,phrase",[(403,"connector"),(413,"too large"),(429,"limit"),(503,"unavailable")])
+def test_service_rejection(turn,monkeypatch,tmp_path,status,phrase):
+    import httpx
+    calls=[]
+    def reject(prompt):
+        calls.append(prompt)
+        httpx.Response(status,request=httpx.Request("POST","https://example.org/desktop/image"),
+                       text="internal provider message").raise_for_status()
+    monkeypatch.setattr(art,"request_image",reject)
+    result=turn(presence.Conversation(text="Generate an image of a lake"))
+    assert len(calls)==1 and not result["verified"] and phrase in result["reply"]
+    assert "internal provider" not in str(result) and not list(tmp_path.glob("*.png"))
+
+
 def test_corrupt(turn,monkeypatch):
     monkeypatch.setattr(art,"request_image",lambda prompt:b"not an image")
     result=turn(presence.Conversation(text="Generate a 4K Spider-Man image"))

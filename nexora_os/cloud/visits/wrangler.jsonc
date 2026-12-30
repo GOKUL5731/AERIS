@@ -1,0 +1,12 @@
+{
+  "name":"aeris-portfolio-counts",
+  "account_id":"REPLACE_WITH_YOUR_RESOURCE_ID",
+  "main":"worker.mjs",
+  "compatibility_date":"2026-12-30",
+  "workers_dev":true,
+  "preview_urls":false,
+  "services":[{"binding":"ALERTS","service":"aeris-paired","entrypoint":"PortfolioAlerts"}],
+  "observability":{"enabled":false},
+  "durable_objects":{"bindings":[{"name":"COUNTS","class_name":"VisitTotals"}]},
+  "migrations":[{"tag":"v1","new_sqlite_classes":["VisitTotals"]}]
+}

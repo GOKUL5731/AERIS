@@ -176,6 +176,19 @@ def test_new_launch_followup(desktop, monkeypatch):
     assert "window_ref" not in ask("open notepad")
 
 
+def test_failed_picker_does_not_evict_existing_questions(desktop,monkeypatch):
+    from backend import browser_choice as chrome
+    monkeypatch.setattr(chrome,"_questions",{})
+    monkeypatch.setattr(chrome,"profiles",lambda:[("Default","Work"),("Profile 2","Home")])
+    monkeypatch.setattr(chrome,"preference",lambda:"")
+    earlier=chrome.dialog("open chrome","",False)["choice"]
+    monkeypatch.setattr(presence,"show_chrome_picker",lambda:(101,350))
+    monkeypatch.setattr(chrome,"picker_cards",lambda *_:("Home",))
+    result=ask("open chrome")
+    assert not result["verified"] and not result.get("choice")
+    assert list(chrome._questions)==[earlier]
+
+
 @pytest.mark.parametrize("seen",[True,False])
 def test_choose_after_launch(desktop,monkeypatch,tmp_path,seen):
     from backend import browser_choice,live_skills
@@ -269,6 +282,37 @@ def test_picker_phrasing():
         assert picker_first(text,True)
     for text in ("first","open first profile","don't open Chrome first","open chrome first then send mail"):
         assert not picker_first(text,True)
+
+
+@pytest.mark.parametrize("phrase,expected",[
+    ("Can you use the same one?",2),("Choose the last one",3),
+    ("Open position number one",1),("the second one please",2),
+    ("select the fourth one",None),
+])
+def test_visible_picker_turn(desktop,monkeypatch,phrase,expected):
+    from backend import browser_choice as chrome
+    monkeypatch.setattr(chrome,"profiles",lambda:[("Default","Home"),("Profile 2","Lab"),("Profile 3","Work")])
+    monkeypatch.setattr(chrome,"preference",lambda *_:"Profile 3")
+    monkeypatch.setattr(presence,"show_chrome_picker",lambda:(101,350))
+    monkeypatch.setattr(chrome,"picker_visible",lambda *_:(101,350))
+    calls=[]
+    def cards(*args,select=None):
+        if select:
+            calls.append(select[1])
+            return ()
+        return ("Lab","Work","Home")
+    monkeypatch.setattr(chrome,"picker_cards",cards)
+    monkeypatch.setattr(presence,"app_windows",lambda *_:(set(),None))
+    monkeypatch.setattr(presence,"executable",lambda *_:"chrome.exe")
+    monkeypatch.setattr(presence,"launch",lambda *_:pytest.fail("unexpected launch"))
+    monkeypatch.setattr(presence,"answer",lambda *_:pytest.fail("unexpected chat"))
+    key=ask("Open Chrome")["choice"]
+    result=ask(phrase,key)
+    assert calls==([expected] if expected else [])
+    if expected:
+        assert not result["verified"] and "didn't select" in result["reply"]
+    else:
+        assert result["choices"]==["Lab","Work","Home"]
 
 
 def test_chrome_profile_followup(desktop, monkeypatch):

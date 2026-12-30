@@ -1,0 +1,44 @@
+#aGuide,#tryDemo{color:#fff7ed;background:#161514;border:1px solid #55443a;box-shadow:0 12px 55px #000a;font:15px/1.5 "Segoe UI",sans-serif;text-align:left}
+#aGuide{position:fixed;bottom:20px;right:clamp(14px,2vw,36px);z-index:90;border-radius:19px;max-height:calc(100dvh - 100px);overflow:auto;max-width:calc(100vw - 28px)}
+#aGuide.open{width:344px}
+#aGuide [hidden],#tryDemo [hidden]{display:none!important}
+#aGuide button,#tryDemo button{font:inherit;cursor:pointer;color:inherit;padding:6px 10px;background:none;border:0}
+.aTop,#aToggle,.aControls,.demoHead,#aForm{display:flex;align-items:center;justify-content:space-between}
+#aGuide #aToggle{text-align:left;gap:9px;padding:5px 11px 5px 6px}
+#aLight{width:50px;height:50px;display:block}
+#aToggle b{font:700 12px/1.5 Consolas,monospace;letter-spacing:2px;color:#ff955c}
+#aGreet{display:block;font-size:14px;white-space:nowrap}
+#aGuide #aHide,#tryDemo #exitDemo{font-size:24px;color:#cdc4ba;min-width:42px;min-height:44px}
+#aGuide.mini #aToggle{padding:2px}
+#aGuide.mini #aToggle span,#aGuide.mini #aHide{display:none}
+#aGuide.mini{border-radius:50%}
+#aBody{padding:3px 16px 16px}
+#aReply{margin:10px 0 14px;overflow-wrap:anywhere}
+#aChoices{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:13px}
+#aChoices button,#tryDemo #cancelScan{border:1px solid #635043;border-radius:8px;font-size:14px;min-height:38px}
+#aGuide button:hover,#tryDemo #exitDemo:hover{color:#ff8653}
+#aForm,#tryDemo :is(select,textarea){background:#0d0c0b;border:1px solid #564c46;border-radius:8px;color:white}
+#aForm input{width:100%;min-width:0;border:none;padding:10px;color:white;background:none;font:16px "Segoe UI"}
+#aForm button{font-size:21px;color:#ff8750}
+.aControls button{font-size:14px!important;min-height:42px;color:#ff9e6b!important}
+#aGuide small,#tryDemo small{color:#beb6ad;display:block;font:12px/1.45 "Segoe UI";margin-top:5px}
+#tryDemo{width:min(580px,94vw);max-height:88dvh;margin:auto;padding:clamp(16px,3vw,32px);border-radius:15px;overflow:auto}
+#tryDemo h2{font:600 30px "Segoe UI";margin:0;letter-spacing:-1px}
+#tryDemo p{font:16px/1.5 "Segoe UI";margin:14px 0;color:#e0d9d1}
+#tryDemo :is(select,textarea){display:block;width:100%;padding:11px;margin:6px 0 12px;font:15px/1.5 Consolas,monospace}
+#tryDemo textarea{resize:vertical;color:#ffbd92}
+#tryDemo .demoGo,#about #tryNow{background:#ff6936;border-radius:6px;color:#130f0e;font:bold 15px "Segoe UI";padding:12px 17px;margin:14px 10px 14px 0;cursor:pointer}
+#tryDemo .demoGo:hover,#about #tryNow:hover{background:#ff9b68}
+#queryOutput{max-height:235px;overflow:auto}
+#queryOutput table{width:100%;border-collapse:collapse}
+#queryOutput :is(td,th){border-bottom:1px solid #51423a;text-align:left;padding:7px 10px;white-space:nowrap}
+#screen{position:relative;isolation:isolate;aspect-ratio:16/10;background:#070707;overflow:hidden;display:grid;place-items:center;border-radius:10px}
+#feed,.desktop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#feed:not([src]){background:transparent}
+#screen.scanning:after{content:"";position:absolute;inset:12% 28%;border:2px solid #ff9655;border-radius:48%;box-shadow:0 0 0 300px #0004}
+.desktop{display:none;transform:none;background:radial-gradient(ellipse at 80% 115%,#ffa968,#9b330a 32%,#211411 68%);text-align:center;align-content:center;gap:6px}
+.unlocked .desktop{display:grid}
+.desktop b{font-size:36px}
+#feed:not(.on){display:block}
+@media(max-width:680px){#aGuide{bottom:12px}#aLight{width:43px;height:43px}#aGreet{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){#aGuide.open #aBody{animation:captionIn .25s ease-out}#screen.scanning:before{content:"";position:absolute;left:17%;right:17%;height:2px;background:#ffc58f;box-shadow:0 0 14px 3px #ff661b;z-index:2;animation:scanFace 1.1s ease-in-out infinite alternate}@keyframes scanFace{from{top:17%}to{top:83%}}}

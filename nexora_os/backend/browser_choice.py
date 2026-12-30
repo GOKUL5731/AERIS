@@ -97,8 +97,10 @@ def resolve(text, pending=False, remote=False, *, snapshot=None):
         preference("")
         picker_preference(False)
         return {"reply": "I cleared the last Chrome profile choice and picker preference."}
-    if pending and text in {"cancel", "never mind", "nevermind", "stop"}:
-        return {"reply": "Cancelled. I left Chrome alone."}
+    if pending:
+        text=re.sub(r",? please$","",text)
+        if text in {"cancel", "never mind", "nevermind", "stop"}:
+            return {"reply": "Cancelled. I left Chrome alone."}
     text = re.sub(r"^(?:open|launch|start|choose|select|use|pick|go with) (?:the )?", "", text)
     named = bool(re.match(r"^(?:google )?chrome(?:$| )", text))
     value = re.sub(r"^(?:google )?chrome(?: with| in)?(?: the)?(?: |$)", "", text)
@@ -106,6 +108,11 @@ def resolve(text, pending=False, remote=False, *, snapshot=None):
     if not (named or pending or explicit):
         return
     value = re.sub(r"^(?:profile |number |the )+| profile$", "", value).lstrip("#").strip()
+    if pending:
+        value=re.sub(r"^(?:option|position|choice|card) (?:number )?#?","",value)
+        ordinal=re.fullmatch(r"(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|[1-9]\d?(?:st|nd|rd|th)|same) one",value)
+        if ordinal:
+            value=ordinal[1]
     index = spoken_number(value)
     repeat = value in {"same", "last", "same as before", "previous", "last used"}
     if not named and not pending and not (index is not None or repeat):
@@ -120,6 +127,8 @@ def resolve(text, pending=False, remote=False, *, snapshot=None):
         if index is not None or explicit or repeat:
             return {"reply": "I couldn't read the Chrome profile list. Open Chrome once to finish setup, then try again."}
         return
+    if pending and value=="last one":
+        index=len(choices)
     last = "" if remote else preference()
     matches = [i for i, (folder, name) in enumerate(choices, 1)
                if (folder == last if repeat else not remote and name.casefold() == value.casefold())]
@@ -205,49 +214,86 @@ def plain_launch(text):
     return bool(re.fullmatch(r"(?:(?:open|launch|start|bring up) )?(?:google )?chrome",request_line(text),re.I))
 
 
-def picker_cards(window,stop,*,select=None):
+def picker_cards(window,stop,profile_names=None,*,select=None):
     """Read only chooser controls. Chrome populates the web accessibility tree lazily."""
     import uiautomation as u
     import win32gui,win32process,pywintypes
     from _ctypes import COMError
     hwnd,pid=window
     deadline=time.monotonic()+2.5
+    attempted=False
+    previous=None
+    def current():
+        return (win32gui.IsWindowVisible(hwnd) and not win32gui.IsIconic(hwnd)
+                and win32process.GetWindowThreadProcessId(hwnd)[1]==pid
+                and win32gui.GetWindowText(hwnd)=="Google Chrome")
+    def read_cards():
+        cards=[]
+        for control,_ in u.WalkControl(u.ControlFromHandle(hwnd),maxDepth=12):
+            if control.ControlTypeName!="ButtonControl" or control.AutomationId!="profileCardButton":
+                continue
+            match=re.fullmatch(r"Open (.+) profile",control.Name,re.I)
+            if not match or control.IsOffscreen or not control.IsEnabled:
+                return []
+            rect=control.BoundingRectangle
+            cards.append((rect.top,rect.left," ".join(match[1].split()),control))
+        return sorted(cards,key=lambda c:c[:2])
     try:
         with u.UIAutomationInitializerInThread():
             while time.monotonic()<deadline:
                 stop()
-                if (not win32gui.IsWindowVisible(hwnd) or win32gui.IsIconic(hwnd)
-                        or win32process.GetWindowThreadProcessId(hwnd)[1]!=pid
-                        or win32gui.GetWindowText(hwnd)!="Google Chrome"):
+                if not current():
                     return ()
-                cards=[]
-                for control,depth in u.WalkControl(u.ControlFromHandle(hwnd),maxDepth=12):
-                    if control.ControlTypeName!="ButtonControl" or control.AutomationId!="profileCardButton":
-                        continue
-                    match=re.fullmatch(r"Open (.+) profile",control.Name,re.I)
-                    if not match:
+                try:
+                    cards=read_cards()
+                except (OSError,RuntimeError,AttributeError,COMError,pywintypes.error):
+                    if select or profile_names is None:
                         return ()
-                    rect=control.BoundingRectangle
-                    cards.append((rect.top,rect.left," ".join(match[1].split()),control))
+                    cards=[]
+                if not current() or time.monotonic()>=deadline:
+                    return ()
+                # A partially populated picker can change order as Chrome loads.
+                # Retry observation only, never replay an ordinal selection.
+                if profile_names is not None and not select:
+                    layout=tuple(c[:3] for c in cards)
+                    if (not cards or sorted(c[2] for c in cards)!=sorted(profile_names)
+                            or len({c[:2] for c in cards})!=len(cards)):
+                        layout=None
+                    if not layout or layout!=previous:
+                        previous=layout
+                        time.sleep(.12)
+                        continue
                 if cards:
-                    cards.sort(key=lambda c:c[:2])
+                    if len({c[:2] for c in cards})!=len(cards):
+                        return ()
                     names=tuple(c[2] for c in cards)
                     if select:
                         expected,index=select
                         if expected!=names or not 1<=index<=len(cards):
                             return ()
-                        button=cards[index-1][3]
-                        invoke=button.GetInvokePattern()
-                        if not button.IsEnabled or button.IsOffscreen or not invoke:
-                            return ()
                         stop()
-                        if win32process.GetWindowThreadProcessId(hwnd)[1]!=pid or not win32gui.IsWindowVisible(hwnd):
+                        if not current() or time.monotonic()>=deadline:
                             return ()
+                        # A detached UIA control may still expose cached properties.
+                        fresh=read_cards()
+                        if [c[:3] for c in cards]!=[c[:3] for c in fresh]:
+                            return ()
+                        top,left,name,button=fresh[index-1]
+                        invoke=button.GetInvokePattern()
+                        stop()
+                        rect=button.BoundingRectangle
+                        if (not invoke or not button.IsEnabled or button.IsOffscreen
+                                or button.AutomationId!="profileCardButton" or (rect.top,rect.left)!=(top,left)
+                                or " ".join(button.Name.split())!=f"Open {name} profile"
+                                or not current() or time.monotonic()>=deadline):
+                            return ()
+                        attempted=True
                         invoke.Invoke()
                     return names
                 time.sleep(.12)
     except (OSError,RuntimeError,AttributeError,COMError,pywintypes.error):
-        pass
+        if attempted:
+            return None  # The accessibility call may have reached Chrome.
     return ()
 
 
@@ -280,6 +326,12 @@ def same_window(window):
                     win32gui.GetWindowText(hwnd)=="Google Chrome")
     except (OSError,pywintypes.error):
         return False
+
+
+def retire_picker(token):
+    """Release a question that never reached the dashboard."""
+    with _lock:
+        _questions.pop(token,None)
 
 
 def pending_picker(token):
@@ -376,7 +428,9 @@ def dialog(text, token, remote, *, plan=None,origin=None):
             return {"reply":"I couldn't read the local Chrome profiles."}
     elif window:
         # Position is defined by the visible buttons, never by Local State.
-        display=tuple((str(i),name) for i,name in enumerate(cards,1))
+        # Only a unique display name can map a remembered directory to a card.
+        by_name={name:folder for folder,name in snapshot if cards.count(name)==1}
+        display=tuple((by_name.get(name,str(i)),name) for i,name in enumerate(cards,1))
         result=resolve(text,True,False,snapshot=display)
         if result and "_profiles" in result:
             result["_profiles"]=snapshot

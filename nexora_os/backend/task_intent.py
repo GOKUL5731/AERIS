@@ -175,20 +175,22 @@ def parse(text,*,result_context=False):
     if re.search(facts,line,re.I) and re.search(r"\b(?:page|article|infobox|on screen|browser)\b",line,re.I) and re.match(
             r"(?:read|from|using|based on|look|use|check|what|when|tell|find|extract|report|give|show|list|identify|on|return|provide|according to)\b",line,re.I):
         return Intent("facts",line)
-    drive=r"(?:[a-z](?::)?\s+drive|(?:drive|local disk|disk) [a-z]:?|[a-z]:[\\/]?)"
+    drive=r"(?:[a-z]:?\s+drive|(?:drive|local disk|disk) (?:[a-z]:?|\([a-z]:\))|[a-z]:[\\/]?)"
     folder=r"(?:my |the )?("+FOLDER+"|"+drive+r")(?: folder| directory)?"
-    direct=r"(?:show(?: me)?|open|view|browse|take me to|go to|navigate to|bring up)"
+    direct=r"(?:show(?: me)?|open|view|browse(?: to)?|take me to|go to|navigate to|bring up)"
     explorer=rf"(?:{EXPLORER}|(?:the )?file(?:s| manager)?)"
+    same=r"(?:that|the same|this) (?:(?:(?:file|windows) )?explorer )?window"
+    move=rf"(?:{direct}|switch to)"
     for pattern,follow in [
-        (rf"(?:in|using) {EXPLORER},? (?:open|show|go to|navigate to|take me to) {folder}",False),
-        (rf"(?:open|start|launch|bring up) {EXPLORER} (?:in|at|to|and (?:go|navigate) to) {folder}",False),
+        (rf"(?:in|using) {EXPLORER},? {direct} {folder}",False),
+        (rf"(?:open|start|launch|bring up) {EXPLORER},? (?:in|at|to|(?:and |and then |then ){direct}) {folder}",False),
         (rf"{direct} {folder}(?: (?:in|using|with) {explorer})?",False),
-        (rf"(?:(?:go|navigate|switch) to|open|show) {folder} (?:in (?:that|the same|this) (?:explorer )?window|there|in it)",True),
-        (rf"in (?:that|the same|this) (?:explorer )?window,? (?:(?:go|navigate|switch) to|open|show) {folder}",True)]:
+        (rf"{move} {folder} (?:in {same}|there|in it)",True),
+        (rf"in {same},? {move} {folder}",True)]:
         if m:=re.fullmatch(pattern,line,re.I):
             value=m[1].lower()
             if re.fullmatch(drive,value):
-                letter=re.sub(r"^(?:drive|local disk|disk) ","",value)[0]
+                letter=re.sub(r"^(?:drive|local disk|disk) \(?","",value)[0]
                 value=letter.upper()+":"
             return Intent("folder",value,follow)
     if m:=re.fullmatch(r"(?:search (?:the )?(?:web|internet|online)(?: for)?|look online for|search for|look up) (.+)",line,re.I):

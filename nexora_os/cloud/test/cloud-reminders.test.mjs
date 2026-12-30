@@ -301,3 +301,132 @@ test('ambiguous requests do not save anything until AM or PM is supplied',async(
  assert.equal(parseReminder('நாளை ஏழு ku புத்தகம் படிக்க nu remind pannu','Asia/Kolkata').clock,'tomorrow at 7')
  assert.equal(parseReminder('Actually, remind me in five minutes to eat.').delay,300000)
 })
+import {portfolioPush} from '../companion/portfolio-push.js'
+test('checking a phone subscription is paired, read-only and returns only the match flag',async()=>{
+ const db=store()
+ const subscription={endpoint:'https://web.push.apple.com/phone',keys:{auth:'a'.repeat(22),p256dh:'a'.repeat(87)}}
+ const query={action:'checkPush',subscription}
+ await reminders(db,owner,{action:'subscribe',subscription},now)
+ await reminders(db,owner,{action:'portfolio',enabled:true},now)
+ const before=db.get('reminders:'+owner)
+ assert.deepEqual(await reminders(db,owner,query,now),{matches:true})
+ assert.deepEqual(await reminders(db,'xyz',query,now),{matches:false})
+ assert.equal((await reminders(db,owner,query,now,true)).error,422)
+ assert.equal((await reminders(db,owner,query,now+86400001)).error,401)
+ for(const candidate of [null,{}, {...subscription,endpoint:subscription.endpoint+'2'},
+  {...subscription,keys:{...subscription.keys,auth:'b'.repeat(22)}}]){
+  assert.deepEqual(await reminders(db,owner,{...query,subscription:candidate},now),{matches:false})
+ }
+ assert.deepEqual(db.get('reminders:'+owner),before)
+})
+test('visits only reach opted-in current paired registrations and burst suppression is per site',async()=>{
+ const db=store(),calls=[]
+ const send=async(_,sub,kind)=>{calls.push(kind);return 201}
+ const sub={endpoint:'https://web.push.apple.com/test',keys:{auth:'a'.repeat(22),p256dh:'a'.repeat(87)}}
+ for(const who of ['abc','xyz'])await reminders(db,who,{action:'subscribe',subscription:sub},now)
+ assert.equal((await portfolioPush(db,'aws',now,send)).enabled,0)
+ await reminders(db,owner,{action:'portfolio',enabled:true},now)
+ assert.equal((await portfolioPush(db,null,now,send)).enabled,1)
+ assert.equal((await portfolioPush(db,'aws',now,send)).accepted,1)
+ await portfolioPush(db,'aws',now+1000,send)
+ await portfolioPush(db,'firebase',now+1000,send)
+ assert.deepEqual(calls,['portfolio-aws','portfolio-firebase'])
+ await portfolioPush(db,'aws',now+32000,async()=>410)
+ assert.equal((await portfolioPush(db,null,now+33000,send)).enabled,0)
+ assert.equal((await portfolioPush(db,null,now+86400001,send)).subscribed,0)
+ await assert.rejects(portfolioPush(db,'arbitrary text',now,send))
+})
+test('portfolio alert constructs a Web Push request without a desktop connection',async t=>{
+ const db=store()
+ const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits'])
+ const p256dh=Buffer.from(await crypto.subtle.exportKey('raw',pair.publicKey)).toString('base64url')
+ const endpoint='https://web.push.apple.com/simulated'
+ const subscription={endpoint,keys:{auth:Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64url'),p256dh}}
+ await reminders(db,owner,{action:'subscribe',subscription},now)
+ await reminders(db,owner,{action:'portfolio',enabled:true},now)
+ let captured
+ t.mock.method(globalThis,'fetch',async (url,options)=>{
+  captured={url,options}
+  return new Response(null,{status:201})
+ })
+ const r=await portfolioPush(db,'firebase',now)
+ assert.equal(r.accepted,1)
+ assert.equal(captured.url,endpoint)
+ assert.equal(captured.options.method.toUpperCase(),'POST')
+ assert.equal(captured.options.redirect,'error')
+ assert.equal(new Headers(captured.options.headers).get('Content-Encoding'),'aes128gcm')
+ assert.equal(new Headers(captured.options.headers).get('TTL'),'900')
+})
+
+const phone={endpoint:'https://web.push.apple.com/phone',keys:{auth:'x'.repeat(22),p256dh:'b'.repeat(87)}}
+async function optIn(db,who=owner,subscription=phone){
+ await reminders(db,who,{action:'subscribe',subscription},now)
+ await reminders(db,who,{action:'portfolio',enabled:true},now)
+}
+
+test('a rejected notification never appears as accepted and a new view can retry',async()=>{
+ const db=store()
+ await optIn(db)
+ for(const failure of [async()=>503,async()=>{throw Error('offline')}]){
+  const r=await portfolioPush(db,'aws',now,failure)
+  assert.equal(r.accepted,0)
+  assert.equal((await portfolioPush(db,null,now)).lastAccepted,undefined)
+  assert.equal(db.get('reminders:abc').visitSent.aws,undefined)
+ }
+ await portfolioPush(db,'aws',now+1,async()=>201)
+ await portfolioPush(db,'firebase',now+2,async()=>429)
+ assert.deepEqual((await portfolioPush(db,null,now+3)).lastAccepted,{site:'aws',at:now+1})
+})
+
+test('offline phone keeps independent push acceptances and clears both when opted out',async()=>{
+ const db=store()
+ await optIn(db)
+ const key='reminders:'+owner
+ const legacy=db.get(key)
+ legacy.lastAccepted={site:'aws',at:now}
+ db.put(key,legacy)
+ const read=t=>reminders(db,owner,{action:'list'},t)
+ assert.deepEqual((await read(now)).acceptedBySite,{aws:now})
+ await portfolioPush(db,'firebase',now+10,async()=>201)
+ await portfolioPush(db,'aws',now+20,async()=>503)
+ const both=await read(now+21)
+ assert.deepEqual(both.acceptedBySite,{aws:now,firebase:now+10})
+ assert.deepEqual(both.lastAccepted,{site:'firebase',at:now+10})
+ assert.equal((await reminders(db,'xyz',{action:'list'},now+21)).acceptedBySite,undefined)
+ await reminders(db,owner,{action:'portfolio',enabled:false},now+22)
+ assert.equal((await read(now+23)).acceptedBySite,undefined)
+ assert.equal(db.get(key).acceptedBySite,undefined)
+})
+
+test('a renewed subscription does not inherit opt-in or a late response from old keys',async()=>{
+ const db=store()
+ await optIn(db)
+ await portfolioPush(db,'aws',now,async()=>{
+  await reminders(db,owner,{action:'subscribe',subscription:{...phone,keys:{...phone.keys,auth:'z'.repeat(22)}}},now+1)
+  return 410
+ })
+ const state=await reminders(db,owner,{action:'list'},now+2)
+ assert.equal(state.enabled,true)
+ assert.equal(state.portfolio,false)
+ assert.equal(state.lastAccepted,undefined)
+})
+
+test('duplicate registrations share one attempt and expire together',async()=>{
+ const db=store()
+ await optIn(db);await optIn(db,'xyz')
+ let attempts=0
+ await portfolioPush(db,'firebase',now,async()=>{attempts++;return 410})
+ assert.equal(attempts,1)
+ assert.equal((await portfolioPush(db,null,now+1)).subscribed,0)
+})
+
+test('a late push response cannot restore an opted-out alert',async()=>{
+ const db=store()
+ await optIn(db)
+ await portfolioPush(db,'aws',now,async()=>{
+  await reminders(db,owner,{action:'portfolio',enabled:false},now+1)
+  return 201
+ })
+ assert.equal(db.get('reminders:abc').lastAccepted,undefined)
+ assert.equal((await portfolioPush(db,null,now+2)).enabled,0)
+})

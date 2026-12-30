@@ -22,28 +22,47 @@ def parse(text):
     line=request_line(text)
     if re.fullmatch(r"(?:clear|remove|hide|erase) (?:all |the |my )?(?:screen (?:marks|drawings|annotations|ink)|annotations on (?:my |the )?screen)",line,re.I):
         return Ink("clear")
-    if not re.match(r"(?:write|draw|mark|put|display|show|sketch)\b",line,re.I):
+    verb=re.match(r"(write|draw|mark|put|display|show|sketch) ",line,re.I)
+    if not verb:
         return
+    action=verb[1].lower()
     place=r"(?:on|over|onto) (?:my |the |this )?(?:desktop )?screen"
     if not re.search(r"\b"+place+r"\b",line,re.I):
         return
-    line=re.sub(r"^(write|draw|mark|put|display|show|sketch) ","",line,flags=re.I)
+    line=line[verb.end():]
     position="center"
     loc=r"(?:at|in|near|on) (?:the )?((?:top|bottom)(?: left| right)?|center|centre|middle|left|right|(?:my |the )?(?:mouse|cursor|pointer))(?: corner)?"
-    line=re.sub("^"+place+r"[:,]? ","",line,flags=re.I)
-    line=re.sub(" "+place+"$","",line,flags=re.I)
-    if m:=re.search(" "+loc+"$",line,re.I):
-        position=m[1].lower()
-        line=re.sub(" "+place+"$","",line[:m.start()],flags=re.I)
     color="orange"
-    if m:=re.search(r" in ("+"|".join(colors)+")$",line,re.I):
-        color=m[1].lower()
-        line=re.sub(" "+place+"$","",line[:m.start()],flags=re.I)
+    # Parse modifiers only outside the literal content. The screen reference
+    # must actually be a destination, not part of a quoted note or a question.
+    target=re.match(place+r"[:,]? ",line,re.I)
+    if target:
+        line=line[target.end():]
+    seen=set()
+    for _ in range(3):
+        if not target and (m:=re.search(" "+place+"$",line,re.I)):
+            target=m
+        elif "position" not in seen and (m:=re.search(" "+loc+"$",line,re.I)):
+            position=m[1].lower()
+            seen.add("position")
+        elif "color" not in seen and (m:=re.search(r" in ("+"|".join(colors)+")$",line,re.I)):
+            color=m[1].lower()
+            seen.add("color")
+        else:
+            break
+        line=line[:m.start()]
+    if not target:
+        outside=re.sub(r'["“][^"”]*["”]',"",line)
+        if action not in ("show","display") and re.search(r"\b"+place+r"\b",outside,re.I):
+            return Ink("unsupported")
+        return
     if m:=re.fullmatch(r'(?:a |an )?(?:('+"|".join(colors)+r') )?(circle|rectangle|box|square|arrow|triangle|line|check mark|cross)',line,re.I):
         return Ink(m[2].lower(),color=(m[1] or color).lower(),position=position)
     if m:=re.fullmatch(r'["“]([^"”\r\n]{1,80})["”]',line):
         return Ink("text",m[1],color,position)
-    if re.match(r"(?:write|display|put|show)\b",request_line(text),re.I) and re.fullmatch(r"[\w ,'-]{1,65}",line) and not re.search(r"\b(?:then|click|type|open|close|and|send|save|delete|password|code)\b",line,re.I):
+    if action in ("show","display"):
+        return
+    if action in ("write","put") and re.fullmatch(r"[\w ,'-]{1,65}",line) and not re.search(r"\b(?:then|click|type|open|close|and|send|save|delete|password|code|around|pointing|above|below|beside)\b",line,re.I):
         return Ink("text",line,color,position)
     return Ink("unsupported")
 

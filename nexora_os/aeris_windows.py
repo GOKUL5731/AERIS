@@ -305,6 +305,22 @@ def main():
                 return
             if closing.is_set():
                 return
+            from backend.dashboard_build import ensure_dashboard, validate, current
+            frontend = ROOT / "frontend"
+            if not current(frontend):
+                local["status"] = "Updating dashboard"
+                try:
+                    ensure_dashboard(frontend)
+                except Exception:
+                    try:
+                        validate(frontend / "dist")
+                    except (OSError, ValueError):
+                        local["status"] = "Dashboard build failed"
+                        return
+                    local["update_failed"] = True
+                local["status"] = "Starting"
+                if closing.is_set():
+                    return
             import uvicorn
             server = uvicorn.Server(uvicorn.Config("backend.server:app", host="127.0.0.1", port=8000,
                                                    proxy_headers=False, access_log=False, log_level="error"))
@@ -443,6 +459,8 @@ def main():
 
     browsers.aboutToShow.connect(refresh_browsers)
     menu.addSeparator()
+    from backend import portfolio_visits
+    portfolio_visits.install(menu, tray, DATA)
     login = menu.addAction("Start with Windows")
     login.setCheckable(True)
     login.setChecked(startup())
@@ -481,6 +499,8 @@ def main():
             show()
         if local["status"] == "Starting" and getattr(local["server"], "started", False):
             local["status"] = "Ready"
+            if local.get("update_failed"):
+                tray.showMessage("Aeris", "Dashboard update failed. Using the previous build.")
             if voice_action.isChecked() and owns_voice():
                 from backend.live_voice import prepare_desktop_voice
                 prepare_desktop_voice()
@@ -498,7 +518,10 @@ def main():
                 if snapshot[0] == "Dashboard update pending":
                     tray.showMessage("Aeris", "The existing dashboard needs a restart. Close its launcher to load the update.")
                 home.load(QUrl(URL))
-            elif snapshot[0] != "Starting":
+            elif snapshot[0] == "Dashboard build failed":
+                home.setHtml("<body style='background:#090706;color:white;font:20px Segoe UI'>"
+                             "Dashboard build failed. Run Launch Aeris.cmd check for details.</body>")
+            elif snapshot[0] not in ("Starting", "Updating dashboard"):
                 home.setHtml("<body style='background:#090706;color:white;font:20px Segoe UI'>"
                              + snapshot[0] + ". Quit Aeris and restart after freeing port 8000.</body>")
         previous = snapshot

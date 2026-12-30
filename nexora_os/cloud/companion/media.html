@@ -53,15 +53,21 @@ function loudness(samples){
  voiceLevel.current=Math.min(1,Math.sqrt(sum/samples.length)*7)
  energy=Math.max(energy,voiceLevel.current)
 }
+function micAction(){
+ if(continuous)return calling?'End call':'Stop hands-free listening'
+ if(voicePhase==='Listening')return 'Finish dictation'
+ if(voicePhase==='Starting')return 'Cancel microphone setup'
+ if(voicePhase==='Transcribing')return 'Cancel transcription'
+ return 'Dictate message'
+}
 function setPhase(phase,message){
+ const active=phase==='Listening'
+ dictationLocked=!continuous&&(active||phase==='Starting'||phase==='Transcribing')
  voicePhase=phase;renderBody();state(message)
  cancel.hidden=!phase
  cancel.textContent=phase==='Speaking'?'Stop speech':'Cancel'
- const active=phase==='Listening'
  mic.setAttribute('aria-pressed',String(active))
- mic.setAttribute('aria-label',active?'Finish dictation':'Dictate message')
- input.readOnly=busy||(!continuous&&(active||phase==='Starting'||phase==='Transcribing'))
- send.disabled=input.readOnly||!input.value.trim()
+ mic.setAttribute('aria-label',micAction())
 }
 function stopMic(){
  if(!recording)return
@@ -255,7 +261,7 @@ function videoAnswer(text){
 }
 
 const handsButton=$('#continuous')
-let listenAfter=0,micFailures=0,pageSuspended=false
+let listenAfter=0,micFailures=0,pageSuspended=false,monitorRetry=0,monitorFailures=0
 let continuous=localStorage.getItem('aeris-mobile-voice')==='on',autoSubmit=false,voiceAddressed=false,followUntil=0,wakeUntil=0
 function setContinuous(on){
  micFailures=0;listenAfter=0
@@ -267,6 +273,7 @@ function setContinuous(on){
  handsButton.textContent=on?'Disable':'Enable'
  handsButton.setAttribute('aria-pressed',String(on))
  if(!on)cancelMedia()
+ mic.setAttribute('aria-label',micAction())
 }
 setContinuous(continuous)
 $('#call').onclick=()=>{
@@ -384,7 +391,21 @@ function recoverOutput(context,signal){
 function inputInterrupted(item,reason){
  if(recording!==item)return
  stopMic()
- if(item.monitor)return
+ if(item.monitor){
+  // The standby loop is suspended while a reply plays. Reacquire only
+  // for this reply and discard the interrupted stream's partial samples.
+  const id=mediaId
+  if(continuous&&playbackRequest&&monitorFailures<3){
+   state('Speaking · Reconnecting microphone…')
+   monitorRetry=setTimeout(()=>{
+    monitorRetry=0
+    if(id===mediaId&&continuous&&source&&playbackRequest&&!recording&&!busy&&
+       !input.value&&!document.hidden&&!pageSuspended&&item.cloud===cloudMode())
+     void dictate(true,true)
+   },[350,700,1400][monitorFailures++])
+  }else if(continuous)state('Speaking · Microphone unavailable')
+  return
+ }
  // Discard partial speech and require a fresh wake after a route change.
  pausedClips=[];voiceLevel.current=0;wakeUntil=followUntil=0
  if(item.hands&&continuous&&!document.hidden&&micFailures<3){
@@ -451,6 +472,7 @@ async function dictate(hands=false,monitor=false){
    if(id!==mediaId||recording!==item)return
    if(track.readyState==='ended'||track.muted){lost();return}
    if(!item.received&&!item.monitor)showListening()
+   if(!item.received&&item.monitor&&monitorFailures)state('Speaking · Say Aeris to interrupt')
    item.received=(item.received||0)+1
    if(micFailures&&Date.now()-item.opened>=3000)micFailures=0
    item.samples.push(e.data);item.count+=e.data.length;loudness(e.data)
@@ -612,14 +634,22 @@ async function finish(limit=false){
    const heard=(data.text||'').trim()
    setPhase('')
    if(!continuous||document.hidden||input.value||busy){pausedClips=[];return}
-   const command=heard.replace(/^(?:(?:hey|ஹே)[,.!?…\s]+)?(?:aeris|aris|mira|meera|kai|gee|g|மீரா|காய்|ஜி|ஏரிஸ்)(?:[,.!?…\s]+|$)/i,'')
+   // A bare drive letter or interjection isn't a wake request. Keep it
+   // intact as content during a call or an existing follow-up.
+   const ambiguous=/^(?:gee|g)(?:\s|$)/i.test(heard)
+   const command=ambiguous?heard:heard.replace(/^(?:(?:hey|ஹே)[,.!?…\s]+)?(?:aeris|aris|mira|meera|kai|gee|g|மீரா|காய்|ஜி|ஏரிஸ்)(?:[,.!?…\s]+|$)/i,'')
    // Decide whether the user was answering when speech began, before
    // recording, upload and transcription consumed the follow-up window.
    const started=item.onset||Date.now()
    const afterWake=!!heard&&!item.interrupted&&started<wakeUntil
    if(heard)wakeUntil=0
+   if(heard.length>input.maxLength){
+    setContinuous(false)
+    state('Voice message too long. Nothing sent to chat. Try a shorter request.')
+    return
+   }
    if(/^(?:stop listening|end call|hang up|கேட்பதை நிறுத்து)[.!?]*$/i.test(command)){setContinuous(false);return}
-   if((calling||heard!==command||!item.interrupted&&Date.now()<followUntil)&&playbackCommand(command,item))return
+   if((calling||heard!==command||!item.interrupted&&started<followUntil)&&playbackCommand(command,item))return
    const routine=routineIntent(command)
    if(!routine&&heard!==command&&!cloudMode()&&!pcChoice&&/ரூட்டின்/.test(command)&&/ர[ணன]/.test(command)){
     const hint='I couldn’t confirm the routine name. Nothing ran. Say the name in English after “run routine”, or type it here.'
@@ -632,7 +662,7 @@ async function finish(limit=false){
    }
    if(routine){
     const named=/^(?:(?:hey|ஹே)[,.!?…\s]+)?(?:aeris|aris|mira|meera|kai|மீரா|காய்|ஏரிஸ்)[,.!?…\s]+/i.test(heard)
-    if(pcChoice||(!named&&(routine.run||item.interrupted||Date.now()>=followUntil))){
+    if(pcChoice||(!named&&(routine.run||item.interrupted||started>=followUntil))){
      if(item.interrupted)void playClips(pausedClips.splice(0))
      return
     }
@@ -651,7 +681,7 @@ async function finish(limit=false){
      const selected=current&&spokenProfile(command)
      if(!selected&&!(current&&profileAside(command))){void playClips(pausedClips.splice(0));return}
      if(selected)pausedClips=[]
-     input.value=selected||command.slice(0,2000);autoSubmit=true;$('#composer').requestSubmit()
+     input.value=selected||command;autoSubmit=true;$('#composer').requestSubmit()
      return
     }
     // Status is read-only. Require a wake name for a save or cancellation
@@ -660,12 +690,12 @@ async function finish(limit=false){
     if(saveIntent&&(addressed||calling&&saveIntent.action==='status')||
        addressed&&(taskFollowUp(command)||agendaSelection(command))){
      pausedClips=[]
-     input.value=command.slice(0,2000);autoSubmit=true;$('#composer').requestSubmit()
+     input.value=command;autoSubmit=true;$('#composer').requestSubmit()
      return
     }
     if(addressed&&(/\bcloud briefings?\b/i.test(command)||item.brief&&item.brief===briefFollow(command)||periodReply(command)||item.focus&&item.focus===reminderFollowUp(command))){
      pausedClips=[]
-     input.value=command.slice(0,2000);autoSubmit=true;$('#composer').requestSubmit()
+     input.value=command;autoSubmit=true;$('#composer').requestSubmit()
      return
     }
     if((!addressed&&!calling)||!command||!/^(?:what|where|when|why|how|who|which|can you explain|explain|tell me about|enna|epdi|eppadi|yen|என்ன|எப்படி|ஏன்)(?:\s|['’?])/i.test(command)){
@@ -676,10 +706,15 @@ async function finish(limit=false){
    if(!command){acknowledgeWake();return}
    // The transcript loses its wake prefix before the composer sees it.
    voiceAddressed=heard!==command||afterWake
-   input.value=command.slice(0,2000);autoSubmit=true;$('#composer').requestSubmit()
+   input.value=command;autoSubmit=true;$('#composer').requestSubmit()
    return
   }
-  input.value=[input.value.trim(),data.text].filter(Boolean).join(' ').slice(0,2000)
+  const draft=[input.value.trim(),data.text].filter(Boolean).join(' ')
+  if(draft.length>input.maxLength){
+   setPhase('', 'Dictation too long. Your original draft is unchanged.')
+   return
+  }
+  if(data.text)input.value=draft
   setPhase('',data.text?'Review your message and send':'No speech detected. Try again.')
  }catch(err){
   if(id!==mediaId)return
@@ -699,7 +734,7 @@ async function finish(limit=false){
 function temporaryVoiceError(err){
  return err.status===408||err.status>=500||err instanceof TypeError&&navigator.onLine
 }
-mic.onclick=()=>{if(continuous)setContinuous(false);else dictate()}
+mic.onclick=()=>{if(continuous)setContinuous(false);else if(voicePhase==='Transcribing')cancelMedia();else dictate()}
 const volumeControl=$('#voiceVolume')
 volumeControl.value=localStorage.getItem('aeris-voice-volume')||'130'
 function volumeChanged(){
@@ -709,6 +744,8 @@ function volumeChanged(){
 volumeChanged()
 volumeControl.oninput=volumeChanged
 function stopPlayer(){
+ clearTimeout(monitorRetry)
+ monitorRetry=0;monitorFailures=0
  playbackRequest?.abort()
  playbackRequest=null
  playbackCursor=null
@@ -728,7 +765,7 @@ function connectVoice(context,player,decoded,meter){
  limiter.attack.value=.002;limiter.release.value=.12
  player.connect(gain).connect(limiter).connect(meter).connect(context.destination)
 }
-async function playClips(clips,resumeAt=clips.length){
+async function playClips(clips,resumeAt=clips.length,replyWindow=0){
  if(!clips.length||document.hidden)return
  cancelMedia()
  const id=mediaId,controller=new AbortController()
@@ -818,7 +855,7 @@ async function playClips(clips,resumeAt=clips.length){
      recovering=true
      recoverOutput(context,controller.signal).then(()=>{
       recovering=false
-      if(id===mediaId&&source===player&&continuous&&!recording&&!input.value&&!document.hidden)void dictate(true,true)
+      if(id===mediaId&&source===player&&continuous&&!recording&&!monitorRetry&&!input.value&&!document.hidden)void dictate(true,true)
      },reject)
     }
     context.addEventListener('statechange',interrupted)
@@ -831,21 +868,27 @@ async function playClips(clips,resumeAt=clips.length){
     }
     player.start(0,offset)
    })
-   if(continuous&&!recording&&!input.value)void dictate(true,true)
+   if(continuous&&!recording&&!monitorRetry&&!input.value)void dictate(true,true)
    await finished.finally(finishedCleanup)
    if(id!==mediaId)return
    cancelAnimationFrame(plot);source=null
    playbackCursor=()=>clips.slice(i+1)
   }
-  if(id===mediaId)cancelMedia()
+  if(id===mediaId){
+   // Only a completed automatic reply can grant time to answer. A replay,
+   // interrupted clip or changed connection must not reopen the conversation.
+   if(replyWindow&&continuous&&!calling&&!document.hidden&&!pageSuspended&&!input.value)
+    followUntil=Date.now()+replyWindow
+   cancelMedia()
+  }
  }catch(err){if(id===mediaId){if(calling)setContinuous(false);else cancelMedia();state(err.message||'Could not play speech.')}}
 }
-function readReply(lines,profile,cloud){
+function readReply(lines,profile,cloud,replyWindow=0){
  const clips=lines.flatMap(line=>cloudClips(line,profile,cloud))
  lastVoice=clips.slice()
  heldVoice=[]
  voiceExpires=Date.now()+120000
- return playClips(clips.concat(pausedClips.splice(0)),clips.length)
+ return playClips(clips.concat(pausedClips.splice(0)),clips.length,replyWindow)
 }
 function addReadButton(node,lines,profile,cloud=false){
  const b=document.createElement('button')

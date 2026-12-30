@@ -14,6 +14,8 @@ except ImportError:  # Package import used by tests and external integrations.
     from .core.ollama_provider import OllamaProvider
 
 
+DETERMINISTIC_ROLES = {"COMPUTER_USE", "ROUTER", "SAFETY"}
+
 CAPABILITY_NAMES = [
     "conversation",
     "intent_classification",
@@ -170,27 +172,43 @@ class CognitiveModelSystem:
         self._persist(snapshot)
         return snapshot
 
+    @staticmethod
+    def _effective_policy(snapshot,requirements):
+        from .providers.cost_policy import CostPolicy
+        settings=snapshot.get("privacy_policy",{})
+        mode=str(settings.get("privacy_mode","LOCAL_PREFERRED")).upper()
+        if str(requirements.get("privacy_mode","")).upper()=="LOCAL_ONLY":
+            mode="LOCAL_ONLY"
+        policy=CostPolicy(allow_paid_usage=settings.get("allow_paid_usage") is True,
+                          zero_cost_only=settings.get("zero_cost_only") is not False or bool(requirements.get("zero_cost_only")))
+        return mode,policy
+
     def route(self, task_type: str = "general", requirements: dict[str, Any] | None = None) -> dict[str, Any]:
         snapshot = self.snapshot(refresh=False)
         requirements = requirements or {}
-        privacy_mode = str(requirements.get("privacy_mode") or snapshot["privacy_policy"]["privacy_mode"])
-        zero_cost = bool(requirements.get("zero_cost_only", snapshot["privacy_policy"]["zero_cost_only"]))
+        privacy_mode,policy = self._effective_policy(snapshot,requirements)
         role = self._role_for_task(task_type, requirements)
         assignment = snapshot["model_role_assignments"].get(role) or {}
         provider = assignment.get("provider") or "none"
-        if privacy_mode == "LOCAL_ONLY" and provider not in {"LOCAL_OLLAMA", "DETERMINISTIC"}:
+        if (privacy_mode == "LOCAL_ONLY" and provider not in {"LOCAL_OLLAMA", "DETERMINISTIC"}
+                and assignment.get("status") in {"READY","DEGRADED"}):
+            if role not in DETERMINISTIC_ROLES:
+                return {"ok":False,"blocked":True,"reason":"local_only_policy_blocked_cloud","role":role,
+                        "privacy_mode":privacy_mode,"zero_cost_only":policy.zero_cost_only}
             provider = "DETERMINISTIC"
-            assignment = {"role": role, "provider": provider, "model": "", "status": "DEGRADED", "reason": "local_only_policy_blocked_cloud"}
-        if zero_cost and assignment.get("cost_mode") == "paid":
-            return {"ok": False, "blocked": True, "reason": "ZERO_COST_ONLY blocks paid model route", "role": role}
+            assignment = {"role": role, "provider": provider, "model": "", "status": "DEGRADED",
+                          "cost_mode":"local_zero_cost","reason": "local_only_policy_blocked_cloud"}
         route_ok = bool(assignment) and str(assignment.get("status") or "") in {"READY", "DEGRADED"}
+        cost=policy.check(assignment.get("cost_mode"))
+        if route_ok and not cost.allowed:
+            return {"ok":False,"blocked":True,"reason":cost.reason,"role":role}
         return {
             "ok": route_ok,
             "task_type": task_type,
             "role": role,
             "selected": assignment,
             "privacy_mode": privacy_mode,
-            "zero_cost_only": zero_cost,
+            "zero_cost_only": policy.zero_cost_only,
             "reason": assignment.get("reason", "No compatible model found."),
         }
 
@@ -198,10 +216,18 @@ class CognitiveModelSystem:
         if snapshot is None:
             snapshot = self.snapshot(refresh=False)
         routes = []
+        mode,policy=self._effective_policy(snapshot,{})
         for role, assignment in snapshot["model_role_assignments"].items():
             model = assignment.get("model") or assignment.get("provider") or "unavailable"
             provider = assignment.get("provider", "")
             status = assignment.get("status", "MISSING")
+            reason=assignment.get("reason","")
+            if status in {"READY","DEGRADED"}:
+                decision=policy.check(assignment.get("cost_mode"))
+                if mode=="LOCAL_ONLY" and provider not in {"LOCAL_OLLAMA","DETERMINISTIC"}:
+                    status,reason="BLOCKED","local_only_policy_blocked_cloud"
+                elif not decision.allowed:
+                    status,reason="BLOCKED",decision.reason
             routes.append({
                 "task": role.lower(),
                 "model": model,
@@ -209,7 +235,7 @@ class CognitiveModelSystem:
                 "tier": "local" if provider in {"LOCAL_OLLAMA", "DETERMINISTIC"} else "cloud",
                 "policy": "local-first" if provider in {"LOCAL_OLLAMA", "DETERMINISTIC"} else "approval-required",
                 "status": status,
-                "reason": assignment.get("reason", ""),
+                "reason": reason,
             })
         return routes
 
@@ -358,7 +384,7 @@ class CognitiveModelSystem:
                     "cost_mode": "local_zero_cost",
                     "reason": "selected from live Ollama inventory",
                 }
-            elif role in {"COMPUTER_USE", "ROUTER", "SAFETY"}:
+            elif role in DETERMINISTIC_ROLES:
                 assignments[role] = {
                     "role": role,
                     "provider": "DETERMINISTIC",

@@ -3,6 +3,36 @@ import pytest
 from backend import mic_input as mic
 
 
+def test_headset_advertised_before_portaudio_refresh(monkeypatch):
+    name="Headset (Wireless Buds Hands-Free AG Audio)"
+    route=(name,(name,),"default")
+    clock=[0]
+    calls=[]
+    devices=[]
+    sd=SimpleNamespace(query_hostapis=lambda:[{"name":"MME"}],
+        query_devices=lambda:devices,PortAudioError=OSError,
+        check_input_settings=lambda **kw:calls.append(kw["device"]),
+        _terminate=lambda:calls.append("closed"),_initialize=lambda:calls.append("updated"))
+    monkeypatch.setattr(mic.time,"monotonic",lambda:clock[0])
+    monkeypatch.setattr(mic,"_previous",route)
+    monkeypatch.setattr(mic,"_failed",{})
+    monkeypatch.setattr(mic,"_missing",{},raising=False)
+    assert mic.choose(sd,route,16000) is None
+    assert not mic.retry_due(route)
+    clock[0]=15
+    assert mic.retry_due(route)
+    assert mic.choose(sd,route,16000) is None
+    assert calls==["closed","updated"]
+    clock[0]=30
+    assert not mic.retry_due(route)
+    clock[0]=45
+    devices.append({"name":name[:31],"hostapi":0,"max_input_channels":1})
+    assert mic.retry_due(route)
+    assert mic.choose(sd,route,16000)==0
+    assert calls==["closed","updated","closed","updated",0]
+    assert not mic.retry_due(route) and not mic._missing
+
+
 @pytest.mark.parametrize("output,inputs,expected", [
     ("Headphones (Powerbeats Fit)", ["Microphone Array (Intel)", "Headset (Powerbeats Fit)"], "Headset (Powerbeats Fit)"),
     ("Headphones (Buds)", ["Headset (Buds Hands-Free AG Audio)"], "Headset (Buds Hands-Free AG Audio)"),

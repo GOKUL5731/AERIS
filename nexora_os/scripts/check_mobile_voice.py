@@ -32,6 +32,11 @@ class AudioServer(BaseHTTPRequestHandler):
 server=ThreadingHTTPServer(('127.0.0.1',0),AudioServer)
 threading.Thread(target=server.serve_forever,daemon=True).start()
 url='http://127.0.0.1:'+str(server.server_port)
+published='--published-ui' in sys.argv
+if published:
+    if len(sys.argv)!=3 or not set(sys.argv[1:]) & {'--long-reply','--monitor-recovery','--voice-boundaries','--quota'}:
+        raise SystemExit('Select one synthetic voice check for the published UI.')
+    url='https://aeris-paired.antique-bagel.workers.dev'
 with server,tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     presence.DATA=Path(tmp)
     live_skills.DB=Path(tmp)/"phone.sqlite"
@@ -48,7 +53,15 @@ with server,tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
             return turn(presence.Conversation(**payload))
 
     b=pw.chromium.launch(channel="msedge",headless=True,chromium_sandbox=True,args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
-    page=b.new_page(viewport={'width':390,'height':844},reduced_motion='reduce')
+    page=b.new_page(viewport={'width':390,'height':844},reduced_motion='reduce',service_workers='block')
+    def wait_voice(condition,timeout=30000):
+        # Poll from the driver. Playwright's in-page polling requires unsafe-eval.
+        import time
+        deadline=time.monotonic()+timeout/1000
+        while not page.evaluate(condition):
+            if time.monotonic()>=deadline:
+                raise TimeoutError(condition)
+            page.wait_for_timeout(40)
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     saves=[]
@@ -62,6 +75,9 @@ with server,tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     heard=['background conversation','மீராவுக்கு ஒரு செய்தி','மீரா, குரோம், ஓபன் பண்ணு.','two','காய், கேட்பதை நிறுத்து']
     requests=[]
     def route(r):
+        # Only fetch public UI resources. Pairing, speech and actions stay simulated.
+        if published and r.request.method=='GET' and r.request.url in (url+'/',url+'/recorder.js'):
+            return r.continue_()
         if r.request.url==url+'/cloud/speak':
             line=r.request.post_data_json['text']
             requests.append(line)
@@ -100,6 +116,10 @@ with server,tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
             if '--quiet' in sys.argv:
                 pcm.append(r.request.post_data_json)
         if path=='/cloud/dictate':
+            if '--quota' in sys.argv:
+                if plain_limit:
+                    return r.fulfill(status=429,body='<html>provider busy</html>')
+                return r.fulfill(status=429,json={'detail':'Cloud AI usage limit reached.'})
             phrase=heard.pop(0) if heard else 'end call'
             if phrase=='simulate transcription outage':
                 return r.fulfill(status=502,json={'detail':'Transcription unavailable'})
@@ -114,7 +134,9 @@ with server,tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
             return r.fulfill(json={'reply':'PC test reply','delivery':[{'text':'PC test reply','language':'english','mood':'warm'}]})
         if path=='/turn':
             turns.append(r.request.post_data_json)
-            if '--stalled-input' in sys.argv:
+            if '--long-reply' in sys.argv:
+                return r.fulfill(json={'reply':'Example','silent':True})
+            if '--stalled-input' in sys.argv or '--voice-boundaries' in sys.argv:
                 return r.fulfill(json={'reply':'Unexpected command'})
             # Like FastAPI, run the sync handler outside the browser event loop.
             from concurrent.futures import ThreadPoolExecutor
@@ -243,6 +265,23 @@ with server,tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
         b.close()
         server.shutdown()
         sys.exit(0)
+    if '--quota' in sys.argv:
+        offline=True
+        page.on('dialog',lambda d:d.accept())
+        for plain_limit in (False,True):
+            uploads.clear()
+            page.goto(url+'/')
+            page.locator('#pairButton').filter(has_text='Cloud').wait_for(timeout=5000)
+            page.locator('#call').click()
+            page.locator('#status').filter(has_text='limit').wait_for(timeout=6000)
+            page.wait_for_timeout(2300)
+            assert uploads==['/cloud/dictate'] and not errors and not turns,(uploads,errors,turns)
+            assert page.locator('#call').inner_text()=='Call'
+            assert not page.evaluate("localStorage.getItem('aeris-mobile-voice')")
+            print('PASS cloud limit stops recording without retry, plain response:',plain_limit,flush=True)
+        b.close()
+        server.shutdown()
+        sys.exit(0)
     if '--recovery' in sys.argv:
         offline=True
         page.on('dialog',lambda d:d.accept())
@@ -273,6 +312,96 @@ with server,tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
     page.goto(url+'/')
     page.wait_for_timeout(400)
     assert not errors,errors
+    if '--monitor-recovery' in sys.argv:
+        prompt_audio=True
+        for cancel_retry in (False,True):
+            page.reload()
+            heard[:]=['Mira, Test voice']
+            uploads.clear()
+            page.evaluate("""()=>{
+              window.mics=[]
+              const capture=navigator.mediaDevices.getUserMedia
+              navigator.mediaDevices.getUserMedia=async options=>{
+                if(mics.length)window.delayTone=5
+                const stream=await capture(options)
+                const track=stream.getAudioTracks()[0]
+                mics.push(track)
+                if(mics.length===2)setTimeout(()=>track.dispatchEvent(new Event('ended')),60)
+                return stream
+              }
+            }""")
+            page.locator('#settings').click()
+            page.locator('#continuous').click()
+            wait_voice("mics.length>=2 && mics[1].readyState==='ended'",timeout=7000)
+            if not cancel_retry:
+                wait_voice("mics.length===3",timeout=1700)
+                assert "Speaking" in page.locator('#status').inner_text()
+                assert page.evaluate("mics[2].readyState==='live'")
+            page.locator('#stopMedia').click()
+            page.wait_for_timeout(1250)
+            assert page.evaluate("mics.every(t=>t.readyState==='ended') && mics.length")== (2 if cancel_retry else 3)
+            assert uploads==['/dictate'] and not turns and not errors,(uploads,turns,errors)
+            print("PASS interrupted microphone during speech", "cancel" if cancel_retry else "resume",flush=True)
+        b.close()
+        server.shutdown()
+        sys.exit(0)
+    if '--long-reply' in sys.argv:
+        heard[:]=['Mira, Test voice','tell me more','stop listening']
+        page.evaluate("""()=>{
+          // Keep the 400 ms playback free of simulated barge-in. The
+          // interruption suite separately injects speech during playback.
+          window.delayTone=.9
+          const date=Date.now,play=AudioBufferSourceNode.prototype.start
+          let elapsed=0
+          Date.now=()=>date()+elapsed
+          AudioBufferSourceNode.prototype.start=function(...args){
+            if(this.context instanceof AudioContext)elapsed+=42000
+            return play.apply(this,args)
+          }
+        }""")
+        page.locator('#settings').click()
+        page.locator('#continuous').click()
+        wait_voice("!localStorage.getItem('aeris-mobile-voice')",timeout=17000)
+        assert not heard and not errors and requests==['PC test reply'],(heard,errors,requests)
+        assert [item['text'] for item in turns]==['tell me more'],turns
+        assert turns[0]['conversation_only'] and not turns[0].get('wake_detected')
+        print('PASS spoken reply consumed 42 seconds, unaddressed follow-up reached conversation only')
+        b.close()
+        server.shutdown()
+        sys.exit(0)
+    if '--voice-boundaries' in sys.argv:
+        mic=page.locator('#mic')
+        field=page.locator('#composer input')
+        def begin():
+            page.locator('#settings').click()
+            page.locator('#continuous').click()
+            wait_voice("document.querySelector('#mic').getAttribute('aria-pressed')==='true'")
+        heard[:]=['G drive is full', 'Gee what a day', 'stop listening']
+        begin()
+        assert mic.get_attribute('aria-label')=='Stop hands-free listening',mic.get_attribute('aria-label')
+        wait_voice("!localStorage.getItem('aeris-mobile-voice')",timeout=12000)
+        assert not turns and not heard,(turns,heard)
+        print('PASS background single letters do not dispatch',flush=True)
+        heard[:]=['Aeris, '+('long '*402)+'do not send']
+        begin()
+        page.locator('#status').filter(has_text='too long').wait_for(timeout=6000)
+        assert not turns and not field.input_value() and not errors,(len(turns),errors)
+        assert not page.evaluate("localStorage.getItem('aeris-mobile-voice')")
+        print('PASS no truncated command dispatched',flush=True)
+        original='x'*1998
+        field.fill(original)
+        heard[:]=['more text']
+        mic.click()
+        wait_voice("document.querySelector('#mic').getAttribute('aria-pressed')==='true'")
+        assert mic.get_attribute('aria-label')=='Finish dictation'
+        page.locator('#person').dispatch_event('change')
+        assert field.evaluate('el=>el.readOnly'), 'UI refresh unlocked a recording draft'
+        page.locator('#status').filter(has_text='too long').wait_for(timeout=6000)
+        assert field.input_value()==original and not turns and not errors
+        print('PASS manual dictation preserves full draft on overflow',flush=True)
+        b.close()
+        server.shutdown()
+        sys.exit(0)
     if '--dispatch' in sys.argv:
         for mode in ('pc','cloud','auto'):
             page.evaluate("mode=>localStorage.setItem('aeris-route',mode)",mode)

@@ -81,7 +81,20 @@ def execute(request, token, stop, signal):
                 if state.digest and state.selected in value:
                     expected=tuple(state.digest if n==state.selected else "" for n in value)
             elif kind=="save":
-                result=draft_export.publish(str(state.comparison),*value,stop,signal,title="Aeris comparison")
+                def check_pair():
+                    import hashlib
+                    from backend.live_workbench import reparse
+                    for path,digest in zip(state.comparison.sources,state.comparison.digests,strict=True):
+                        stop()
+                        try:
+                            if (path.parent!=inbox.watch.DOWNLOADS or any(reparse(p) for p in path.parents)
+                                    or hashlib.sha256(inbox.watch.document_bytes(path)).hexdigest()!=digest):
+                                raise ValueError("stale source")
+                        except (OSError,ValueError) as exc:
+                            raise office_export.ExportError(
+                                "A source changed or is unavailable. Compare the files again before saving.") from exc
+                result=draft_export.publish(str(state.comparison),*value,stop,signal,
+                                            title="Aeris comparison",check_source=check_pair)
                 return dict(result,download_ref=token)
             else:
                 paths,expected,topic=state.comparison.sources,state.comparison.digests,value

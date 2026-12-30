@@ -1,4 +1,39 @@
 from nexora_os.backend.ai_runtime import CognitiveModelSystem
+import pytest
+
+
+@pytest.mark.parametrize("cost",["paid","PAID","unknown",None])
+def test_request_cannot_relax_cost_policy(monkeypatch,cost):
+    runtime=object.__new__(CognitiveModelSystem)
+    snapshot={"privacy_policy":{"privacy_mode":"LOCAL_PREFERRED","zero_cost_only":True,"allow_paid_usage":False},
+              "model_role_assignments":{"GENERAL":{"provider":"EXTERNAL","status":"READY","cost_mode":cost}}}
+    monkeypatch.setattr(runtime,"snapshot",lambda refresh:snapshot)
+    result=runtime.route(requirements={"zero_cost_only":False,"allow_paid_usage":True})
+    assert not result["ok"] and result["blocked"]
+    assert runtime.routes_for_ui()[0]["status"]=="BLOCKED"
+
+
+def test_local_only_is_a_floor(monkeypatch):
+    runtime=object.__new__(CognitiveModelSystem)
+    snapshot={"privacy_policy":{"privacy_mode":"LOCAL_ONLY","zero_cost_only":True,"allow_paid_usage":False},
+              "model_role_assignments":{"GENERAL":{"provider":"EXTERNAL","status":"READY","cost_mode":"free_verified"}}}
+    monkeypatch.setattr(runtime,"snapshot",lambda refresh:snapshot)
+    result=runtime.route(requirements={"privacy_mode":"LOCAL_PREFERRED"})
+    assert not result["ok"] and result["blocked"]
+    assert runtime.routes_for_ui()[0]["status"]=="BLOCKED"
+    snapshot["privacy_policy"]["privacy_mode"]="LOCAL_PREFERRED"
+    assert runtime.route()["selected"]["provider"]=="EXTERNAL"
+
+
+def test_missing_models_are_not_local_capabilities(monkeypatch):
+    runtime=object.__new__(CognitiveModelSystem)
+    snapshot={"privacy_policy":{"privacy_mode":"LOCAL_ONLY","zero_cost_only":True},
+              "model_role_assignments":runtime._role_assignments({"models":[]})}
+    monkeypatch.setattr(runtime,"snapshot",lambda refresh:snapshot)
+    for task in ("image generation","image editing","vision","coding","general"):
+        result=runtime.route(task)
+        assert not result["ok"] and result["selected"]["status"]=="MISSING"
+    assert runtime.route("computer use")["selected"]["provider"]=="DETERMINISTIC"
 
 
 def ready(name: str) -> dict:

@@ -141,7 +141,7 @@ def identity(path):
 
 def search(tokens, extension, stop, *, window=None):
     queue = deque((root, root) for root in roots())
-    if window and window.source=="downloaded":
+    if window and (window.source=="downloaded" or window.downloads_only):
         from backend.live_watch import DOWNLOADS
         queue = deque([(DOWNLOADS, DOWNLOADS)])
     stamps = {}
@@ -572,7 +572,7 @@ def resolve(query, token, number, stop):
             if action == "report" and extension and extension not in TABLES:
                 return reply(REPORT_HINT)
             if window:
-                scope = "Downloads" if window.source=="downloaded" else "Desktop, Documents and Downloads"
+                scope = "Downloads" if window.source=="downloaded" or window.downloads_only else "Desktop, Documents and Downloads"
                 return reply(f"No matching {extension.upper() or 'file'} {window.source} {window.label} in {scope}."
                              + ("" if complete else " I couldn't check every folder.")
                              + " Try another date or attach the file.")

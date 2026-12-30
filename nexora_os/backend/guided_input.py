@@ -63,6 +63,18 @@ class InputPlan:
 
 def parse(text,person="man"):
     line=LEAD.sub("",text.strip(),count=1)
+    point=r"(?:point (?:to|at|out)|highlight|mark|show me|indicate|draw an arrow to)"
+    # A visual guide can explicitly forbid interaction. Never drop this
+    # constraint for a request whose resulting plan could send input.
+    guide_only=re.search(r"(?:[.,;]?\s+)(?:(?:and )?(?:don['’]t|do not) click|without clicking)(?: (?:it|anything))?[.!?]*$",line,re.I)
+    if guide_only:
+        prefix=line[:guide_only.start()]
+        if re.search(r"\bclick(?:ing)?\b",prefix,re.I):
+            return
+        guide=parse(prefix,person)
+        if not guide or guide.kind not in ("point","point_control") or guide.value:
+            return
+        return guide
     if not re.search(r"\b(type|enter|write|insert|put|fill|set)\b",line,re.I):
         line=line.rstrip(".!?")
     if re.search(r"\b(?:unless|if|except|before|without permission|don't click|do not click)\b",line,re.I):
@@ -78,7 +90,6 @@ def parse(text,person="man"):
     app=r"(?P<app>[\w][\w .+-]{0,38}?)(?: window)?(?: (?:named|called|titled) [“\u0022]?(?P<title>[^”\u0022]{1,80}?)[”\u0022]?)?"
     field=r"(?:the )?(?:(?P<label>[\w .'-]{1,60}?) )?(?:field|(?:text ?)?box|input|editor|edit(?:ing)? area|document)"
     lead=r"(?:(?:use (?:the |your )?(?:mouse|pointer) to )?(?:click|focus|select)(?: on| inside| in)?|put the cursor in)"
-    point=r"(?:point (?:to|at|out)|highlight|mark|show me|indicate|draw an arrow to)"
     fill=r"(?:fill(?: in| out)?|set)"
     value=r"(?P<entry>[^\r\n]{1,400}?)"
     place=r"(?:in|on|inside)"
@@ -147,7 +158,7 @@ def parse(text,person="man"):
         if re.search(r"\b(?:and|then|or|verify|check)\b",m["app"],re.I):
             return
         click=re.fullmatch(click_verb,m[1],re.I) or m[6]
-        if expected and not click or re.search(r"\b(?:and|then|or|click|press|submit|send|delete)\b",m[2],re.I):
+        if (expected and not click) or re.search(r"\b(?:and|then|or|click|press)\b",m[2],re.I):
             return
         role={"button":"ButtonControl","tab":"TabItemControl","checkbox":"CheckBoxControl","control":""}[m[3].lower()]
         return InputPlan(m["app"].lower(),"click_control" if click else "point_control",m[2],"",m["title"] or "",person,True,role,expected=expected)
@@ -398,6 +409,13 @@ def interact(target,plan,stop,confirm):
             return outcome(False,"The target moved. Nothing clicked.")
         api.SetCursorPos(point)
         time.sleep(.06)
+        # Hover can reveal a status or tooltip before the button is pressed.
+        # Check again, then revalidate the target after walking the UI tree.
+        if plan.expected:
+            if not ready() or gui.GetCursorPos()!=point:
+                return outcome(False,"The pointer or focus changed. Nothing clicked.")
+            if expected_visible():
+                return outcome(False,"That text appeared before the click. I didn't click.")
         if not still_unique() or gui.GetCursorPos()!=point or not ready() or not uncovered() or not empty():
             return outcome(False,"The pointer or target moved. Nothing clicked.")
         stop()
@@ -407,11 +425,23 @@ def interact(target,plan,stop,confirm):
     elif not control.HasKeyboardFocus:
         return outcome(False,"Keyboard focus moved away from the original field. Nothing typed.")
     if clicking:
+        def observed(check,seconds):
+            # Losing ownership ends this observation even if focus later returns.
+            lost=False
+            def finished():
+                nonlocal lost
+                if not ready():
+                    lost=True
+                    return True
+                changed=check()
+                lost=not ready()
+                return lost or changed
+            return wait_for(finished,stop,seconds) and not lost
         if plan.expected:
-            if wait_for(lambda:ready() and expected_visible(),stop,3):
+            if observed(expected_visible,3):
                 return outcome(True,"Verified that “"+plan.expected+"” appeared after the click.")
             return outcome(False,"I clicked once but couldn't verify the expected text.")
-        if (tab or toggle) and wait_for(lambda:ready() and state()!=before and (not tab or state()),stop):
+        if (tab or toggle) and observed(lambda:state()!=before and (not tab or state()),1.4):
             return outcome(True,"Verified the control's changed state.")
         return outcome(False,"I sent one click. I couldn't verify its effect and didn't click again.")
     if not wait_for(lambda:control.HasKeyboardFocus and ready(),stop):
@@ -501,8 +531,16 @@ def locate(app,pid,plan,*,stop=None):
                 hits.append(c)
                 if len(hits)>1 and stop:
                     raise AmbiguousControl()
-        if d<18 and not field:
-            queue.extend((child,d+1) for child in c.GetChildren())
+        # Chrome exposes webpage buttons beneath its document node.
+        # Keep editable fields opaque when resolving typing requests.
+        if not field or (role=="DocumentControl" and plan.kind.endswith("_control")):
+            children=c.GetChildren()
+            if d>=18 and children:
+                # An unvisited branch can hide another control with the same label.
+                if stop:
+                    raise AmbiguousControl()
+                return None
+            queue.extend((child,d+1) for child in children)
     if queue and stop:
         raise AmbiguousControl()
     return hits[0] if not queue and len(hits)==1 else None

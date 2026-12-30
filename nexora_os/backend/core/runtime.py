@@ -141,6 +141,7 @@ class AERISRuntime:
         self.bus.subscribe("voice.activity", self._on_voice_activity)
 
     async def start(self) -> None:
+        self.agents.start()
         await asyncio.to_thread(self.llm.refresh_status)
         await self.mcp.start()
         await self.orchestrator.start()
@@ -159,6 +160,7 @@ class AERISRuntime:
         stop_continuous = getattr(self.voice, "stop_continuous", None)
         if callable(stop_continuous):
             stop_continuous()
+        await self.agents.shutdown()
         await self.vision.stop()
         await global_scheduler.stop()  # Keep for backwards compatibility
         await self.shutdown_manager.execute_shutdown_sequence(self)

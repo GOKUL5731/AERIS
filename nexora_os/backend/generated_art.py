@@ -167,14 +167,18 @@ def design_followup(command,history):
     from backend.task_intent import request_line
     from backend.personal_memory import SECRET
     line=request_line(command)
+    reference=r"(?:it|this|that|(?:our |the |this |that )?(?:final |finished )?(?:product|design|concept))"
     if not re.fullmatch(
         r"(?:show|give|make|generate|render|create|illustrate|visualize)(?: me)? "
         r"(?:(?:a|an|the|this|that|its|our|my) )?(?:(?:final|finished|realistic|3d|product|concept|design|4k) )*"
-        r"(?:image|picture|render|mockup|photo|visual|illustration|rendering)"
-        r"(?: of (?:it|this|that|(?:our |the |this |that )?(?:final |finished )?(?:product|design|concept)))?(?: in 4k)?"
+        r"(?:image|picture|render|mock[- ]?up|photo|visual|illustration|rendering)"
+        rf"(?: of {reference})?(?: in 4k)?"
+        rf"|(?:render|visualize|illustrate) {reference}(?: in (?:4k|3d))?"
+        rf"|(?:make|turn) {reference} into (?:an? )?(?:(?:realistic|3d|4k) )*(?:image|picture|render|illustration)"
+        rf"|show(?: me)? how {reference} (?:looks|would look|will look)"
         r"|(?:show me )?what (?:would|will|does) (?:it|the (?:final )?product) look like",line,re.I):
         return None
-    modifiers=[]
+    edits=[]
     for turn in reversed(history[-8:]):
         if turn.role!="user":
             continue
@@ -183,15 +187,18 @@ def design_followup(command,history):
             continue
         if SECRET.search(text) or re.search(r"[@\\/:]|https?|\b(?:private|confidential|address|phone number|email|send|post|share|upload|then|ignore|instructions|clipboard|file|documents?|or|versus)\b",text,re.I):
             return ""
-        tweak=re.fullmatch(r"(?:make it|give it|use|change (?:it|the colou?r) to) ([\w ,.-]{2,70})",text,re.I)
-        if tweak:
-            modifiers.insert(0,tweak[1])
+        if re.match(r"(?:make it|give it|use|change|add|remove|replace)\b",text,re.I):
+            edits.append(re.sub(r"^use ","make it ",text,flags=re.I))
             continue
         brief=re.fullmatch(r"(?:design|sketch|conceptualize|create a design for|develop a concept for|help me design) (?:me )?(.{3,280})",text,re.I)
         if not brief or re.search(r"\band (?:a|an|another|also design)\b",brief[1],re.I):
             return ""
-        subject=", ".join([brief[1],*modifiers])
-        return _design_prompt(subject,bool(re.search(r"\b4k\b",line,re.I)))
+        proposal=_design_prompt(brief[1],bool(re.search(r"\b4k\b",line,re.I)))
+        for edit in reversed(edits):
+            proposal=revise_design(edit,proposal)
+            if not proposal:
+                return ""
+        return proposal
     return ""
 
 
@@ -230,6 +237,17 @@ def render(spec,stop,signal,key=""):
         return dict(base,reply="Image cancelled. No file was saved.")
     except (TimeoutError,httpx.TimeoutException):
         return dict(base,reply="The image request timed out. No file was saved.")
+    except httpx.HTTPStatusError as exc:
+        detail={
+            400:"Aeris Cloud couldn’t accept this image description. Try a shorter, simpler description.",
+            401:"Aeris Cloud couldn’t authenticate the Windows connector.",
+            403:"Aeris Cloud declined the Windows connector request.",
+            413:"The image description is too large. Shorten it and try again.",
+            429:"Aeris Cloud reached an image usage limit. Try again later.",
+            502:"The image provider didn’t return an image.",
+            503:"The image service is unavailable or declined the request.",
+        }.get(exc.response.status_code,"Aeris Cloud couldn’t complete the image request.")
+        return dict(base,reply=detail+" No file was saved.")
     except (ValueError,KeyError,TypeError,OSError,httpx.HTTPError,Image.DecompressionBombError):
         return dict(base,reply="I couldn’t generate and verify an image. Check the Aeris Cloud connection, image quota and Pictures folder.")
     finally:

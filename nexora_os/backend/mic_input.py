@@ -6,6 +6,7 @@ from contextlib import ExitStack, contextmanager
 
 _previous = None
 _failed = {}
+_missing = {}
 _reported = None
 _refresh_pending = False
 
@@ -52,7 +53,11 @@ def choose(sd, route, rate):
     global _previous, _refresh_pending
     # PortAudio caches device indices. Only refresh between streams under
     # the shared microphone lock, never from the polling worker.
-    if not _refresh_pending and route and _previous and _previous[1:] != route[1:]:
+    changed = route and _previous and _previous[1:] != route[1:]
+    if changed:
+        _missing.clear()
+    stale = route and route[0] in _missing and retry_due(route)
+    if not _refresh_pending and (changed or stale):
         sd._terminate()
         _refresh_pending = True
     if _refresh_pending:
@@ -73,6 +78,15 @@ def choose(sd, route, rate):
         mme = next(i for i, h in enumerate(sd.query_hostapis()) if h["name"] == "MME")
         ids = [i for i, d in enumerate(sd.query_devices()) if d["hostapi"] == mme
                and d["max_input_channels"] and d["name"] == name[:31]]
+        if not ids:
+            # Windows can publish the endpoint before MME sees it. A new query
+            # alone reads the same cached index list. Refresh between streams
+            # after an idle interval, backing off if the device stays absent.
+            delay = min(300, _missing.get(name, 7.5) * 2)
+            _missing[name] = delay
+            _failed[name] = time.monotonic() + delay
+            return None
+        _missing.pop(name, None)
         if len(ids) == 1:
             sd.check_input_settings(device=ids[0], channels=1, samplerate=rate, dtype="float32")
             return ids[0]

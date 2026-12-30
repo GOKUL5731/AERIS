@@ -32,8 +32,13 @@ export function AgentsPage() {
   );
 
   const run = async (name: string) => {
-    const response = await AERISApi.agentTask(name, { input: `Health check requested for ${name}` });
-    setResult(JSON.stringify(response, null, 2));
+    try {
+      const response = await AERISApi.agents();
+      const row = response.runtime_agents.find(agent => agent.name === name);
+      setResult(row ? JSON.stringify(row, null, 2) : "Agent no longer registered.");
+    } catch {
+      setResult("Could not read current agent health.");
+    }
   };
 
   return (
@@ -108,7 +113,7 @@ export function AgentsPage() {
           <div className="mt-4 border border-[var(--aeris-line)] rounded-2xl bg-[#09090b] p-4">
             <div className="aeris-page-header">
               <span className="aeris-kicker">Result</span>
-              <h2>Task Output</h2>
+              <h2>Agent health</h2>
             </div>
             <pre className="text-sm text-[#a1a1aa] overflow-x-auto">{result}</pre>
           </div>

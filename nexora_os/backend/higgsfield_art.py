@@ -12,7 +12,13 @@ from backend.knowledge.public_fetch import PinnedHTTPS,public_target
 HOST="https://api.higgsfield.ai"
 MODEL="higgsfield-ai/soul/v2/standard"
 LABEL="Higgsfield SOUL V2 Standard"
+BLOCKED="Higgsfield is disabled under the free-only model policy. No image prompt was sent."
 SETUP="Higgsfield needs its API key ID and secret in the Windows environment. Set HF_API_KEY_ID and HF_API_KEY_SECRET and restart Aeris. Keep both out of chat."
+
+
+def enabled():
+    from backend.providers.cost_policy import CostPolicy
+    return CostPolicy.from_environment().check("PAID").allowed
 
 
 def credentials():
@@ -53,6 +59,8 @@ def download(url):
 
 
 def generate(prompt,key,confirm,job,stop,signal):
+    if not enabled():
+        raise PermissionError(BLOCKED)
     headers={"Authorization":key}
     body={"prompt":prompt}
     with httpx.Client(trust_env=False,follow_redirects=False,timeout=12) as client:
@@ -68,6 +76,8 @@ def generate(prompt,key,confirm,job,stop,signal):
             return None
         stop()
         job.check()
+        if not enabled():
+            raise PermissionError(BLOCKED)
         signal("model")
         submitted=client.post(HOST+"/"+MODEL,headers={**headers,"Idempotency-Key":str(uuid4())},json=body)
         submitted.raise_for_status()
@@ -92,6 +102,8 @@ def generate(prompt,key,confirm,job,stop,signal):
 def render(spec,stop,signal,activity,confirm):
     from backend import generated_art as art
     base=dict(kind="system",private=True,input_kind="image",verified=False)
+    if not enabled():
+        return dict(base,reply=BLOCKED)
     key=credentials()
     if not key:
         return dict(base,reply=SETUP)

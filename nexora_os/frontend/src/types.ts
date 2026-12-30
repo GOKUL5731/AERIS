@@ -13,6 +13,8 @@ export interface ModuleHealth {
 }
 
 export interface Agent {
+  agent_id?: string;
+  tools?: string[];
   name: string;
   role: string;
   status: string;

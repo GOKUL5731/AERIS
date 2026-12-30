@@ -70,7 +70,11 @@ REQUESTS = {
     "inspect_code": r"(?:inspect|review|analy[sz]e|debug) (?:(?:my|a|this|the) )?(?:python |local )?(?:project|repository|codebase|application|source code)",
     "backup_code": r"(?:back ?up|archive) (?:(?:my|this|the) )?(?:important )?(?:project|source)(?: files| code)?",
     "screen_read": r"read (?:the (?:error|text) on )?(?:my |this |the )?screen",
-    "screen_describe": r"(?:describe|analy[sz]e|explain) (?:what is on )?(?:my |this |the )?screen|what do you see on my screen|what(?: is|'s) (?:happening |going )?on (?:my |the )?screen(?: right now)?",
+    "screen_describe": (
+        r"(?:describe|analy[sz]e|explain) (?:what is on )?(?:my |this |the )?screen|what do you see on my screen|"
+        r"(?:(?:show|tell) me )?what(?: is|'s|’s) (?:happening |going |visible |currently )?on "
+        r"(?:my |this |the )?(?:desktop )?screen(?: right now)?"
+    ),
 }
 
 

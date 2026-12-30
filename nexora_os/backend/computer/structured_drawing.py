@@ -265,7 +265,7 @@ def analyze_flower_reference(image_bytes: bytes, palette: list[str], goal: str =
         'strokes': strokes,
         'composition_kind': 'flower_reference',
         'flower_center': [cx, cy],
-        'required_color_families': [{str(petal_color).casefold()}, {str(centre_color).casefold(), str(inner_colour).casefold()}],
+        'required_color_families': [[str(petal_color).casefold()], [str(centre_color).casefold(), str(inner_colour).casefold()]],
     }
 
 

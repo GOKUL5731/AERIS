@@ -5,9 +5,12 @@ import { AgentSpec } from '../types'
 export function useAgents() {
   const queryClient = useQueryClient()
 
-  const { data, isLoading, error, refetch } = useQuery({
+  const { data, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ['agents'],
     queryFn: api.getAgents,
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
+    retry: 1,
   })
 
   const createAgent = useMutation({
@@ -21,6 +24,7 @@ export function useAgents() {
     agents: data?.agents || [],
     total: data?.total || 0,
     isLoading,
+    isFetching,
     error,
     refetch,
     createAgent,

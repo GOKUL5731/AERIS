@@ -1,13 +1,16 @@
+import {publicQuestion,answerVisitor} from './visitor.js'
+import {tourAudio,tourKey} from './portfolio.js'
 import {briefingTurn} from './briefing-turn.js'
 import {briefings, dispatchBriefings} from './briefings.js'
 import {reminders, dispatchReminders} from './reminders.js'
 import {reports, dispatchReports, acknowledgeReport} from './reports.js'
-import {registrations, syncDevices, runCloud} from './cloud-mode.js'
+import {registrations, syncDevices, runCloud, checkedResult, throttled, allocationSpent} from './cloud-mode.js'
 import media from './media.html'
 import panel from './panel.html'
 import template from './mobile.html'
 import renderer from './renderer.generated.html'
-import { DurableObject } from 'cloudflare:workers'
+import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers'
+import {portfolioPush} from './portfolio-push.js'
 
 const page = template.replace('/* EMBER_RENDERER */',()=>renderer).replace('/* DEVICE_PANEL */',()=>panel).replace('/* MEDIA */',()=>media)
 const headers = {'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',
@@ -25,6 +28,11 @@ export default {
   async fetch(req,env) {
     const url = new URL(req.url)
     if(url.protocol!=='https:') return error(403,'HTTPS required')
+    if(url.pathname==='/portfolio/ask')return publicQuestion(req,env)
+    if(req.method==='GET'&&tourKey(url)){
+      // Never forward cookies, visitor input or authorization to the paired desktop.
+      return env.RELAY.getByName('portfolio-voice-v1').fetch('https://portfolio.internal'+url.pathname)
+    }
     if(url.pathname==='/desktop/image'&&req.method==='POST'){
       if(!env.CONNECTOR || req.headers.has('Origin') || !crypto.subtle.timingSafeEqual(
         await digest(req.headers.get('Authorization')),await digest('Bearer '+env.CONNECTOR)))return error(403,'Denied')
@@ -33,10 +41,14 @@ export default {
       try{prompt=(await req.json()).prompt}catch{return error(400,'Invalid request')}
       if(typeof prompt!=='string'||!prompt.trim()||prompt.length>1100)return error(400,'Invalid request')
       try{
-        const result=await env.AI.run('@cf/black-forest-labs/flux-1-schnell',{prompt,steps:8})
+        const result=checkedResult(await env.AI.run('@cf/black-forest-labs/flux-1-schnell',{prompt,steps:8}))
         if(!result?.image)return error(502,'No image returned')
         return Response.json({image:result.image},{headers})
-      }catch{return error(503,'Image service unavailable or request declined')}
+      }catch(exc){
+        if(allocationSpent(exc))return error(429,'Daily cloud AI allowance used. It resets at 00:00 UTC.')
+        if(Number(exc?.status)===429)return error(429,throttled().detail)
+        return error(503,'Image service unavailable or request declined')
+      }
     }
     if(req.method==='GET'&&/^\/assets\/tamil\/(?:voice\.js|ort\.wasm\.bundle\.min\.mjs|ort-wasm-simd-threaded\.wasm|config\.json|credits\.txt|(?:text_encoder0|flow_decoder0|vocoder[012])\.bin)$/.test(url.pathname)){
       const file=await env.ASSETS.fetch(new URL(url.pathname,url.origin))
@@ -87,7 +99,12 @@ export default {
   }
 }
 
+// Private service binding only. No public HTTP route can request a push.
+export class PortfolioAlerts extends WorkerEntrypoint {
+  visit(site){return this.env.RELAY.getByName('desktop').visit(site)}
+}
 export class Relay extends DurableObject {
+  visit(site){return portfolioPush(this.ctx.storage,site)}
   pending = new Map()
   async alarm(){
     try{
@@ -96,6 +113,9 @@ export class Relay extends DurableObject {
     }finally{await dispatchBriefings(this.ctx.storage,this.env.AI)}
   }
   async fetch(req){
+    if(req.url==='https://portfolio.internal/ask-portfolio'&&req.method==='POST')return answerVisitor(this.ctx.storage,this.env.AI,await req.json(),this.env.GROQ_API_KEY)
+    const publicClip=tourKey(new URL(req.url))
+    if(publicClip&&req.method==='GET')return tourAudio(this.ctx.storage,this.env.AI,publicClip)
     const socket = this.ctx.getWebSockets().find(s=>s.readyState===1)
     const path=new URL(req.url).pathname
     if(path==='/connect'){

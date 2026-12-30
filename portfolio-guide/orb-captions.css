@@ -1,0 +1,15 @@
+#aGuide.orbTour:not(.tourControls):has(>#tourTray:not([hidden])){
+ width:max-content;max-width:calc(100vw - 28px);border-radius:28px;
+ background:#151311ed;border-color:#59463a;box-shadow:0 5px 22px #0005
+}
+#aGuide.orbTour:has(>#tourTray:not([hidden])) #aToggle>span:not(#aLiveCaption),
+#aGuide.orbTour:not(.tourControls):has(>#tourTray:not([hidden])) #askHost,
+#aGuide.orbTour:not(.tourControls)>#tourTray,
+#aGuide.orbTour:not(.captioning)>#tourTray #tourCaption,
+#aGuide.orbTour.tourControls #aLiveCaption{display:none}
+#aGuide.orbTour:has(>#tourTray:not([hidden])) #aToggle{padding:3px;min-width:46px;min-height:46px;gap:6px}
+#aGuide.orbTour #aLight{flex:none}
+#aGuide.orbTour #aLiveCaption{max-width:min(265px,calc(100vw - 108px));padding:5px 13px 5px 0;font:14px/1.4 "Segoe UI",sans-serif;text-wrap:balance;overflow-wrap:anywhere}
+#aGuide.orbTour #aToggle:focus-visible{outline:2px solid #ff9969;outline-offset:-3px;border-radius:24px}
+#aGuide.orbTour.tourControls #tourCaption{max-height:20dvh;overflow:auto}
+

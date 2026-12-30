@@ -451,21 +451,27 @@ def _stable_agent_rows(runtime: Any) -> list[dict[str, Any]]:
     for item in iterable:
         if isinstance(item, dict):
             name = str(item.get("name") or item.get("id") or item.get("agent") or "agent")
-            alive = bool(item.get("alive", item.get("running", item.get("status") == "running")))
             health = dict(item)
         else:
             name = str(getattr(item, "name", item))
-            alive = bool(getattr(item, "_alive", getattr(item, "alive", True)))
             health_func = getattr(item, "health", None)
             try:
                 health = health_func() if callable(health_func) else {"name": name}
             except Exception as exc:
                 health = {"name": name, "health_error": str(exc)}
+        if not isinstance(health, dict):
+            health = {"health_error": "Invalid health response"}
+        status = health.get("status") or getattr(item, "status", None)
+        alive = health.get("alive", health.get("running", getattr(item, "_alive", getattr(item, "alive", None))))
+        if "health_error" in health:
+            status = "unknown"
+        elif not status:
+            status = "running" if alive is True else "stopped" if alive is False else "unknown"
         rows.append({
             "name": name,
             "role": {"planner":"Plans tasks from requests","workflow":"Runs workflows and tracks steps",
                      "voice":"Handles voice requests and speech"}.get(name.lower(),name),
-            "status": "running" if alive else "stopped",
+            "status": str(status),
             "type": "stable",
             "health": health,
         })
@@ -822,7 +828,7 @@ async def emergency_stop_gate(request, call_next):
     if request.method == "GET" and request.url.path in SPA_ROUTES and "text/html" in request.headers.get("accept", ""):
         index = ROOT / "frontend" / "dist" / "index.html"
         if index.is_file():
-            return FileResponse(index)
+            return FileResponse(index, headers={"Cache-Control": "no-store"})
     return await call_next(request)
 
 
@@ -844,19 +850,12 @@ async def ws_runtime(websocket: WebSocket):
 
     # Send initial state snapshot
     try:
-        # Build agent list
-        agent_list = []
-        if core_runtime and hasattr(core_runtime, "agents"):
-            try:
-                for agent in core_runtime.agents.agents:
-                    agent_list.append({
-                        "name": agent.name,
-                        "role": agent.name,
-                        "status": "running" if agent._alive else "stopped",
-                    })
-            except Exception:
-                pass
-        
+        agents = _dashboard_agents()
+        active_count = sum(row["status"] == "running" for row in agents["runtime_agents"])
+        metrics = _get_metrics()
+        reasoning = _reasoning_snapshot()
+        modules = _get_module_states()
+
         # Build events list from bus history
         event_list = []
         try:
@@ -878,39 +877,36 @@ async def ws_runtime(websocket: WebSocket):
         snapshot = {
             "type": "snapshot",
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            "modules": _get_module_states(),
-            "metrics": _get_metrics(),
+            "modules": modules,
+            "metrics": metrics,
             "bus_stats": bus.stats(),
             "status": {
-                "llm_ready": _reasoning_snapshot()["ready"],
-                "llm_verification": _reasoning_snapshot(),
+                "llm_ready": reasoning["ready"],
+                "llm_verification": reasoning,
                 "voice_ready": core_runtime is not None and hasattr(core_runtime, "voice"),
                 "memory_ready": cognitive_memory is not None,
                 "voice_state": "idle",
-                "cpu": _get_metrics().get("cpu_percent", 0),
-                "ram": _get_metrics().get("ram_percent", 0),
+                "cpu": metrics.get("cpu_percent", 0),
+                "ram": metrics.get("ram_percent", 0),
                 "tasks": 0,
-                "memories": _get_metrics().get("memory_count", 0),
-                "modules": len(_get_module_states()),
+                "memories": metrics.get("memory_count", 0),
+                "modules": len(modules),
                 "event_errors": bus.stats().get("error_count", 0),
                 "events_per_sec": 0,
-                "active_agents": len(agent_list),
-                "active_workflows": _get_metrics().get("active_workflows", 0),
-                "process_memory_mb": _get_metrics().get("process_memory_mb", 0),
+                "active_agents": active_count,
+                "active_workflows": metrics.get("active_workflows", 0),
+                "process_memory_mb": metrics.get("process_memory_mb", 0),
             },
             "state": {
-                "agents": {
-                    "tool_agents": [],
-                    "runtime_agents": agent_list,
-                },
-                "modules": _get_module_states(),
+                "agents": agents,
+                "modules": modules,
                 "brain": {"stage": aeris_state},
             },
             "events": event_list,
         }
         await websocket.send_text(json.dumps(snapshot, default=str))
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.event("snapshot_error", error=type(exc).__name__)
 
     try:
         while True:
@@ -952,6 +948,10 @@ async def chat_capabilities():
 @app.post("/api/reference-images")
 async def upload_reference_image(image: ReferenceImageUpload):
     """Store an owner-selected reference locally for the native drawing flow."""
+    from backend.computer.reference_store import store_reference,LIMIT
+    from PIL import Image
+    if len(image.data_url)>4*((LIMIT+2)//3)+64:
+        raise HTTPException(status_code=413, detail="Reference image exceeds 15 MB")
     match = re.fullmatch(r"data:(image/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)", image.data_url.strip())
     if not match:
         raise HTTPException(status_code=415, detail="Use a PNG, JPEG, or WebP reference image")
@@ -959,23 +959,14 @@ async def upload_reference_image(image: ReferenceImageUpload):
         raw = base64.b64decode(match.group(2), validate=True)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="Reference image encoding is invalid") from exc
-    if not raw or len(raw) > 15 * 1024 * 1024:
+    if not raw or len(raw) > LIMIT:
         raise HTTPException(status_code=413, detail="Reference image must be between 1 byte and 15 MB")
     try:
-        from PIL import Image
-        import io
-        with Image.open(io.BytesIO(raw)) as source:
-            source.verify()
-        with Image.open(io.BytesIO(raw)) as source:
-            source.load()
-            normalized = io.BytesIO()
-            source.convert("RGB").save(normalized, "PNG", optimize=True)
-    except (OSError, ValueError) as exc:
-        raise HTTPException(status_code=422, detail="The uploaded file is not a readable image") from exc
-    directory = ROOT / "data" / "reference_uploads"
-    directory.mkdir(parents=True, exist_ok=True)
-    path = directory / (uuid.uuid4().hex + ".png")
-    path.write_bytes(normalized.getvalue())
+        path=await asyncio.to_thread(store_reference,ROOT/"data"/"reference_uploads",raw)
+    except (Image.UnidentifiedImageError,Image.DecompressionBombError,ValueError,SyntaxError) as exc:
+        raise HTTPException(status_code=422, detail="Use a readable PNG, JPEG or WebP up to 24 megapixels and 15 MB after conversion.") from exc
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail="Could not store and verify the reference image.") from exc
     return {"ok": True, "reference_image_path": str(path), "name": Path(image.name).name or "reference.png"}
 
 
@@ -1699,13 +1690,8 @@ def _get_module_states() -> List[Dict[str, Any]]:
         modules.append({"module": "memory", "status": "error", "alive": False})
     
     # Agents
-    agent_count = 0
-    if core_runtime and hasattr(core_runtime, "agents"):
-        try:
-            agent_count = len(core_runtime.agents.agents)
-        except Exception:
-            pass
-    modules.append({"module": "agents", "status": f"running ({agent_count} active)" if agent_count > 0 else "idle", "alive": True})
+    agent_count = sum(row["status"] == "running" for row in _stable_agent_rows(core_runtime))
+    modules.append({"module": "agents", "status": f"running ({agent_count} active)" if agent_count > 0 else "idle", "alive": agent_count > 0})
     
     # Workflows
     wf_count = len(workflow_engine.list_workflows()) if hasattr(workflow_engine, "list_workflows") else 0
@@ -1755,12 +1741,7 @@ def _get_metrics() -> Dict[str, Any]:
     except Exception:
         pass
     
-    agent_count = 0
-    if core_runtime and hasattr(core_runtime, "agents"):
-        try:
-            agent_count = len(core_runtime.agents.agents)
-        except Exception:
-            pass
+    agent_count = sum(row["status"] == "running" for row in _stable_agent_rows(core_runtime))
     
     wf_count = len(workflow_engine.list_workflows()) if hasattr(workflow_engine, "list_workflows") else 0
     mem_count = 0
@@ -1893,23 +1874,12 @@ async def get_hardware():
 @app.get("/state")
 async def get_state():
     """Full system state for WebSocket-style polling."""
-    agent_list = []
-    if core_runtime and hasattr(core_runtime, "agents"):
-        try:
-            for agent in core_runtime.agents.agents:
-                agent_list.append({
-                    "name": agent.name, "role": agent.name,
-                    "status": "running" if agent._alive else "stopped",
-                })
-        except Exception:
-            pass
-    
     aeris_state = "IDLE"
     if core_runtime and hasattr(core_runtime, "state"):
         aeris_state = core_runtime.state.get_state()
     
     return {
-        "agents": {"tool_agents": [], "runtime_agents": agent_list},
+        "agents": _dashboard_agents(),
         "workflows": [],
         "modules": _get_module_states(),
         "brain": {"stage": aeris_state},
@@ -2073,33 +2043,22 @@ async def get_events(limit: int = 60):
         pass
     return {"events": event_list}
 
+def _dashboard_agents():
+    tools = []
+    runtime = []
+    for row in registered_agents():
+        if row["type"] == "stable":
+            runtime.append(row)
+        else:
+            tools.append({"agent_id": row.get("agent_id"), "name": row.get("name") or row.get("agent_id"),
+                          "status": row["status"], "role": row["role"], "tools": row.get("tools", [])})
+    return {"tool_agents": tools, "runtime_agents": runtime}
+
+
 @app.get("/agents")
 async def get_agents_root():
-    """Root-level agents endpoint for frontend."""
-    tool_agents = []
-    runtime_agents = []
-    
-    # Dynamic agents from registry
-    for row in agent_registry.list_agents():
-        tool_agents.append({
-            "name": row.get("name", row.get("agent_id", "agent")),
-            "status": "active",
-            "tools": [],
-            "agent_id": row.get("agent_id"),
-        })
-    
-    # Stable agents
-    if core_runtime and hasattr(core_runtime, "agents"):
-        try:
-            for agent in _stable_agent_rows(core_runtime):
-                runtime_agents.append({
-                    "name": agent["name"],
-                    "status": agent["status"],
-                })
-        except Exception:
-            pass
-    
-    return {"tool_agents": tool_agents, "runtime_agents": runtime_agents}
+    return _dashboard_agents()
+
 
 @app.get("/workflows")
 async def get_workflows_root():
@@ -2826,7 +2785,7 @@ if dist_path.exists():
         )
         if path.startswith(api_prefixes):
             raise HTTPException(status_code=404)
-        return FileResponse(str(dist_path / "index.html"))
+        return FileResponse(dist_path / "index.html", headers={"Cache-Control": "no-store"})
 
 # ── Main ────────────────────────────────────────────────────────
 

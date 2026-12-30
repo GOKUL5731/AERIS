@@ -87,10 +87,12 @@ def write(request,body,stop,signal):
     return publish(text,request.formats,request.desktop,stop,signal,window)
 
 
-def publish(text,formats,desktop,stop,signal,window=None,*,title="Aeris draft"):
+def publish(text,formats,desktop,stop,signal,window=None,*,title="Aeris draft",check_source=None):
     from backend import desktop_research,live_apps
     result=dict(kind="system",input_kind="office",private=True,silent=True,verified=False)
     stop()
+    if check_source:
+        check_source()
     signal("document")
     data=word_data(text)
     pdf_error=""
@@ -104,28 +106,40 @@ def publish(text,formats,desktop,stop,signal,window=None,*,title="Aeris draft"):
     target=desktop_research.target_dir() if desktop else office_export.exports_folder()
     live_files.folder(target)
     stop()
-    if window and not (window.current() and notepad_file.editor_matches(window.target.hwnd,text) and window.current()):
+    if check_source:
+        check_source()
+    def current():
+        return not window or (window.current() and notepad_file.editor_matches(window.target.hwnd,text) and window.current())
+    if not current():
         return dict(result,reply="The draft changed during conversion. Nothing saved.")
     signal("saving")
     paths=[]
+    word=None
+    token=None
     try:
         if "word" in formats or "docx" in formats:
-            path=target/f"{title}-{uuid.uuid4().hex[:10]}.docx"
-            with path.open("xb") as output:
-                output.write(data)
-            if path.read_bytes()!=data:
-                return dict(result,reply=f"Couldn't verify {path}. Check the file before using it.")
-            paths.append(str(path))
-        if pdf_error:
-            return dict(result,reply="Saved and verified "+paths[0]+"\nPDF export failed. "+pdf_error)
-        if "pdf" in formats:
+            word=target/f"{title}-{uuid.uuid4().hex[:10]}.docx"
+            identity=office_export.save_copy(word,data,stop)
+            paths.append(str(word))
+        if "pdf" in formats and not pdf_error:
             path,token=office_export.publish_pdf(target,title,pdf,details,stop)
             paths.append(str(path))
+        if word and token:
+            office_export.verify_copy(word,data,identity)
+        if check_source:
+            check_source()
+        if not current():
+            raise office_export.ExportError("The draft changed during export.")
+        if pdf_error:
+            return dict(result,reply="Saved and verified "+paths[0]+"\nPDF export failed. "+pdf_error)
+        if token:
             result.update(pdf_token=token,pdf_previews=details["previews"])
-    except (OSError,office_export.ExportError):
-        message="I couldn't verify every export. Check the folder before retrying."
+    except (OSError,office_export.ExportError,live_files.FileIssue) as exc:
+        if token:
+            office_export._exports.pop(token,None)
+        message=str(exc) if isinstance(exc,office_export.ExportError) else "I couldn't verify every export. Check the folder before retrying."
         if paths:
-            message+="\nVerified "+paths[0]
+            message+="\nFiles written before verification finished:\n"+"\n".join(paths)
         return dict(result,reply=message)
     signal("verification","verified")
     message="Saved and verified "+str(len(paths))+" "+("copy" if len(paths)==1 else "copies")+"."

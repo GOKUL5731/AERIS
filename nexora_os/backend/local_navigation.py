@@ -44,6 +44,11 @@ def local_drive(root):
     return ctypes.windll.kernel32.GetDriveTypeW(str(root)) in (2,3,6)
 
 
+# ssfDESKTOPDIRECTORY resolves the physical Desktop, including redirected desktops.
+SHELL_LOCATIONS={"desktop":16,"documents":"shell:Personal","pictures":"shell:My Pictures",
+                 "music":"shell:My Music","videos":"shell:My Video","downloads":"shell:Downloads"}
+
+
 def navigate(shell,name,window,stop):
     from backend import live_apps
     stop()
@@ -52,11 +57,12 @@ def navigate(shell,name,window,stop):
         if not local_drive(path):
             return False,f"{name} isn't an available local drive. Check the drive letter or connect the disk."
     else:
-        folder=shell.NameSpace("shell:"+{"documents":"Personal","pictures":"My Pictures","music":"My Music","videos":"My Video","desktop":"DesktopDirectory","downloads":"Downloads"}[name])
+        folder=shell.NameSpace(SHELL_LOCATIONS[name])
         if not folder:
             return False,"Windows couldn't locate that folder."
         path=Path(folder.Self.Path)
-    if not path.is_absolute() or str(path).startswith("\\\\") or not path.is_dir():
+    if (not path.is_absolute() or str(path).startswith("\\\\")
+            or (name in SHELL_LOCATIONS and not local_drive(path.anchor)) or not path.is_dir()):
         return False,"I couldn't verify a local folder."
     def windows():
         return [w for w in shell.Windows() if w and Path(w.FullName).name.casefold()=="explorer.exe"]
@@ -64,27 +70,42 @@ def navigate(shell,name,window,stop):
     stop()
     if window is not None:
         candidates=[w for w in windows() if int(w.HWND)==window.target.hwnd]
-        if len(candidates)!=1 or not window.current() or candidates[0].Document.SelectedItems().Count:
+        if (len(candidates)!=1 or getattr(candidates[0],"Busy",False)
+                or candidates[0].Document.SelectedItems().Count or not window.current()):
             return False,"The Explorer window changed, has multiple tabs, or has a selection. Nothing moved."
         stop()
         candidates[0].Navigate(str(path))
     else:
         shell.Explore(str(path))
-    end=time.monotonic()+6
-    while time.monotonic()<end:
-        stop()
-        matches=[]
+    def destination():
+        # Shell.Windows can return several tabs with the same top-level HWND.
+        # Count all siblings before looking at paths, including non-matching tabs.
+        groups={}
         for w in windows():
             hwnd=int(w.HWND)
             if (hwnd!=window.target.hwnd if window else hwnd in before):
                 continue
-            if Path(w.Document.Folder.Self.Path)==path:
+            groups.setdefault(hwnd,[]).append(w)
+        matches=[]
+        for hwnd,tabs in groups.items():
+            if len(tabs)!=1 or getattr(tabs[0],"Busy",False):
+                continue
+            document=tabs[0].Document
+            if document and Path(document.Folder.Self.Path)==path:
                 matches.append(hwnd)
-        if len(matches)==1:
-            reply=live_apps.launched_result("Verified "+name.title()+" in File Explorer.","file explorer",matches[0])
-            if isinstance(reply,live_apps.WindowResult) and reply.window.current() and (
-                    window is None or (window.target==reply.window.target and window.born==reply.window.born)):
-                return True,reply
+        return matches[0] if len(matches)==1 else None
+
+    end=time.monotonic()+6
+    while time.monotonic()<end:
+        stop()
+        hwnd=destination()
+        if hwnd:
+            reply=live_apps.launched_result("Verified "+name.title()+" in File Explorer.","file explorer",hwnd)
+            stop()
+            if isinstance(reply,live_apps.WindowResult):
+                same=window is None or (window.target==reply.window.target and window.born==reply.window.born)
+                if same and destination()==hwnd and reply.window.current():
+                    return True,reply
         time.sleep(.12)
     return False,"I couldn't verify the folder in the requested Explorer window."
 

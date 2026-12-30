@@ -254,6 +254,25 @@ setInterval(()=>heartbeat(),20000)
 
 const reminderBox=$('#cloudReminders'),reminderStatus=$('#reminderStatus'),reminderForm=$('#reminderForm')
 const pushButton=$('#pushReminders'),reminderRows=$('#reminderRows')
+const retryReminders=$('#retryReminders'),portfolioButton=$('#portfolioPush')
+const defaultPushHint=$('#pushHint').textContent
+const repairAlerts=$('#repairAlerts')
+let pushCheck=0
+function resetPushCheck(){
+ pushCheck++
+ repairAlerts.hidden=true
+ $('#pushHint').textContent=defaultPushHint
+}
+function pendingSettings(failed=false){
+ resetPushCheck()
+ retryReminders.hidden=!failed
+ portfolioButton.disabled=pushButton.disabled=true
+ portfolioButton.removeAttribute('aria-pressed')
+ portfolioButton.textContent='Portfolio alerts'
+ pushButton.textContent='Notifications'
+ $('#portfolioHint').textContent=failed?'Alert settings unavailable.':'Checking alert settings…'
+ if(failed)reminderStatus.textContent='Could not verify your settings. Retry to check the current status.'
+}
 let reminderTimer,reminderVisit=0,pushRegistration,publicKey,subscribed=false
 const cloudReminders=data=>request('/cloud/reminders','',data)
 const reminderNotice=$('#reminderNotice')
@@ -279,10 +298,28 @@ async function refreshReminderNotice(){
  }
 }
 reminderNotice.onclick=openReminders
+function portfolioSummary(data){
+ if(!data.portfolio)return 'Alerts use cloud notifications on this device. Repeat visits within 30 seconds per site share one alert.'
+ const rows=[]
+ for(const [site,label] of [['aws','AWS'],['firebase','Firebase']]){
+  const at=data.acceptedBySite?.[site]??(data.lastAccepted?.site===site?data.lastAccepted.at:null)
+  if(at)rows.push(label+' · '+new Date(at).toLocaleString())
+ }
+ if(!rows.length)return 'Watching AWS and Firebase even when your PC is off.'
+ return ['Last alerts accepted by the push service',...rows,'Phone delivery is unconfirmed.'].join('\n')
+}
 function drawReminders(data,message=''){
+ resetPushCheck()
+ retryReminders.hidden=true
  const items=data.items
  subscribed=data.enabled
+ const alerts=$('#portfolioPush')
+ alerts.setAttribute('aria-pressed',String(!!data.portfolio))
+ alerts.textContent=data.portfolio?'Turn off portfolio alerts':'Enable portfolio alerts'
+ $('#portfolioHint').style.whiteSpace='pre-line'
+ $('#portfolioHint').textContent=portfolioSummary(data)
  pushButton.textContent=subscribed?'Turn off notifications':'Enable notifications'
+ if(subscribed&&pushRegistration)void verifyPush()
  reminderStatus.textContent=message||(items.length?'Times shown in your device’s time zone.':'No reminders scheduled.')
  reminderRows.replaceChildren()
  for(const item of items){
@@ -303,26 +340,38 @@ function drawReminders(data,message=''){
  const upcoming=items.find(r=>r.due>data.now)
  if(upcoming)reminderTimer=setTimeout(()=>changeReminder({action:'list'}),Math.min(2147483647,upcoming.due-data.now+500))
 }
-let changingReminder=false
-async function changeReminder(data){
- if(changingReminder||!reminderBox.open)return
+let changingReminder=false,refreshQueued=false,preparingPush=false
+function lockReminderControls(busy){
+ changingReminder=busy
+ for(const b of reminderBox.querySelectorAll('form button,article button,form input'))b.disabled=busy
+ repairAlerts.disabled=portfolioButton.disabled=pushButton.disabled=busy||!pushRegistration
+ if(!busy&&refreshQueued){
+  refreshQueued=false
+  if(pushRegistration)void changeReminder({action:'list'})
+ }
+}
+async function changeReminder(data,message=''){
+ if(!reminderBox.open)return
+ if(changingReminder){if(data.action==='list')refreshQueued=true;return}
  const visit=reminderVisit
- changingReminder=true
+ lockReminderControls(true)
  clearTimeout(reminderTimer)
- for(const b of reminderBox.querySelectorAll('form button,article button,form input'))b.disabled=true
  try{
   const receipt=data.action==='list'?null:await taskReceipt(JSON.stringify(data),true)
   const result=await cloudReminders({...data,requestId:receipt?.id})
   if(receipt&&result.requestId===receipt.id)sessionStorage.removeItem(receipt.name)
   if(visit!==reminderVisit)return
   if(data.action==='add')reminderForm.reset()
-  drawReminders(result,result.duplicate?'Request already handled. Check the current list.':data.action==='add'?'Reminder saved in Aeris Cloud.':'')
+  drawReminders(result,message||(result.duplicate?'Request already handled. Check the current list.':data.action==='add'?'Reminder saved in Aeris Cloud.':''))
+  if(!pushRegistration&&!preparingPush)void preparePush(visit)
  }catch(err){
-  if(visit===reminderVisit)reminderStatus.textContent=err.message||'Check your list before retrying.'
+  if(visit===reminderVisit){
+   if(data.action==='list'){pushRegistration=null;pendingSettings(true)}
+   else reminderStatus.textContent=err.message||'Check your list before retrying.'
+  }
  }finally{
   if(visit===reminderVisit){
-   changingReminder=false
-   for(const b of reminderBox.querySelectorAll('form button,article button,form input'))b.disabled=false
+   lockReminderControls(false)
   }
  }
 }
@@ -333,28 +382,85 @@ reminderForm.onsubmit=e=>{
  if(!title||!(due>Date.now())){reminderStatus.textContent='Enter a reminder and a future time.';return}
  void changeReminder({action:'add',title,due})
 }
+async function verifyPush(){
+ const check=++pushCheck,visit=reminderVisit
+ const portfolio=portfolioButton.getAttribute('aria-pressed')==='true'
+ const saved=$('#portfolioHint').textContent
+ const current=()=>check===pushCheck&&visit===reminderVisit&&reminderBox.open
+ if(portfolio)$('#portfolioHint').textContent='Checking notifications on this phone…'
+ try{
+  const sub=await pushRegistration.pushManager.getSubscription()
+  if(!current())return
+  const usable=sub&&Notification.permission!=='denied'&&(!sub.expirationTime||sub.expirationTime>Date.now())
+  if(usable&&(await cloudReminders({action:'checkPush',subscription:sub.toJSON()})).matches){
+   if(current()&&portfolio)$('#portfolioHint').textContent=saved
+   return
+  }
+  if(!current())return
+  const hint=Notification.permission==='denied'?'Allow notifications in device settings, then reconnect.':'Reconnect this phone to receive alerts. The saved subscription is no longer active here.'
+  $('#pushHint').textContent=hint
+  if(portfolio)$('#portfolioHint').textContent='Reconnect to receive AWS and Firebase visits on this phone.'
+  repairAlerts.textContent=portfolio?'Reconnect notifications and portfolio alerts':'Reconnect notifications'
+  repairAlerts.hidden=false
+ }catch{
+  if(!current())return
+  $('#pushHint').textContent='Could not verify this phone. Reopen reminders to check again.'
+  if(portfolio)$('#portfolioHint').textContent='Portfolio alerts are saved. Delivery to this phone is unverified.'
+ }
+}
 async function preparePush(visit){
  if(!navigator.serviceWorker||!window.PushManager||!window.Notification){
   $('#pushHint').textContent='For iPhone notifications, open Aeris from the Home Screen on iOS 16.4 or later.'
   return
  }
+ preparingPush=true
  try{
-  await navigator.serviceWorker.register('/reminder-worker.js')
+  await navigator.serviceWorker.register('/reminder-worker.js',{updateViaCache:'none'})
   const [registration,keys]=await Promise.all([navigator.serviceWorker.ready,cloudReminders({action:'key'})])
-  if(visit!==reminderVisit)return
-  pushRegistration=registration
+  if(visit!==reminderVisit||!retryReminders.hidden)return
   const encoded=keys.publicKey.replaceAll('-','+').replaceAll('_','/')
   publicKey=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
-  pushButton.disabled=false
+  pushRegistration=registration
+  repairAlerts.disabled=portfolioButton.disabled=pushButton.disabled=changingReminder
+  if(subscribed)void verifyPush()
  }catch{if(visit===reminderVisit)$('#pushHint').textContent='Notifications are unavailable. You can still check your reminders here.'}
+ finally{if(visit===reminderVisit)preparingPush=false}
 }
-pushButton.onclick=async()=>{
+async function reconcileAlerts(visit,err){
+ if(visit!==reminderVisit)return
+ const message=err.name==='NotAllowedError'?'Allow notifications in your device settings.':'The change was interrupted. Check the refreshed notification settings.'
+ pendingSettings()
+ pushRegistration=null
+ refreshQueued=changingReminder=false
+ void changeReminder({action:'list'},message)
+}
+async function changePortfolio(enabled){
  const visit=reminderVisit
- pushButton.disabled=true
+ lockReminderControls(true)
+ try{
+  if(enabled){
+   const sub=await pushRegistration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:publicKey})
+   if(visit!==reminderVisit||!key)return
+   await cloudReminders({action:'subscribe',subscription:sub.toJSON()})
+  }
+  if(visit!==reminderVisit||!key)return
+  const data=await cloudReminders({action:'portfolio',enabled})
+  if(visit===reminderVisit)drawReminders(data,enabled?'Portfolio alerts enabled on this device.':'Portfolio alerts turned off.')
+ }catch(err){
+  await reconcileAlerts(visit,err)
+ }finally{if(visit===reminderVisit&&pushRegistration)lockReminderControls(false)}
+}
+portfolioButton.onclick=()=>changePortfolio(portfolioButton.getAttribute('aria-pressed')!=='true')
+repairAlerts.onclick=()=>portfolioButton.getAttribute('aria-pressed')==='true'?changePortfolio(true):changePush(true)
+pushButton.onclick=()=>changePush(false)
+async function changePush(reconnect){
+ const visit=reminderVisit
+ lockReminderControls(true)
  try{
   let data
-  if(subscribed){
+  if(subscribed&&!reconnect){
    data=await cloudReminders({action:'unsubscribe'})
+   if(visit!==reminderVisit||!key)return
    const sub=await pushRegistration.pushManager.getSubscription()
    if(sub)await sub.unsubscribe()
   }else{
@@ -364,9 +470,10 @@ pushButton.onclick=async()=>{
   }
   if(visit===reminderVisit)drawReminders(data,data.enabled?'Notifications enabled.':'Notifications disabled.')
  }catch(err){
-  if(visit===reminderVisit)reminderStatus.textContent=err.name==='NotAllowedError'?'Allow notifications in your device settings.':err.message
- }finally{if(visit===reminderVisit)pushButton.disabled=false}
+  await reconcileAlerts(visit,err)
+ }finally{if(visit===reminderVisit&&pushRegistration)lockReminderControls(false)}
 }
+retryReminders.onclick=()=>{pendingSettings();void changeReminder({action:'list'})}
 function openReminders(){
  if(!key)return promptKey()
  if(reminderBox.open)return
@@ -374,13 +481,15 @@ function openReminders(){
  clearReminderNotice()
  reminderBox.showModal()
  reminderStatus.textContent='Loading reminders…'
- pushButton.disabled=true
- const visit=++reminderVisit
- void changeReminder({action:'list'}).then(()=>{if(visit===reminderVisit)void preparePush(visit)})
+ pendingSettings()
+ $('#pushHint').textContent=defaultPushHint
+ pushRegistration=null
+ reminderVisit++
+ void changeReminder({action:'list'})
 }
 $('#openReminders').onclick=openReminders
 reminderBox.onclose=()=>{
- reminderVisit++;changingReminder=false;clearTimeout(reminderTimer)
+ reminderVisit++;changingReminder=refreshQueued=preparingPush=false;clearTimeout(reminderTimer)
  reminderRows.replaceChildren();reminderForm.reset()
  void refreshReminderNotice()
  for(const field of reminderBox.querySelectorAll('form input,form button'))field.disabled=false

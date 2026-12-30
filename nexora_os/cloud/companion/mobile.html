@@ -240,7 +240,10 @@ dialog input,select{border-radius:11px;background:#0f0c0b;border:1px solid #5337
 <form id="reminderForm"><input id="reminderTitle" required maxlength="240" placeholder="What should I remember?" aria-label="Reminder title"><input type="datetime-local" required id="reminderDue" aria-label="Reminder time">
 <button class="primary">Add reminder</button></form>
 <button id="pushReminders" disabled>Enable notifications</button><p id="pushHint">Enable alerts to get notified when Aeris is closed. Reminder text stays off the lock screen.</p>
-<p id="reminderStatus" role="status"></p><div id="reminderRows"></div></dialog>
+<button id="portfolioPush" disabled aria-pressed="false">Enable portfolio alerts</button>
+<button id="repairAlerts" hidden>Reconnect notifications</button>
+<p id="portfolioHint">Get alerts for AWS and Firebase visits even when your PC is off. Repeat views within 30 seconds on each site share one alert.</p>
+<p id="reminderStatus" role="status"></p><button id="retryReminders" hidden>Retry loading settings</button><div id="reminderRows"></div></dialog>
 <dialog id="options"><div class="row"><h2>Assistant</h2><button aria-label="Close">✕</button></div>
 <div class="permission">Cloud briefing<button id="openBriefing">Briefing</button></div>
 <div class="permission">Cloud reminders<button id="openReminders">Reminders</button></div>
@@ -324,6 +327,7 @@ canvas.onpointermove=e=>{
 }
 canvas.onlostpointercapture=canvas.onpointerleave=()=>{drag=null;target=.28}
 const pair=$('#pair'),send=$('#send'),person=$('#person'),keyInput=$('#key'),problem=$('#problem')
+let dictationLocked=false
 let key=false,turns=[],seq=0,avatar=null,retryTimer
 let pcChoice='',choiceBar=null
 function profileAside(text){
@@ -478,8 +482,8 @@ function state(message=''){
  $('#call').textContent=calling?'End call':'Call'
  $('#call').setAttribute('aria-pressed',String(calling))
  $('#disconnect').hidden=!key
- send.disabled=busy||!input.value.trim()
- input.readOnly=busy
+ input.readOnly=busy||dictationLocked
+ send.disabled=input.readOnly||!input.value.trim()
 }
 // Keep the chat available while a Durable Object generates a report.
 async function watchBriefing(node,job,profile,answer,historyItem){
@@ -678,6 +682,10 @@ let seqPair=0
 async function request(path,token,data,signal){
  if(!signal&&(path==='/turn'||path==='/cloud/turn'))return dispatchTurn(path,token,data)
  const response=await fetch(path,{method:'POST',signal,headers:{...(token?{Authorization:'Bearer '+token}:{}),'Content-Type':'application/json'},body:JSON.stringify(data)})
+ if(response.status===429) {
+  const body=await response.json().catch(()=>null)
+  throw Object.assign(Error(typeof body?.detail==='string'&&body.detail||'Usage limit reached. Please try later.'),{status:429})
+ }
  const result=await response.json()
  if(!response.ok)throw Object.assign(Error(result.detail||'Check the connection.'),{
   status:response.status,notSent:response.status===503&&response.headers.get('X-Aeris-Dispatch')==='not-sent'
@@ -1164,7 +1172,7 @@ $('#composer').onsubmit=async e=>{
  const text=input.value.trim()
  const initialRoute=route.value,revision=routeRevision
  const spoken=autoSubmit, addressedByVoice=spoken&&voiceAddressed;autoSubmit=false;voiceAddressed=false
- if(!text||busy)return
+ if(!text||busy||dictationLocked)return
  if(!key){promptKey();return}
  const local=videoAnswer(text)
  const aside=profileAside(text)?pcChoice:''
@@ -1199,7 +1207,7 @@ $('#composer').onsubmit=async e=>{
    chat.scrollTop=chat.scrollHeight;input.value='';state();pulse()
    if(automaticVoice()&&result.delivery?.length&&!result.silent&&!document.hidden){
     busy=false
-    void readReply(result.delivery,requestPerson,speechCloud)
+    void readReply(result.delivery,requestPerson,speechCloud,spoken&&continuous?30000:0)
    }else resumeInterrupted()
    return
   }
@@ -1239,7 +1247,7 @@ $('#composer').onsubmit=async e=>{
    if(spoken&&continuous)followUntil=Date.now()+30000
    if(automaticVoice()&&result.delivery?.length&&!result.silent&&!document.hidden){
     busy=false
-    void readReply(result.delivery,requestPerson,false)
+    void readReply(result.delivery,requestPerson,false,spoken&&continuous?30000:0)
    }else resumeInterrupted()
    return
   }
@@ -1435,13 +1443,14 @@ $('#composer').onsubmit=async e=>{
    else if(!result.private&&!network)turns=history
   }
   document.body.classList.add('chatting');chat.scrollTop=chat.scrollHeight;input.value='';state();pulse()
-  if(spoken&&continuous)followUntil=Date.now()+(clockQuestion||briefingFocus?.question||taskFocus?.pending?120000:result.choice?90000:30000)
+  const replyWindow=spoken&&continuous?(clockQuestion||briefingFocus?.question||taskFocus?.pending?120000:result.choice?90000:30000):0
+  if(replyWindow)followUntil=Date.now()+replyWindow
   if(phoneTable&&automaticVoice()&&!document.hidden&&!input.value){
    busy=false
    readTableOnDevice(result)
   }else if(automaticVoice()&&result.delivery?.length&&!result.silent&&!document.hidden&&!input.value){
     busy=false
-    void readReply(result.delivery,requestPerson,cloud)
+    void readReply(result.delivery,requestPerson,cloud,replyWindow)
   }else resumeInterrupted()
  }catch(err){
   if(id!==seq)return

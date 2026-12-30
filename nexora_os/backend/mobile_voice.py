@@ -74,7 +74,9 @@ def recognize(data):
         return ""
     from backend.live_voice import prepare_for_listening
     prepare_for_listening(language)
-    first=transcribe(audio, language)[:2000]
+    first=transcribe(audio, language)
+    if len(first)>2000:
+        raise HTTPException(422,"Voice message too long. No command sent. Try a shorter request.")
     if language!="english" and "ரூட்டின்" in first:
         return routine_transcript(first,lambda:transcribe(audio,"english"))
     return first
